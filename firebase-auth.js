@@ -79,11 +79,7 @@
       event.preventDefault();
       event.stopImmediatePropagation();
       const role = roleButton.dataset.role;
-      if (currentUser) {
-        verifyRoleAndEnter(role);
-      } else {
-        openAuth(role);
-      }
+      openAuth(role);
     }
   }, true);
 
@@ -101,8 +97,7 @@
       }
       window.dispatchEvent(new CustomEvent("mathpractice-authenticated", { detail: { user: currentUser, profile: snap.data() || { role: actualRole } } }));
       dialog.close();
-      window.mathPracticeAuthBypass = true;
-      document.querySelector('[data-role="' + role + '"]').click();
+
     } catch (e) { showError(e); }
   }
 
@@ -134,7 +129,7 @@
 
   document.getElementById("auth-signup").addEventListener("click", () => setMode(mode === "login" ? "signup" : "login"));
   document.getElementById("auth-close").addEventListener("click", () => dialog.close());
-  document.getElementById("auth-logout").addEventListener("click", async () => {
+  document.getElementById("auth-logout")?.addEventListener("click", async () => {
     if (auth) await auth.signOut();
     dialog.close();
   });
