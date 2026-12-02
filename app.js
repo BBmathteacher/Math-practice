@@ -177,5 +177,44 @@
     }catch(e){alert("登録中断: "+e.message+"（今回登録済み "+saved+"問）");await loadCloudData();}
     finally{picker.value="";importButton.disabled=false;importButton.textContent="QS問題データ一括登録（JSON）";}
   };
+  const curriculum={"数学Ⅰ":["数と式","集合と命題","二次関数","図形と計量","データの分析"],"数学Ⅱ":["式と証明","複素数と方程式","図形と方程式","三角関数","指数関数・対数関数","微分法と積分法"],"数学Ⅲ":["極限","微分法","積分法"],"数学A":["場合の数と確率","図形の性質","数学と人間の活動"],"数学B":["数列","統計的な推測","数学と社会生活"],"数学C":["ベクトル","平面上の曲線と複素数平面","数学的な表現の工夫"]};
+  const normalizeSubject=s=>String(s||"").replace(/数学[1１I]/g,"数学Ⅰ").replace(/数学[2２]/g,"数学Ⅱ").replace(/数学[3３]/g,"数学Ⅲ").replace(/数学Ａ/g,"数学A").replace(/数学Ｂ/g,"数学B").replace(/数学Ｃ/g,"数学C");
+  const scope={teacher:"数学A",student:"数学A"};
+  const chapterOf=m=>m.chapter||m.title.replace(/（QS）$/,"");
+  const sections={"場合の数":["集合の要素の個数","和の法則・積の法則","順列","円順列・重複順列","組合せ","同じものを含む順列"],"確率":["事象と確率","確率の基本性質","和事象・排反事象","余事象の確率","独立な試行","反復試行の確率","条件付き確率","期待値"]};
+  function counts(qs){return qs.length+"問 · 原題 "+qs.filter(q=>q.kind==="原題").length+" · 類題 "+qs.filter(q=>q.kind==="類題").length+" · 公開 "+qs.filter(q=>q.published).length;}
+  function hierarchy(role){
+    const teacher=role==="teacher", subject=scope[role], target=$(teacher?"teacher-materials":"student-materials");
+    const mats=data.materials.filter(m=>(teacher||m.published)&&normalizeSubject(m.subject||m.unit)===subject);
+    const chapters=[...new Set([...curriculum[subject],...mats.map(chapterOf)])];
+    const qsFor=ms=>data.questions.filter(q=>ms.some(m=>m.id===q.materialId)&&(teacher||q.published));
+    const buttons=Object.keys(curriculum).map(k=>'<button type="button" data-subject="'+k+'" style="padding:18px 8px;border:1px solid #c9d6e8;border-radius:12px;font:inherit;font-weight:700;background:'+(k===subject?'#2358ac;color:white':'white;color:#2358ac')+'">'+k+'</button>').join("");
+    const summary=(name,qs)=>'<summary style="cursor:pointer;padding:12px;font-weight:700">'+escapeHTML(name)+' <small style="font-weight:400;color:#65758b">'+escapeHTML(counts(qs))+'</small></summary>';
+    target.style.display="block";
+    target.innerHTML='<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:20px">'+buttons+'</div><h3>'+subject+' — 単元一覧</h3>'+chapters.map(ch=>{
+      const ms=mats.filter(m=>chapterOf(m)===ch), qs=qsFor(ms);
+      const secNames=[...new Set([...(subject==="数学A"&&ch==="場合の数と確率"?Object.keys(sections):[]),...qs.map(q=>q.section||"未分類")])];
+      const materialRows=ms.map(m=>'<div class="admin-row"><div>'+escapeHTML(m.title)+'</div>'+(teacher?'<label><input type="checkbox" data-publish-material="'+escapeHTML(m.id)+'" '+(m.published?'checked':'')+'> 公開</label>':'<button class="primary-button" data-start="'+escapeHTML(m.id)+'" '+(publishedQuestions(m.id).length?'':'disabled')+'>演習を始める</button>')+'</div>').join("");
+      return '<details class="panel" style="margin:10px 0">'+summary(ch,qs)+materialRows+(!ms.length?'<p style="padding:12px">教材未登録</p>':'')+secNames.map(sec=>{
+        const sq=qs.filter(q=>(q.section||"未分類")===sec);
+        const units=[...new Set([...(subject==="数学A"&&ch==="場合の数と確率"?sections[sec]||[]:[]),...sq.map(q=>q.subunit||"未分類")])];
+        return '<details style="margin-left:16px">'+summary(sec,sq)+units.map(u=>{
+          const uq=sq.filter(q=>(q.subunit||"未分類")===u);
+          const numbers=[...new Set(uq.map(q=>q.problemNumber||q.id))];
+          return '<details style="margin-left:16px">'+summary(u,uq)+numbers.map(n=>'<div style="padding:8px 16px">問題 '+escapeHTML(n)+' · '+escapeHTML(counts(uq.filter(q=>(q.problemNumber||q.id)===n)))+'</div>').join("")+'</details>';
+        }).join("")+'</details>';
+      }).join("")+'</details>';
+    }).join("");
+  }
+  const oldTeacher=renderTeacher, oldStudent=renderStudent;
+  renderTeacher=function(){oldTeacher();hierarchy("teacher");};
+  renderStudent=function(){oldStudent();hierarchy("student");};
+  for(const role of ["teacher","student"]){
+    $(role==="teacher"?"teacher-materials":"student-materials").addEventListener("click",e=>{
+      const b=e.target.closest("[data-subject]");if(!b)return;scope[role]=b.dataset.subject;hierarchy(role);
+    });
+  }
+  const unitField=$("material-form").querySelector('[name="unit"]');
+  if(unitField){const select=document.createElement("select");select.name="unit";select.required=true;select.className=unitField.className;for(const name of Object.keys(curriculum)){select.add(new Option(name,name));}unitField.replaceWith(select);$("add-material").addEventListener("click",()=>{select.value=scope.teacher;});}
   save();
 })();
