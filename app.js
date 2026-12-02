@@ -105,7 +105,7 @@
     $("next-question").classList.remove("hidden");
   }
 
-  window.addEventListener("mathpractice-authenticated", async e=>{ cloudUser=e.detail.user; cloudRole=e.detail.profile.role; cloudReady=false; data={materials:[],questions:[],history:[]}; await loadCloudData(); if(cloudReady) show(cloudRole==="teacher"?"teacher-view":"student-view"); });
+  window.addEventListener("mathpractice-authenticated", async e=>{ cloudUser=e.detail.user; cloudRole=e.detail.viewRole==="student"?"student":e.detail.profile.role; cloudReady=false; data={materials:[],questions:[],history:[]}; await loadCloudData(); if(cloudReady) show(cloudRole==="teacher"?"teacher-view":"student-view"); });
   document.querySelectorAll("[data-back]").forEach(button => button.addEventListener("click", () => show("welcome-view")));
   $("back-to-student").addEventListener("click", () => { renderStudent(); show("student-view"); });
   $("student-materials").addEventListener("click", e => { const button = e.target.closest("[data-start]"); if (button) startPractice(button.dataset.start); });
