@@ -117,6 +117,23 @@
       <div class="dialog-actions"><button type="button" class="secondary-button" data-close="question-dialog">キャンセル</button><button class="primary-button">保存する</button></div>
     </form>
   </dialog>
+  <dialog id="auth-dialog" class="editor-dialog auth-dialog">
+    <form id="auth-form">
+      <div class="dialog-heading"><div><span class="eyebrow">BB EDUCATION ACCOUNT</span><h2 id="auth-role">ログイン</h2></div><button type="button" id="auth-close" class="icon-button">×</button></div>
+      <p id="auth-mode-label" class="auth-mode-label">ログイン</p>
+      <label>メールアドレス<input name="email" type="email" autocomplete="username" required placeholder="name@example.com"></label>
+      <label>パスワード<input name="password" type="password" autocomplete="current-password" minlength="6" required placeholder="6文字以上"></label>
+      <p id="auth-error" class="auth-error hidden" role="alert"></p>
+      <button id="auth-submit" class="primary-button auth-submit" type="submit">ログイン</button>
+      <button id="auth-signup" class="secondary-button auth-signup" type="button">新規登録（生徒）</button>
+      <p class="auth-note">教員アカウントは管理者が事前に登録します。</p>
+    </form>
+  </dialog>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="firebase-config.js"></script>
+  <script src="firebase-auth.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
