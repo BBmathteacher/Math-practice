@@ -79,7 +79,7 @@
       event.preventDefault();
       event.stopImmediatePropagation();
       const role = roleButton.dataset.role;
-      openAuth(role);
+      if (currentUser) verifyRoleAndEnter(role); else openAuth(role);
     }
   }, true);
 
@@ -87,15 +87,15 @@
     try {
       const snap = await db.collection("users").doc(currentUser.uid).get();
       const actualRole = snap.exists ? snap.data().role : "student";
-      if (actualRole !== role) {
+      if (role === "teacher" && actualRole !== "teacher") {
         errorBox.textContent = role === "teacher"
           ? "このアカウントには教員権限がありません。管理者に教員登録を依頼してください。"
           : "教員アカウントでは生徒画面を利用できません。";
         errorBox.classList.remove("hidden");
-        if (!dialog.open) { document.getElementById("auth-role").textContent = "アカウント権限の確認"; dialog.showModal(); }
+        if (!dialog.open) { const message=errorBox.textContent; openAuth(role); errorBox.textContent=message; errorBox.classList.remove("hidden"); }
         return;
       }
-      window.dispatchEvent(new CustomEvent("mathpractice-authenticated", { detail: { user: currentUser, profile: snap.data() || { role: actualRole } } }));
+      window.dispatchEvent(new CustomEvent("mathpractice-authenticated", { detail: { user: currentUser, profile: snap.data() || { role: actualRole }, viewRole: role } }));
       dialog.close();
 
     } catch (e) { showError(e); }
