@@ -9,6 +9,7 @@
   let requestedRole = "student";
   let mode = "login";
   let auth = null, db = null, currentUser = null;
+  let resolveReady; const authReady=new Promise(resolve=>{resolveReady=resolve;});
 
   function setStatus(message, good = false) {
     if (!status) return;
@@ -56,6 +57,8 @@
     setStatus("Firebase接続準備完了", true);
     auth.onAuthStateChanged(async user => {
       currentUser = user;
+      resolveReady();
+      document.getElementById("auth-logout").hidden=!user;
       window.mathPracticeUser = user;
       if (!user) { setStatus("Firebase未ログイン"); return; }
       try {
@@ -72,14 +75,15 @@
     console.warn("[Math Practice Firebase]", e);
   }
 
-  document.addEventListener("click", event => {
+  document.addEventListener("click", async event => {
     const roleButton = event.target.closest("[data-role]");
     if (roleButton && auth) {
       if (window.mathPracticeAuthBypass) { window.mathPracticeAuthBypass = false; return; }
       event.preventDefault();
       event.stopImmediatePropagation();
       const role = roleButton.dataset.role;
-      if (currentUser) verifyRoleAndEnter(role); else openAuth(role);
+      await authReady;
+      if (auth.currentUser) { currentUser=auth.currentUser; verifyRoleAndEnter(role); } else openAuth(role);
     }
   }, true);
 
@@ -109,6 +113,7 @@
     errorBox.classList.add("hidden");
     submit.disabled = true;
     try {
+      await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
       let credential;
       if (mode === "signup") {
         if (requestedRole !== "student") throw new Error("教員アカウントは管理者が登録してください。");
@@ -131,6 +136,6 @@
   document.getElementById("auth-close").addEventListener("click", () => dialog.close());
   document.getElementById("auth-logout")?.addEventListener("click", async () => {
     if (auth) await auth.signOut();
-    dialog.close();
+    location.reload();
   });
 })();
