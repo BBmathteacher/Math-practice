@@ -99,6 +99,7 @@
         if (!dialog.open) { document.getElementById("auth-role").textContent = "アカウント権限の確認"; dialog.showModal(); }
         return;
       }
+      window.dispatchEvent(new CustomEvent("mathpractice-authenticated", { detail: { user: currentUser, profile: snap.data() || { role: actualRole } } }));
       dialog.close();
       window.mathPracticeAuthBypass = true;
       document.querySelector('[data-role="' + role + '"]').click();
