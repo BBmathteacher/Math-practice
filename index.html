@@ -17,7 +17,7 @@
         <span class="brand-mark">∑</span>
         <span><strong>Math Practice</strong><small>BB Education</small></span>
       </a>
-      <div class="topbar-right"><span class="status-dot"></span><span id="save-status">ローカル保存モード</span></div>
+      <div class="topbar-right"><span class="status-dot"></span><span id="save-status">接続確認中</span></div>
     </header>
 
     <main>
@@ -37,7 +37,7 @@
             <strong>教員として使う</strong><small>教材管理・出題設定・学習状況</small><span class="role-arrow">→</span>
           </button>
         </div>
-        <p class="welcome-foot">まずはデモ環境で操作できます。データはこのブラウザに保存されます。</p>
+        <p class="welcome-foot">BB Educationアカウントでログインして学習を始めましょう。</p>
       </section>
 
       <section id="student-view" class="workspace hidden">
@@ -50,7 +50,10 @@
           <article class="stat-card"><span>累計正解</span><strong id="total-correct">0<span>問</span></strong><small>正解した問題数</small></article>
           <article class="stat-card"><span>正答率</span><strong id="accuracy">—<span>%</span></strong><small>これまでの演習結果</small></article>
         </div>
-        <div class="section-heading"><div><span class="eyebrow">YOUR MATERIALS</span><h2>教材を選ぶ</h2></div><span class="muted" id="material-count">公開教材 0件</span></div>
+        <div class="section-heading"><h2>今日の取り組み</h2></div>
+<div class="material-grid" style="margin-bottom:32px">
+<article class="material-card"><span class="material-tag">準備中</span><h3>授業前5分チャレンジ</h3><button class="secondary-button" disabled>準備中</button></article><article class="material-card"><span class="material-tag">準備中</span><h3>間隔反復トレーニング</h3><button class="secondary-button" disabled>準備中</button></article><article class="material-card"><span class="material-tag">準備中</span><h3>今日の苦手克服</h3><button class="secondary-button" disabled>準備中</button></article><article class="material-card"><span class="material-tag">準備中</span><h3>今日の解き直し</h3><button class="secondary-button" disabled>準備中</button></article>
+</div><div class="section-heading"><h2>自分で学習する</h2></div><div class="material-grid" style="margin-bottom:32px"><article class="material-card"><span class="material-tag">準備中</span><h3>単元確認テスト</h3><button class="secondary-button" disabled>準備中</button></article><article class="material-card"><span class="material-tag">準備中</span><h3>写真から問題検索</h3><button class="secondary-button" disabled>準備中</button></article><article class="material-card"><span class="material-tag">準備中</span><h3>学習カルテ</h3><button class="secondary-button" disabled>準備中</button></article></div><div class="section-heading"><div><span class="eyebrow">YOUR MATERIALS</span><h2>フリー演習・教材を選ぶ</h2></div><span class="muted" id="material-count">公開教材 0件</span></div>
         <div id="student-materials" class="material-grid"></div>
         <div class="section-heading history-heading"><div><span class="eyebrow">RECENT ACTIVITY</span><h2>最近の学習</h2></div></div>
         <div id="student-history" class="panel empty-state">まだ学習記録がありません。教材を選んで演習を始めましょう。</div>
@@ -89,7 +92,7 @@
         </div>
       </section>
     </main>
-    <footer>Math Practice <span>·</span> BB Education <span>·</span> Prototype 0.1</footer>
+    <footer>Math Practice <span>·</span> BB Education <span>·</span> Prototype 0.3 開発版</footer>
   </div>
 
   <dialog id="material-dialog" class="editor-dialog">
