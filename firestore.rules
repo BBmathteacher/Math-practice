@@ -1,0 +1,40 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+    function isTeacher() {
+      return signedIn()
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "teacher";
+    }
+    match /users/{userId} {
+      allow read: if signedIn() && request.auth.uid == userId;
+      // New accounts may only create their own student profile.
+      // Teacher profiles must be provisioned by an administrator in Firebase Console.
+      allow create: if signedIn()
+        && request.auth.uid == userId
+        && request.resource.data.role == "student";
+      allow update: if signedIn()
+        && request.auth.uid == userId
+        && resource.data.role == "student"
+        && request.resource.data.role == "student";
+      allow delete: if false;
+    }
+    match /mathPracticeMaterials/{materialId} {
+      allow read: if signedIn();
+      allow create, update, delete: if isTeacher();
+    }
+    match /mathPracticeQuestions/{questionId} {
+      allow read: if signedIn();
+      allow create, update, delete: if isTeacher();
+    }
+    match /mathPracticeAttempts/{attemptId} {
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid;
+      allow read: if signedIn()
+        && (resource.data.uid == request.auth.uid || isTeacher());
+      allow update, delete: if false;
+    }
+  }
+}
