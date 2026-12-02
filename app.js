@@ -291,5 +291,35 @@
   renderTeacher=function(){rt06();if(cloudRole==="teacher")dailySettings();};
   renderStudent=function(){rs06();if(cloudRole==="student")renderDaily();};
   show=function(view){if(view!=="practice-view"&&dailyTimer)stopDaily();show06(view);};
+  const testPanel=document.createElement("div");testPanel.className="panel";testPanel.style.padding="16px";dailyPanel.after(testPanel);
+  const shuffle07=qs=>{const a=qs.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
+  function testSettings(){
+    testPanel.innerHTML='<h3>単元確認テスト設定</h3><label>教材 <select data-t="material">'+data.materials.map(m=>'<option value="'+escapeHTML(m.id)+'">'+escapeHTML(m.title)+'</option>').join("")+'</select></label><div data-t="units" style="display:flex;flex-wrap:wrap;gap:12px;margin:12px 0"></div><label>問題数 <input data-t="count" type="number" min="1" max="100" value="10"></label> <label><input data-t="enabled" type="checkbox"> 配信する</label> <button data-t="save" class="primary-button">設定を保存</button>';
+    const f=k=>testPanel.querySelector('[data-t="'+k+'"]');
+    function sync(){const m=data.materials.find(m=>m.id===f("material").value),cfg=m?.unitTest||{};const units=[...new Set(data.questions.filter(q=>q.materialId===m?.id&&q.published).map(q=>q.subunit||"未分類"))];f("units").innerHTML=units.map(u=>'<label><input type="checkbox" value="'+escapeHTML(u)+'" '+(!cfg.units||cfg.units.includes(u)?"checked":"")+'> '+escapeHTML(u)+'</label>').join("");f("count").value=cfg.count||10;f("enabled").checked=!!cfg.enabled;f("save").disabled=!m;}
+    f("material").onchange=sync;sync();
+    f("save").onclick=async()=>{if(cloudRole!=="teacher"||!cloudReady)return;const m=data.materials.find(m=>m.id===f("material").value),units=[...f("units").querySelectorAll("input:checked")].map(x=>x.value),count=Number(f("count").value),enabled=f("enabled").checked;if(!m||!Number.isInteger(count)||count<1||count>100||(enabled&&!units.length))return alert("範囲と問題数を確認してください");const cfg={units,count,enabled};try{await writeCloud("mathPracticeMaterials",m.id,{unitTest:cfg});m.unitTest=cfg;alert("保存しました");}catch(e){alert(e.message);}};
+  }
+  function weakOptions(){
+    const pool=data.questions.filter(q=>q.published&&data.materials.some(m=>m.id===q.materialId&&m.published));
+    const byId=new Map(pool.map(q=>[q.id,q])),groups=new Map(),key=q=>JSON.stringify([q.materialId,q.section||"",q.subunit||"未分類"]);
+    const own=data.history.filter(h=>h.uid===cloudUser?.uid);
+    for(const h of own){const q=byId.get(h.questionId);if(!q)continue;const k=key(q),g=groups.get(k)||{n:0,c:0,name:q.subunit||"未分類"};g.n++;g.c+=h.correct?1:0;groups.set(k,g);}
+    const todayRows=own.filter(h=>h.date===today()&&h.practiceMode==="weak");
+    const priorKey=todayRows[0]&&byId.has(todayRows[0].questionId)?key(byId.get(todayRows[0].questionId)):null;
+    const ranked=[...groups].filter(([k,g])=>g.c<g.n&&pool.some(q=>key(q)===k)).sort((a,b)=>a[1].c/a[1].n-b[1].c/b[1].n||b[1].n-a[1].n);
+    const chosen=priorKey?[priorKey,groups.get(priorKey)]:ranked[0];if(!chosen||!chosen[1])return {rows:[],name:"",done:todayRows.length>=2};
+    const completed=new Set(todayRows.map(h=>h.questionId)),all=pool.filter(q=>key(q)===chosen[0]),variants=all.filter(q=>q.kind==="類題"),target=Math.min(2,all.length);
+    const rows=[...shuffle07(variants.filter(q=>!completed.has(q.id))),...shuffle07(all.filter(q=>q.kind!=="類題"&&!completed.has(q.id)))].slice(0,Math.max(0,target-completed.size));
+    return {rows,name:chosen[1].name,done:completed.size>=target};
+  }
+  function render07(){
+    const weak=reviewCard("今日の苦手克服"),test=reviewCard("単元確認テスト"),w=weakOptions();
+    if(weak){const b=weak.querySelector("button");weak.querySelector(".material-tag").textContent=w.done?"取り組み済み":w.rows.length?w.name+" · "+w.rows.length+"問":"対象なし";b.disabled=!w.rows.length;b.textContent=w.rows.length?"取り組む":w.done?"取り組み済み":"対象なし";b.onclick=()=>startReview(w.rows,"weak");}
+    if(test){const options=data.materials.filter(m=>m.published&&m.unitTest?.enabled).map(m=>({m,qs:publishedQuestions(m.id).filter(q=>m.unitTest.units.includes(q.subunit||"未分類"))})).filter(x=>x.qs.length);const b=test.querySelector("button");test.querySelector(".material-tag").textContent=options.length?"配信中 "+options.length+"件":"未配信";b.disabled=!options.length;b.textContent=options.length?"確認テスト開始":"未配信";b.onclick=()=>{const x=options.length===1?options[0]:options[Number(prompt(options.map((x,i)=>(i+1)+": "+x.m.title).join("\\n")))-1];if(x)startReview(shuffle07(x.qs).slice(0,x.m.unitTest.count),"unitTest");};}
+  }
+  const rt07=renderTeacher,rs07=renderStudent;
+  renderTeacher=function(){rt07();if(cloudRole==="teacher")testSettings();};
+  renderStudent=function(){rs07();if(cloudRole==="student")render07();};
   save();
 })();
