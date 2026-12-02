@@ -2,27 +2,54 @@
 
 BB Education の数学演習プラットフォーム。
 
-## Prototype 0.1
+## Prototype 0.2
 
 - 生徒・教員の入口を分離
-- 生徒：公開教材一覧、4択演習、答え合わせ、解説、学習履歴
-- 教員：教材追加、問題追加、公開・非公開切替、演習状況の簡易集計
-- デモデータはブラウザの localStorage に保存
+- Firebase Authentication（メールアドレス・パスワード）
+- 生徒アカウントの新規登録
+- 教員アカウントは管理者が事前に権限付与
+- Firestoreで教材・問題・演習履歴を同期
+- 生徒は公開教材・公開問題のみを取得
+- 教員は教材・問題の登録と公開設定を管理
+- ローカル保存はオフライン・試作時の補助として維持
+
+## Firebase
+
+Uses the BB Education Firebase project `bb-education-cf310` and the Math Practice web app configuration.
+
+### Firestore collections
+
+- `users/{uid}` — account profile; role is `student` or `teacher`
+- `mathPracticeMaterials/{materialId}` — learning materials
+- `mathPracticeQuestions/{questionId}` — question bank
+- `mathPracticeAttempts/{attemptId}` — student attempts
+
+### Required console setup
+
+1. Confirm Email/Password is enabled in Firebase Authentication.
+2. Publish the repository's `firestore.rules` to the project's default Firestore database.
+3. Create teacher accounts in Authentication.
+4. For each teacher account, create `users/{uid}` with `role: "teacher"` in Firestore. Students self-register and receive `role: "student"`.
+
+The app cannot publish Firestore rules to the Firebase project automatically. Until the rules are published, cloud reads/writes may be denied.
 
 ## Files
 
-- `index.html` — 画面構成
-- `styles.css` — UIデザイン
-- `app.js` — プロトタイプの動作・ローカル保存
+- `index.html` — screen structure
+- `styles.css` — UI design
+- `app.js` — practice flow and Firestore data sync
+- `firebase-config.js` — Math Practice Firebase web configuration
+- `firebase-auth.js` — authentication and role checks
+- `firestore.rules` — initial Firestore security rules
 
 ## Current limitations
 
-この版は画面・操作確認用のプロトタイプです。ログイン、複数端末同期、Firebase/Firestore、PDF教材取り込み、既存の問題生成・検証エンジンとの接続はまだ実装していません。デモ問題は動作確認用であり、正式教材データではありません。
+PDF import and the QS Ver.2.12 question-generation/verification engine are not yet connected. The demo question remains only for interface testing. Teacher profiles must be provisioned by an administrator; there is no self-service teacher registration.
 
 ## Next milestones
 
-1. BB Education 共通ログイン・Firebase 接続
-2. 数学A「場合の数と確率」の教材データ接続
-3. 原題・類題・解説の配信と学習履歴保存
-4. 教員の範囲指定、間隔反復、苦手問題の再出題
-5. クラス別の正答率・学習状況表示
+1. Deploy Firestore rules and verify student/teacher access.
+2. Import the verified Math A "場合の数と確率" question data from the QS engine.
+3. Add original-question / generated-variant modes.
+4. Add weak-area review and spaced repetition.
+5. Add class-level learning analytics and BB Education roster integration.
