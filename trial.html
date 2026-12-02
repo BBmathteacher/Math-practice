@@ -1,0 +1,15 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Math Practice お試し版</title><link rel="stylesheet" href="styles.css"></head><body><div class="app-shell"><header class="topbar"><a class="brand" href="./"><span class="brand-mark">∑</span><span><strong>Math Practice</strong><small>お試し版</small></span></a></header><main class="workspace"><section id="intro"><h1>ログインなしで体験</h1><p>数学A「場合の数と確率」のオリジナル体験問題を5問ずつ演習できます。学習記録は保存されません。</p><button id="start" class="primary-button">お試し演習を始める</button> <a href="./">正式版へ戻る</a></section><section id="quiz" hidden><p id="progress"></p><article class="question-card"><h2 id="question"></h2><div id="choices" class="choice-list"></div><div id="feedback" class="feedback" hidden aria-live="polite"></div><button id="next" class="primary-button" hidden>次へ</button></article></section><section id="result" hidden><h2>演習結果</h2><p id="score"></p><button id="again" class="primary-button">もう一度挑戦</button> <a href="./">正式版へ戻る</a></section></main></div><script>
+const bank=[
+["5人から2人を選ぶ方法は何通り？",["5","10","20","25"],1,"5×4÷2＝10通り。"],
+["6人から委員長と副委員長を1人ずつ選ぶ方法は？",["15","30","36","12"],1,"役割を区別するので6×5＝30通り。"],
+["さいころを1回振るとき、偶数が出る確率は？",["1/6","1/3","1/2","2/3"],2,"偶数は2、4、6の3個。3/6＝1/2。"],
+["硬貨を2回投げるとき、少なくとも1回表が出る確率は？",["1/4","1/2","3/4","1"],2,"両方裏の確率1/4を1から引く。"],
+["赤玉4個、白玉3個から1個取るとき、白玉の確率は？",["3/7","4/7","1/3","3/4"],0,"全7個のうち白玉は3個。"],
+["4種類のシャツと3種類のズボンの組合せは？",["7","12","24","4"],1,"積の法則より4×3＝12通り。"],
+["異なる4冊の本を一列に並べる方法は？",["4","12","16","24"],3,"4×3×2×1＝24通り。"],
+["さいころを1回振るとき、出る目の期待値は？",["3","3.5","4","6"],1,"(1+2+3+4+5+6)÷6＝3.5。"]];
+const $=id=>document.getElementById(id);let qs=[],i=0,c=0,locked=false;
+function start(){qs=bank.slice();for(let j=qs.length-1;j>0;j--){const k=Math.floor(Math.random()*(j+1));[qs[j],qs[k]]=[qs[k],qs[j]];}qs=qs.slice(0,5);i=0;c=0;$("intro").hidden=true;$("result").hidden=true;$("quiz").hidden=false;render();}
+function render(){locked=false;const q=qs[i];$("progress").textContent="QUESTION "+(i+1)+" / "+qs.length;$("question").textContent=q[0];$("choices").replaceChildren();$("feedback").hidden=true;$("next").hidden=true;q[1].forEach((v,j)=>{const b=document.createElement("button");b.className="choice-button";b.textContent="ABCD"[j]+"　"+v;b.onclick=()=>{if(locked)return;locked=true;const ok=j===q[2];if(ok)c++;$("choices").querySelectorAll("button").forEach((x,k)=>{x.disabled=true;if(k===q[2])x.classList.add("selected");});$("feedback").className="feedback "+(ok?"correct":"incorrect");$("feedback").textContent=(ok?"正解！ ":"不正解。正解は "+q[1][q[2]]+"。 ")+q[3];$("feedback").hidden=false;$("next").hidden=false;$("next").textContent=i===qs.length-1?"結果を見る":"次の問題へ";};$("choices").append(b);});}
+$("start").onclick=$("again").onclick=start;$("next").onclick=()=>{if(!locked)return;i++;if(i<qs.length)render();else{$("quiz").hidden=true;$("result").hidden=false;$("score").textContent=c+" / "+qs.length+"問正解（"+Math.round(c/qs.length*100)+"%）";}};
+</script></body></html>
