@@ -149,6 +149,11 @@
     const question = data.questions.find(q => q.id === id); if (question) {try {await writeCloud("mathPracticeQuestions",id,{published:e.target.checked}); question.published=e.target.checked;} catch(err){alert("保存できませんでした");}}
     save(); renderTeacher();
   });
+  function firestoreSafe(value){
+    if(Array.isArray(value))return value.map(v=>Array.isArray(v)?{arrayValues:firestoreSafe(v)}:firestoreSafe(v));
+    if(value!==null&&typeof value==="object")return Object.fromEntries(Object.entries(value).map(([k,v])=>[k,firestoreSafe(v)]));
+    return value;
+  }
   const importButton=document.createElement("button");
   importButton.className="secondary-button"; importButton.textContent="QS問題データ一括登録（JSON）";
   $("add-question").after(importButton);
@@ -164,13 +169,13 @@
       const rows=payload.questions.map(q=>{
         const c=q.classification;
         if(typeof q.id!=="string"||!q.id||q.id.includes("/")||ids.has(q.id)||!originals.has(q.originalId)||typeof q.text!=="string"||!q.text.trim()||!Array.isArray(q.choices)||q.choices.length!==4||q.choices.some(x=>typeof x!=="string"||!x.trim())||new Set(q.choices.map(x=>x.trim())).size!==4||!Number.isInteger(q.answer)||q.answer<0||q.answer>3||!c?.subunit)throw Error("不正な問題: "+q.id);
-        ids.add(q.id); return {...q,subject:c.subject,chapter:c.chapter,section:c.section,subunit:c.subunit,materialId:"qs035-probability",published:false};
+        ids.add(q.id); const {source,...fields}=q; return {...fields,sourceJson:JSON.stringify(source??null),subject:c.subject,chapter:c.chapter,section:c.section,subunit:c.subunit,materialId:"qs035-probability",published:false};
       });
       if(!confirm(rows.length+"問を非公開で登録します。既存IDは上書きせずスキップします。続行しますか？"))return;
       const db=cloud(), existing=new Set(data.questions.map(q=>q.id)), pending=rows.filter(q=>!existing.has(q.id));
       if(!data.materials.some(m=>m.id==="qs035-probability"))await writeCloud("mathPracticeMaterials","qs035-probability",{title:"場合の数と確率（QS）",unit:"数学A",published:false});
       for(let i=0;i<pending.length;i+=100){
-        const batch=db.batch(); for(const q of pending.slice(i,i+100))batch.set(db.collection("mathPracticeQuestions").doc(q.id),q);
+        const batch=db.batch(); for(const q of pending.slice(i,i+100))batch.set(db.collection("mathPracticeQuestions").doc(q.id),firestoreSafe(q));
         await batch.commit(); saved+=pending.slice(i,i+100).length; importButton.textContent="登録中 "+saved+"/"+pending.length;
       }
       await loadCloudData(); alert("登録完了: "+saved+"問／既存スキップ: "+(rows.length-pending.length)+"問");
