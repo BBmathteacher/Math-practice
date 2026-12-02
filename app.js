@@ -61,7 +61,7 @@
   }
   function renderTeacher() {
     $("teacher-materials").innerHTML = data.materials.length ? data.materials.map(m => '<div class="admin-row"><div><strong>' + escapeHTML(m.title) + '</strong><small>' + escapeHTML(m.unit) + ' · 問題 ' + data.questions.filter(q => q.materialId === m.id).length + '問</small></div><label class="check-label"><input type="checkbox" data-publish-material="' + escapeHTML(m.id) + '" ' + (m.published ? "checked" : "") + '> 公開</label></div>').join("") : '<div class="empty-state">教材がありません。「教材を追加」から登録してください。</div>';
-    $("teacher-questions").innerHTML = data.questions.length ? data.questions.map(q => '<div class="admin-row"><div><strong>' + escapeHTML(q.text.slice(0, 55)) + (q.text.length > 55 ? "…" : "") + '</strong><small>' + escapeHTML(data.materials.find(m => m.id === q.materialId)?.title || "教材なし") + ' · 正解 ' + "ABCD"[q.answer] + '</small></div><label class="check-label"><input type="checkbox" data-publish-question="' + escapeHTML(q.id) + '" ' + (q.published ? "checked" : "") + '> 公開</label></div>').join("") : '<div class="empty-state">問題がありません。「問題を追加」から登録してください。</div>';
+    $("teacher-questions").innerHTML = data.questions.length ? data.questions.map(q => '<div class="admin-row"><div><strong>' + escapeHTML(q.text.slice(0, 55)) + (q.text.length > 55 ? "…" : "") + '</strong><small>' + escapeHTML([q.section,q.subunit,q.problemNumber,q.kind].filter(Boolean).join(' ／ ') || '未分類') + ' · ' + escapeHTML(data.materials.find(m => m.id === q.materialId)?.title || "教材なし") + ' · 正解 ' + "ABCD"[q.answer] + '</small></div><label class="check-label"><input type="checkbox" data-publish-question="' + escapeHTML(q.id) + '" ' + (q.published ? "checked" : "") + '> 公開</label></div>').join("") : '<div class="empty-state">問題がありません。「問題を追加」から登録してください。</div>';
     const groups=new Map(); for(const h of data.history){if(!groups.has(h.uid))groups.set(h.uid,[]);groups.get(h.uid).push(h);}
     $("teacher-insights").innerHTML = '<p>学習人数 '+groups.size+'人 · 総演習 '+data.history.length+'問</p>'+[...groups.values()].map(rows=>'<details class="panel"><summary>'+escapeHTML(rows[0].studentEmail||rows[0].uid)+' · '+rows.length+'問 · 正答率 '+Math.round(rows.filter(h=>h.correct).length/rows.length*100)+'% · 最終 '+escapeHTML(rows.at(-1).date)+'</summary>'+rows.map(h=>'<div class="history-row">'+escapeHTML(h.materialTitle)+' · '+escapeHTML(h.questionText)+' · '+(h.correct?'正解':'不正解')+'</div>').join('')+'</details>').join('');
     $("question-material").innerHTML = data.materials.map(m => '<option value="' + escapeHTML(m.id) + '">' + escapeHTML(m.title) + '</option>').join("");
@@ -98,7 +98,7 @@
       button.disabled = true;
       if (i === Number(q.answer)) button.classList.add("selected");
     });
-    const id=crypto.randomUUID(); const record={uid:cloudUser?.uid || "", studentEmail:cloudUser?.email || "", date:today(), materialId:activeMaterial.id, materialTitle:activeMaterial.title, questionId:q.id, correct, selected:selectedChoice, createdAt:firebase.firestore.FieldValue.serverTimestamp()};
+    const id=crypto.randomUUID(); const record={uid:cloudUser?.uid || "", studentEmail:cloudUser?.email || "", date:today(), materialId:activeMaterial.id, materialTitle:activeMaterial.title, questionId:q.id, subject:q.subject||"数学A", chapter:q.chapter||"場合の数と確率", section:q.section||"未分類", subunit:q.subunit||"未分類", problemNumber:q.problemNumber||"", kind:q.kind||"未分類", correct, selected:selectedChoice, createdAt:firebase.firestore.FieldValue.serverTimestamp()};
     try { await writeCloud("mathPracticeAttempts",id,record); data.history.push({...record,id,questionText:q.text}); } catch(e) { answered=false; feedback.textContent="保存できませんでした。接続を確認して再度答え合わせしてください。"; $("question-choices").querySelectorAll("button").forEach(b=>b.disabled=false); setCloudStatus("同期エラー"); return; } renderStudent();
     $("check-answer").classList.add("hidden");
     $("next-question").textContent = activeIndex + 1 < activeQuestions.length ? "次の問題へ →" : "演習を終了する";
@@ -136,7 +136,7 @@
   });
   $("question-form").addEventListener("submit", async e => {
     e.preventDefault(); const f = new FormData(e.currentTarget);
-    const item = { id: "q-" + Date.now(), materialId: f.get("materialId"), text: f.get("text").trim(), choices: [0,1,2,3].map(i => f.get("choice" + i).trim()), answer: Number(f.get("answer")), explanation: f.get("explanation").trim(), published: f.get("published") === "on", kind: "教員登録" }; try { await writeCloud("mathPracticeQuestions",item.id,item); data.questions.push(item); } catch(err){alert("保存できませんでした");return;}
+    const item = { id: "q-" + Date.now(), materialId: f.get("materialId"), text: f.get("text").trim(), choices: [0,1,2,3].map(i => f.get("choice" + i).trim()), answer: Number(f.get("answer")), explanation: f.get("explanation").trim(), published: f.get("published") === "on", subject:"数学A", chapter:"場合の数と確率", section:["集合の要素の個数","和の法則・積の法則","順列","円順列・重複順列","組合せ","同じものを含む順列"].includes(f.get("subunit"))?"場合の数":"確率", subunit:f.get("subunit"), problemNumber:f.get("problemNumber").trim(), kind:f.get("kind") }; try { await writeCloud("mathPracticeQuestions",item.id,item); data.questions.push(item); } catch(err){alert("保存できませんでした");return;}
     save(); $("question-form").reset(); $("question-dialog").close(); renderTeacher();
   });
   $("teacher-materials").addEventListener("change", async e => {
