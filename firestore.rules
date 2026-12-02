@@ -22,7 +22,7 @@ service cloud.firestore {
       allow delete: if false;
     }
     match /mathPracticeMaterials/{materialId} {
-      allow read: if signedIn();
+      allow read: if isTeacher() || (signedIn() && resource.data.published == true);
       allow create, update, delete: if isTeacher();
     }
     match /mathPracticeQuestions/{questionId} {
