@@ -1,6 +1,6 @@
 (() => {
   const STORE = "bb-math-practice-v01";
-  const today = () => new Date().toISOString().slice(0, 10);
+  const today = () => new Date().toLocaleDateString("sv-SE",{timeZone:"Asia/Tokyo"});
   const initial = {
     materials: [{ id: "math-a-prob", title: "場合の数と確率", unit: "数学A", published: true }],
     questions: [
@@ -10,6 +10,7 @@
   };
   let data = structuredClone(initial);
   let activeMaterial = null, activeQuestions = [], activeIndex = 0, selectedChoice = null, answered = false;
+  let reviewMode="normal", reviewTags=new Map();
   let cloudUser = null, cloudRole = "student", cloudReady = false;
   const cloud = () => window.mathPracticeFirebase?.db;
   async function loadCloudData() {
@@ -67,6 +68,7 @@
     $("question-material").innerHTML = data.materials.map(m => '<option value="' + escapeHTML(m.id) + '">' + escapeHTML(m.title) + '</option>').join("");
   }
   function startPractice(materialId) {
+    reviewMode="normal";reviewTags.clear();
     activeMaterial = data.materials.find(m => m.id === materialId);
     activeQuestions = publishedQuestions(materialId);
     activeIndex = 0; selectedChoice = null; answered = false;
@@ -98,7 +100,7 @@
       button.disabled = true;
       if (i === Number(q.answer)) button.classList.add("selected");
     });
-    const id=crypto.randomUUID(); const record={uid:cloudUser?.uid || "", studentEmail:cloudUser?.email || "", date:today(), materialId:activeMaterial.id, materialTitle:activeMaterial.title, questionId:q.id, subject:q.subject||"数学A", chapter:q.chapter||"場合の数と確率", section:q.section||"未分類", subunit:q.subunit||"未分類", problemNumber:q.problemNumber||"", kind:q.kind||"未分類", correct, selected:selectedChoice, createdAt:firebase.firestore.FieldValue.serverTimestamp()};
+    const id=crypto.randomUUID(); const record={uid:cloudUser?.uid || "", studentEmail:cloudUser?.email || "", date:today(), materialId:activeMaterial.id, materialTitle:activeMaterial.title, questionId:q.id, subject:q.subject||"数学A", chapter:q.chapter||"場合の数と確率", section:q.section||"未分類", subunit:q.subunit||"未分類", problemNumber:q.problemNumber||"", kind:q.kind||"未分類", correct, selected:selectedChoice, practiceMode:reviewMode, reviewKey:reviewTags.get(q.id)||"", createdAt:firebase.firestore.FieldValue.serverTimestamp()};
     try { await writeCloud("mathPracticeAttempts",id,record); data.history.push({...record,id,questionText:q.text}); } catch(e) { answered=false; feedback.textContent="保存できませんでした。接続を確認して再度答え合わせしてください。"; $("question-choices").querySelectorAll("button").forEach(b=>b.disabled=false); setCloudStatus("同期エラー"); return; } renderStudent();
     $("check-answer").classList.add("hidden");
     $("next-question").textContent = activeIndex + 1 < activeQuestions.length ? "次の問題へ →" : "演習を終了する";
@@ -242,11 +244,34 @@
     if(teacher){
       async function publish(value){if(cloudRole!=="teacher"||!cloudReady)return;const qs=selected();if(!qs.length||!confirm(qs.length+"問を"+(value?"公開":"非公開")+"にしますか？"))return;let done=0;f("publish").disabled=f("unpublish").disabled=true;try{const db=cloud();for(let i=0;i<qs.length;i+=100){const batch=db.batch();for(const q of qs.slice(i,i+100))batch.update(db.collection("mathPracticeQuestions").doc(q.id),{published:value});await batch.commit();done+=qs.slice(i,i+100).length;f("status").textContent=done+"/"+qs.length;}for(const m of mats()){const ids=new Set(qs.map(q=>q.id));const any=data.questions.some(q=>q.materialId===m.id&&(ids.has(q.id)?value:q.published));await writeCloud("mathPracticeMaterials",m.id,{published:any});}alert("更新完了 "+done+"問");}catch(e){alert("中断: "+done+"問更新済み / "+e.message);}finally{await loadCloudData();}}
       f("publish").onclick=()=>publish(true);f("unpublish").onclick=()=>publish(false);
-    }else f("start").onclick=()=>{if(!cloudReady||cloudRole!=="student")return;let qs=candidates();if(!qs.length)return alert("対象問題がありません");if(f("order").value==="ランダム"){for(let i=qs.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[qs[i],qs[j]]=[qs[j],qs[i]];}}else qs.sort((a,b)=>String(a.problemNumber||a.id).localeCompare(String(b.problemNumber||b.id),"ja",{numeric:true}));if(f("count").value!=="全問")qs=qs.slice(0,Number(f("count").value));activeQuestions=qs;activeIndex=0;activeMaterial=data.materials.find(m=>m.id===qs[0].materialId);renderQuestion();show("practice-view");};
+    }else f("start").onclick=()=>{if(!cloudReady||cloudRole!=="student")return;let qs=candidates();if(!qs.length)return alert("対象問題がありません");if(f("order").value==="ランダム"){for(let i=qs.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[qs[i],qs[j]]=[qs[j],qs[i]];}}else qs.sort((a,b)=>String(a.problemNumber||a.id).localeCompare(String(b.problemNumber||b.id),"ja",{numeric:true}));if(f("count").value!=="全問")qs=qs.slice(0,Number(f("count").value));reviewMode="normal";reviewTags.clear();activeQuestions=qs;activeIndex=0;activeMaterial=data.materials.find(m=>m.id===qs[0].materialId);renderQuestion();show("practice-view");};
   }
   const renderTeacher04=renderTeacher,renderStudent04=renderStudent;
   renderTeacher=function(){renderTeacher04();if(cloudRole==="teacher")setupRange(bulk,true);};
   renderStudent=function(){renderStudent04();if(cloudRole==="student"&&!$("practice-view").classList.contains("hidden"))return;if(cloudRole==="student")setupRange(free,false);};
   const renderQuestion04=renderQuestion;renderQuestion=function(){activeMaterial=data.materials.find(m=>m.id===activeQuestions[activeIndex].materialId)||activeMaterial;renderQuestion04();};
+  const reviewCards=[...document.querySelectorAll("#student-view .material-card")];
+  const reviewCard=name=>reviewCards.find(c=>c.querySelector("h3")?.textContent===name);
+  const reviewPanel=document.createElement("div");reviewPanel.className="panel";reviewPanel.style.padding="16px";bulk.after(reviewPanel);
+  function reviewSettings(){
+    reviewPanel.innerHTML='<h3>間隔反復の設定</h3><label>教材 <select data-review-material>'+data.materials.map(m=>'<option value="'+escapeHTML(m.id)+'">'+escapeHTML(m.title)+'</option>').join("")+'</select></label> <label>復習回数 <select data-review-count><option>1</option><option>2</option><option>3</option></select></label> <button class="secondary-button" data-review-save>保存</button><p>初回から1日後・3日後・6日後。各回は原則2問。</p>';
+    const m=reviewPanel.querySelector("[data-review-material]"),c=reviewPanel.querySelector("[data-review-count]"),b=reviewPanel.querySelector("[data-review-save]");
+    function sync(){c.value=String(data.materials.find(x=>x.id===m.value)?.reviewCount||3);b.disabled=!m.value;}m.onchange=sync;sync();
+    b.onclick=async()=>{if(cloudRole!=="teacher"||!cloudReady)return;try{await writeCloud("mathPracticeMaterials",m.value,{reviewCount:Number(c.value)});const mat=data.materials.find(x=>x.id===m.value);if(mat)mat.reviewCount=Number(c.value);alert("保存しました");}catch(e){alert(e.message);}};
+  }
+  function reviewQueues(){
+    const available=data.questions.filter(q=>q.published&&data.materials.some(m=>m.id===q.materialId&&m.published));
+    const byId=new Map(available.map(q=>[q.id,q])),family=q=>q.materialId+"|"+(q.originalId||q.id);
+    const groups=new Map();for(const q of available){const k=family(q);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(q);}
+    const first=new Map(),latest=new Map(),done=new Map();
+    for(const h of data.history){if(h.uid!==cloudUser?.uid)continue;const q=byId.get(h.questionId);if(!q)continue;const k=family(q);if(!h.practiceMode||h.practiceMode==="normal"){if(!first.has(k)||h.date<first.get(k))first.set(k,h.date);}latest.set(h.questionId,h);if(h.reviewKey&&h.practiceMode==="spaced"){if(!done.has(h.reviewKey))done.set(h.reviewKey,new Set());done.get(h.reviewKey).add(h.questionId);}}
+    const spaced=[],tags=new Map(),used=new Set();let pending=0;
+    for(const [k,date] of first){const pool=groups.get(k)||[],mat=data.materials.find(m=>m.id===pool[0]?.materialId);const days=Math.floor((Date.parse(today())-Date.parse(date))/86400000);for(const offset of [1,3,6].slice(0,mat?.reviewCount||3)){if(days<offset)continue;const rk=k+"|"+date+"|"+offset,completed=done.get(rk)||new Set();const preferred=pool.filter(q=>q.kind==="類題"),target=Math.min(2,preferred.length||pool.length);if(completed.size>=target)continue;pending++;const candidates=(preferred.length?preferred:pool).filter(q=>!completed.has(q.id)&&!used.has(q.id));for(const q of candidates.slice(0,target-completed.size)){spaced.push(q);tags.set(q.id,rk);used.add(q.id);}break;}}
+    const retry=[...latest.values()].filter(h=>h.date===today()&&!h.correct).map(h=>byId.get(h.questionId)).filter(Boolean);
+    return {spaced,tags,retry,pending};
+  }
+  function startReview(qs,mode,tags){if(!cloudReady||cloudRole!=="student"||!qs.length)return;reviewMode=mode;reviewTags=tags||new Map();activeQuestions=qs;activeIndex=0;activeMaterial=data.materials.find(m=>m.id===qs[0].materialId);renderQuestion();show("practice-view");}
+  function renderReviews(){const q=reviewQueues();for(const [name,rows,mode] of [["間隔反復トレーニング",q.spaced,"spaced"],["今日の解き直し",q.retry,"retry"]]){const card=reviewCard(name);if(!card)continue;card.querySelector(".material-tag").textContent=rows.length?"未実施 "+rows.length+"問":"対象なし";const b=card.querySelector("button");b.disabled=!rows.length;b.textContent=rows.length?"取り組む":"対象なし";b.onclick=()=>startReview(rows,mode,mode==="spaced"?q.tags:null);}}
+  const rt05=renderTeacher,rs05=renderStudent;renderTeacher=function(){rt05();if(cloudRole==="teacher")reviewSettings();};renderStudent=function(){rs05();if(cloudRole==="student")renderReviews();};
   save();
 })();
