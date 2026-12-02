@@ -7,3 +7,24 @@
 .auth-note{font-size:10px;line-height:1.7;color:#9aa1b2;margin:18px 0 0}
 .auth-error{padding:11px 12px;border-radius:9px;background:#fff0f0;color:#b33b4b;font-size:12px;line-height:1.6}
 #save-status[data-state="connected"]{color:#29866b}
+
+/* Class Reaction 1.88 visual baseline */
+:root{font-family:"Noto Sans JP","Hiragino Kaku Gothic ProN",Meiryo,system-ui,sans-serif;--navy:#18253b;--blue:#245cc2;--purple:#7952b3;--muted:#58677c;--line:#dce4ef;color:#18253b;background:#eef2f8}
+body{background:#eef2f8}
+button,input,textarea,select{font-family:inherit}
+.app-shell{max-width:1500px;padding-inline:18px}
+.topbar{background:#eef8ff;padding:4px 12px}
+.brand-mark,.primary-button,.progress-track div{background:#245cc2;box-shadow:none}
+.hero-copy h1 span{background:none;color:#245cc2}
+.role-card,.stat-card,.material-card,.panel,.question-card{border-radius:16px;box-shadow:0 3px 15px #18304a12}
+.role-card{border-color:#b9c6d8}
+.role-icon,.avatar,.material-tag,.practice-meta span{background:#e4eeff;color:#2859b5}
+.teacher-role .role-icon,.teacher-avatar{background:#ddf5e9;color:#21805a}
+.secondary-button,.auth-signup{background:#e4eaf4;color:#18304a}
+.back-link{background:#e6f0ec;color:#326b57;border:1px solid #b9d4c8;border-radius:10px;padding:5px 10px;font-weight:700}
+.section-heading{border-bottom:3px solid #2859b5;padding-bottom:6px}
+.tab-button.active{color:#245cc2;border-color:#245cc2}
+.choice-button.selected{background:#d8e7ff;border-color:#245cc2;color:#18253b}
+.choice-button.selected .choice-key{background:#245cc2}
+.choice-button:hover{background:#edf3ff;border-color:#245cc2}
+.stat-card small,.history-row small,.admin-row small,.muted,.role-card small,.hero-copy p{color:#58677c}
