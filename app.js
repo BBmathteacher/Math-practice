@@ -8,7 +8,7 @@
     ],
     history: []
   };
-  let data = load();
+  let data = structuredClone(initial);
   let activeMaterial = null, activeQuestions = [], activeIndex = 0, selectedChoice = null, answered = false;
   let cloudUser = null, cloudRole = "student", cloudReady = false;
   const cloud = () => window.mathPracticeFirebase?.db;
@@ -18,28 +18,25 @@
       const materialQuery = cloudRole === "teacher" ? db.collection("mathPracticeMaterials") : db.collection("mathPracticeMaterials").where("published", "==", true);
       const questionQuery = cloudRole === "teacher" ? db.collection("mathPracticeQuestions") : db.collection("mathPracticeQuestions").where("published", "==", true);
       const [materialsSnap, questionsSnap, attemptsSnap] = await Promise.all([materialQuery.get(), questionQuery.get(), (cloudRole === "teacher" ? db.collection("mathPracticeAttempts") : db.collection("mathPracticeAttempts").where("uid", "==", cloudUser.uid)).get()]);
-      if (!materialsSnap.empty || !questionsSnap.empty) {
+      {
         data.materials = materialsSnap.docs.map(d => ({ id: d.id, ...d.data() }));
         data.questions = questionsSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+        if (!data.materials.length && !data.questions.length && cloudRole === "student") { data.materials=structuredClone(initial.materials); data.questions=structuredClone(initial.questions); }
       }
-      data.history = attemptsSnap.docs.map(d => { const a=d.data(); return { id:d.id, date:a.date, materialTitle:a.materialTitle, questionText:a.questionText, correct:a.correct, selected:a.selected }; });
-      cloudReady = true; save(); renderStudent(); renderTeacher();
+      data.history = attemptsSnap.docs.map(d => { const a=d.data(); return { ...a, id:d.id, questionText:a.questionText || data.questions.find(q=>q.id===a.questionId)?.text || a.questionId || "" }; });
+      data.history.sort((a,b)=>(a.createdAt?.toMillis?.()||0)-(b.createdAt?.toMillis?.()||0)); cloudReady = true; renderStudent(); renderTeacher();
       if (cloudRole === "teacher") setCloudStatus("Firebase同期済み · 教員");
       else setCloudStatus("Firebase同期済み · 生徒");
     } catch (e) { console.error("Firestore load failed",e); setCloudStatus("Firebase接続済み・データ権限を確認"); }
   }
   function setCloudStatus(message) { const el=$("save-status"); if(el){el.textContent=message;el.dataset.state="connected";} }
-  async function writeCloud(collection,id,payload) { const db=cloud(); if(!db||!cloudUser||!cloudReady)return; try{await db.collection(collection).doc(id).set(payload,{merge:true});}catch(e){console.error("Firestore write failed",e);setCloudStatus("同期エラー · 権限を確認");} }
+  async function writeCloud(collection,id,payload) { const db=cloud(); if(!db||!cloudUser||!cloudReady)throw new Error("未接続"); await db.collection(collection).doc(id).set(payload,{merge:true}); setCloudStatus("Firebase保存済み"); }
 
   function load() {
     try { const raw = localStorage.getItem(STORE); return raw ? { ...initial, ...JSON.parse(raw) } : structuredClone(initial); }
     catch { return structuredClone(initial); }
   }
-  function save() {
-    localStorage.setItem(STORE, JSON.stringify(data));
-    const status = document.getElementById("save-status");
-    if (status) status.textContent = "このブラウザに保存済み";
-  }
+  function save() {}
   const $ = id => document.getElementById(id);
   const escapeHTML = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
   function show(view) {
@@ -65,7 +62,8 @@
   function renderTeacher() {
     $("teacher-materials").innerHTML = data.materials.length ? data.materials.map(m => '<div class="admin-row"><div><strong>' + escapeHTML(m.title) + '</strong><small>' + escapeHTML(m.unit) + ' · 問題 ' + data.questions.filter(q => q.materialId === m.id).length + '問</small></div><label class="check-label"><input type="checkbox" data-publish-material="' + escapeHTML(m.id) + '" ' + (m.published ? "checked" : "") + '> 公開</label></div>').join("") : '<div class="empty-state">教材がありません。「教材を追加」から登録してください。</div>';
     $("teacher-questions").innerHTML = data.questions.length ? data.questions.map(q => '<div class="admin-row"><div><strong>' + escapeHTML(q.text.slice(0, 55)) + (q.text.length > 55 ? "…" : "") + '</strong><small>' + escapeHTML(data.materials.find(m => m.id === q.materialId)?.title || "教材なし") + ' · 正解 ' + "ABCD"[q.answer] + '</small></div><label class="check-label"><input type="checkbox" data-publish-question="' + escapeHTML(q.id) + '" ' + (q.published ? "checked" : "") + '> 公開</label></div>').join("") : '<div class="empty-state">問題がありません。「問題を追加」から登録してください。</div>';
-    $("teacher-insights").innerHTML = '<div class="stats-grid"><article class="stat-card"><span>登録教材</span><strong>' + data.materials.length + '</strong></article><article class="stat-card"><span>登録問題</span><strong>' + data.questions.length + '</strong></article><article class="stat-card"><span>演習回答</span><strong>' + data.history.length + '</strong></article></div><p class="muted">現在はこのブラウザ内のデモ記録を表示しています。Firebase連携後にクラス・生徒別の集計へ拡張します。</p>';
+    const groups=new Map(); for(const h of data.history){if(!groups.has(h.uid))groups.set(h.uid,[]);groups.get(h.uid).push(h);}
+    $("teacher-insights").innerHTML = '<p>学習人数 '+groups.size+'人 · 総演習 '+data.history.length+'問</p>'+[...groups.values()].map(rows=>'<details class="panel"><summary>'+escapeHTML(rows[0].studentEmail||rows[0].uid)+' · '+rows.length+'問 · 正答率 '+Math.round(rows.filter(h=>h.correct).length/rows.length*100)+'% · 最終 '+escapeHTML(rows.at(-1).date)+'</summary>'+rows.map(h=>'<div class="history-row">'+escapeHTML(h.materialTitle)+' · '+escapeHTML(h.questionText)+' · '+(h.correct?'正解':'不正解')+'</div>').join('')+'</details>').join('');
     $("question-material").innerHTML = data.materials.map(m => '<option value="' + escapeHTML(m.id) + '">' + escapeHTML(m.title) + '</option>').join("");
   }
   function startPractice(materialId) {
@@ -89,7 +87,7 @@
     $("check-answer").classList.remove("hidden"); $("check-answer").disabled = true;
     $("next-question").classList.add("hidden");
   }
-  function checkAnswer() {
+  async function checkAnswer() {
     if (selectedChoice === null || answered) return;
     answered = true;
     const q = activeQuestions[activeIndex], correct = selectedChoice === Number(q.answer);
@@ -100,17 +98,14 @@
       button.disabled = true;
       if (i === Number(q.answer)) button.classList.add("selected");
     });
-    data.history.push({ date: today(), materialTitle: activeMaterial.title, questionText: q.text, correct, selected: selectedChoice });
-    save(); renderStudent();
+    const id=crypto.randomUUID(); const record={uid:cloudUser?.uid || "", studentEmail:cloudUser?.email || "", date:today(), materialId:activeMaterial.id, materialTitle:activeMaterial.title, questionId:q.id, correct, selected:selectedChoice, createdAt:firebase.firestore.FieldValue.serverTimestamp()};
+    try { await writeCloud("mathPracticeAttempts",id,record); data.history.push({...record,id,questionText:q.text}); } catch(e) { answered=false; feedback.textContent="保存できませんでした。接続を確認して再度答え合わせしてください。"; $("question-choices").querySelectorAll("button").forEach(b=>b.disabled=false); setCloudStatus("同期エラー"); return; } renderStudent();
     $("check-answer").classList.add("hidden");
     $("next-question").textContent = activeIndex + 1 < activeQuestions.length ? "次の問題へ →" : "演習を終了する";
     $("next-question").classList.remove("hidden");
   }
 
-  document.querySelectorAll("[data-role]").forEach(button => button.addEventListener("click", () => {
-    if (button.dataset.role === "student") { renderStudent(); show("student-view"); }
-    else { renderTeacher(); show("teacher-view"); }
-  }));
+  window.addEventListener("mathpractice-authenticated", async e=>{ cloudUser=e.detail.user; cloudRole=e.detail.profile.role; cloudReady=false; data={materials:[],questions:[],history:[]}; await loadCloudData(); if(cloudReady) show(cloudRole==="teacher"?"teacher-view":"student-view"); });
   document.querySelectorAll("[data-back]").forEach(button => button.addEventListener("click", () => show("welcome-view")));
   $("back-to-student").addEventListener("click", () => { renderStudent(); show("student-view"); });
   $("student-materials").addEventListener("click", e => { const button = e.target.closest("[data-start]"); if (button) startPractice(button.dataset.start); });
@@ -134,24 +129,24 @@
   $("add-material").addEventListener("click", () => $("material-dialog").showModal());
   $("add-question").addEventListener("click", () => { renderTeacher(); if (!data.materials.length) return alert("先に教材を追加してください。"); $("question-dialog").showModal(); });
   document.querySelectorAll("[data-close]").forEach(button => button.addEventListener("click", () => $(button.dataset.close).close()));
-  $("material-form").addEventListener("submit", e => {
+  $("material-form").addEventListener("submit", async e => {
     e.preventDefault(); const f = new FormData(e.currentTarget);
-    data.materials.push({ id: "mat-" + Date.now(), title: f.get("title").trim(), unit: f.get("unit").trim(), published: f.get("published") === "on" });
-    save(); e.currentTarget.reset(); $("material-dialog").close(); renderTeacher();
+    const item = { id: "mat-" + Date.now(), title: f.get("title").trim(), unit: f.get("unit").trim(), published: f.get("published") === "on" }; try { await writeCloud("mathPracticeMaterials",item.id,item); data.materials.push(item); } catch(err){alert("保存できませんでした");return;}
+    save(); $("material-form").reset(); $("material-dialog").close(); renderTeacher();
   });
-  $("question-form").addEventListener("submit", e => {
+  $("question-form").addEventListener("submit", async e => {
     e.preventDefault(); const f = new FormData(e.currentTarget);
-    data.questions.push({ id: "q-" + Date.now(), materialId: f.get("materialId"), text: f.get("text").trim(), choices: [0,1,2,3].map(i => f.get("choice" + i).trim()), answer: Number(f.get("answer")), explanation: f.get("explanation").trim(), published: f.get("published") === "on", kind: "教員登録" });
-    save(); e.currentTarget.reset(); $("question-dialog").close(); renderTeacher();
+    const item = { id: "q-" + Date.now(), materialId: f.get("materialId"), text: f.get("text").trim(), choices: [0,1,2,3].map(i => f.get("choice" + i).trim()), answer: Number(f.get("answer")), explanation: f.get("explanation").trim(), published: f.get("published") === "on", kind: "教員登録" }; try { await writeCloud("mathPracticeQuestions",item.id,item); data.questions.push(item); } catch(err){alert("保存できませんでした");return;}
+    save(); $("question-form").reset(); $("question-dialog").close(); renderTeacher();
   });
-  $("teacher-materials").addEventListener("change", e => {
+  $("teacher-materials").addEventListener("change", async e => {
     const id = e.target.dataset.publishMaterial; if (!id) return;
-    const material = data.materials.find(m => m.id === id); if (material) material.published = e.target.checked;
+    const material = data.materials.find(m => m.id === id); if (material) {try {await writeCloud("mathPracticeMaterials",id,{published:e.target.checked}); material.published=e.target.checked;} catch(err){alert("保存できませんでした");}}
     save(); renderTeacher();
   });
-  $("teacher-questions").addEventListener("change", e => {
+  $("teacher-questions").addEventListener("change", async e => {
     const id = e.target.dataset.publishQuestion; if (!id) return;
-    const question = data.questions.find(q => q.id === id); if (question) question.published = e.target.checked;
+    const question = data.questions.find(q => q.id === id); if (question) {try {await writeCloud("mathPracticeQuestions",id,{published:e.target.checked}); question.published=e.target.checked;} catch(err){alert("保存できませんでした");}}
     save(); renderTeacher();
   });
   save();
