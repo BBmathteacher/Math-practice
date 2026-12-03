@@ -1,4 +1,5 @@
 (() => {
+  const textbookMap={"和の法則・積の法則":"場合の数","円順列・重複順列":"順列","同じものを含む順列":"組合せ","和事象・排反事象":"確率の基本性質","余事象の確率":"確率の基本性質","独立な試行":"独立な試行と確率","反復試行の確率":"独立な試行と確率"};const textbookUnit=u=>Object.prototype.hasOwnProperty.call(textbookMap,u)?textbookMap[u]:u;
   const STORE = "bb-math-practice-v01";
   const today = () => new Date().toLocaleDateString("sv-SE",{timeZone:"Asia/Tokyo"});
   const initial = {
@@ -20,11 +21,11 @@
       const questionQuery = cloudRole === "teacher" ? db.collection("mathPracticeQuestions") : db.collection("mathPracticeQuestions").where("published", "==", true);
       const [materialsSnap, questionsSnap, attemptsSnap] = await Promise.all([materialQuery.get(), questionQuery.get(), (cloudRole === "teacher" ? db.collection("mathPracticeAttempts") : db.collection("mathPracticeAttempts").where("uid", "==", cloudUser.uid)).get()]);
       {
-        data.materials = materialsSnap.docs.map(d => ({ id: d.id, ...d.data() }));
-        data.questions = questionsSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+        data.materials = materialsSnap.docs.map(d => {const m={id:d.id,...d.data()};for(const k of ["dailyChallenge","unitTest"]){if(Array.isArray(m[k]?.units))m[k]={...m[k],units:[...new Set(m[k].units.map(textbookUnit))]};}return m;});
+        data.questions = questionsSnap.docs.map(d => {const q={id:d.id,...d.data()};return {...q,subunit:textbookUnit(q.subunit)};});
         if (!data.materials.length && !data.questions.length && cloudRole === "student") { data.materials=structuredClone(initial.materials); data.questions=structuredClone(initial.questions); }
       }
-      data.history = attemptsSnap.docs.map(d => { const a=d.data(); return { ...a, id:d.id, questionText:a.questionText || data.questions.find(q=>q.id===a.questionId)?.text || a.questionId || "" }; });
+      data.history = attemptsSnap.docs.map(d => { const a=d.data(); return { ...a, subunit:textbookUnit(a.subunit), id:d.id, questionText:a.questionText || data.questions.find(q=>q.id===a.questionId)?.text || a.questionId || "" }; });
       data.history.sort((a,b)=>(a.createdAt?.toMillis?.()||0)-(b.createdAt?.toMillis?.()||0)); cloudReady = true; renderStudent(); renderTeacher();
       if (cloudRole === "teacher") setCloudStatus("Firebase同期済み · 教員");
       else setCloudStatus("Firebase同期済み · 生徒");
@@ -138,7 +139,7 @@
   });
   $("question-form").addEventListener("submit", async e => {
     e.preventDefault(); const f = new FormData(e.currentTarget);
-    const item = { id: "q-" + Date.now(), materialId: f.get("materialId"), text: f.get("text").trim(), choices: [0,1,2,3].map(i => f.get("choice" + i).trim()), answer: Number(f.get("answer")), explanation: f.get("explanation").trim(), published: f.get("published") === "on", subject:"数学A", chapter:"場合の数と確率", section:["集合の要素の個数","和の法則・積の法則","順列","円順列・重複順列","組合せ","同じものを含む順列"].includes(f.get("subunit"))?"場合の数":"確率", subunit:f.get("subunit"), problemNumber:f.get("problemNumber").trim(), kind:f.get("kind") }; try { await writeCloud("mathPracticeQuestions",item.id,item); data.questions.push(item); } catch(err){alert("保存できませんでした");return;}
+    const item = { id: "q-" + Date.now(), materialId: f.get("materialId"), text: f.get("text").trim(), choices: [0,1,2,3].map(i => f.get("choice" + i).trim()), answer: Number(f.get("answer")), explanation: f.get("explanation").trim(), published: f.get("published") === "on", subject:"数学A", chapter:"場合の数と確率", section:["集合の要素の個数","場合の数","順列","組合せ"].includes(f.get("subunit"))?"場合の数":"確率", subunit:f.get("subunit"), problemNumber:f.get("problemNumber").trim(), kind:f.get("kind") }; try { await writeCloud("mathPracticeQuestions",item.id,item); data.questions.push(item); } catch(err){alert("保存できませんでした");return;}
     save(); $("question-form").reset(); $("question-dialog").close(); renderTeacher();
   });
   $("teacher-materials").addEventListener("change", async e => {
@@ -171,7 +172,7 @@
       const rows=payload.questions.map(q=>{
         const c=q.classification;
         if(typeof q.id!=="string"||!q.id||q.id.includes("/")||ids.has(q.id)||!originals.has(q.originalId)||typeof q.text!=="string"||!q.text.trim()||!Array.isArray(q.choices)||q.choices.length!==4||q.choices.some(x=>typeof x!=="string"||!x.trim())||new Set(q.choices.map(x=>x.trim())).size!==4||!Number.isInteger(q.answer)||q.answer<0||q.answer>3||!c?.subunit)throw Error("不正な問題: "+q.id);
-        ids.add(q.id); const {source,...fields}=q; return {...fields,sourceJson:JSON.stringify(source??null),subject:c.subject,chapter:c.chapter,section:c.section,subunit:c.subunit,materialId:"qs035-probability",published:false};
+        ids.add(q.id); const {source,...fields}=q; return {...fields,sourceJson:JSON.stringify(source??null),subject:c.subject,chapter:c.chapter,section:c.section,subunit:textbookUnit(c.subunit),materialId:"qs035-probability",published:false};
       });
       if(!confirm(rows.length+"問を非公開で登録します。既存IDは上書きせずスキップします。続行しますか？"))return;
       const db=cloud(), existing=new Set(data.questions.map(q=>q.id)), pending=rows.filter(q=>!existing.has(q.id));
@@ -188,7 +189,7 @@
   const normalizeSubject=s=>String(s||"").replace(/数学[1１I]/g,"数学Ⅰ").replace(/数学[2２]/g,"数学Ⅱ").replace(/数学[3３]/g,"数学Ⅲ").replace(/数学Ａ/g,"数学A").replace(/数学Ｂ/g,"数学B").replace(/数学Ｃ/g,"数学C");
   const scope={teacher:"数学A",student:"数学A"};
   const chapterOf=m=>m.chapter||m.title.replace(/（QS）$/,"");
-  const sections={"場合の数":["集合の要素の個数","和の法則・積の法則","順列","円順列・重複順列","組合せ","同じものを含む順列"],"確率":["事象と確率","確率の基本性質","和事象・排反事象","余事象の確率","独立な試行","反復試行の確率","条件付き確率","期待値"]};
+  const sections={"場合の数":["集合の要素の個数","場合の数","順列","組合せ"],"確率":["事象と確率","確率の基本性質","独立な試行と確率","条件付き確率","期待値"]};
   function counts(qs){return qs.length+"問 · 原題 "+qs.filter(q=>q.kind==="原題").length+" · 類題 "+qs.filter(q=>q.kind==="類題").length+" · 公開 "+qs.filter(q=>q.published).length;}
   function hierarchy(role){
     const teacher=role==="teacher", subject=scope[role], target=$(teacher?"teacher-materials":"student-materials");
