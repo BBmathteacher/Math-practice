@@ -1,5 +1,6 @@
 (() => {
   const textbookMap={"和の法則・積の法則":"場合の数","円順列・重複順列":"順列","同じものを含む順列":"組合せ","和事象・排反事象":"確率の基本性質","余事象の確率":"確率の基本性質","独立な試行":"独立な試行と確率","反復試行の確率":"独立な試行と確率"};const textbookUnit=u=>Object.prototype.hasOwnProperty.call(textbookMap,u)?textbookMap[u]:u;
+  const reviewedIds=new Set(["28(1)","28(2)","29(1)","29(2)","30(1)","30(2)","31"]);const reviewedUnit=(q,u)=>reviewedIds.has(q.originalId||String(q.questionId||q.id||"").match(/^qs035-(.+)-\d+$/)?.[1])&&(!q.materialId||q.materialId==="qs035-probability")?"事象と確率":textbookUnit(u);
   const STORE = "bb-math-practice-v01";
   const today = () => new Date().toLocaleDateString("sv-SE",{timeZone:"Asia/Tokyo"});
   const initial = {
@@ -22,10 +23,10 @@
       const [materialsSnap, questionsSnap, attemptsSnap] = await Promise.all([materialQuery.get(), questionQuery.get(), (cloudRole === "teacher" ? db.collection("mathPracticeAttempts") : db.collection("mathPracticeAttempts").where("uid", "==", cloudUser.uid)).get()]);
       {
         data.materials = materialsSnap.docs.map(d => {const m={id:d.id,...d.data()};for(const k of ["dailyChallenge","unitTest"]){if(Array.isArray(m[k]?.units))m[k]={...m[k],units:[...new Set(m[k].units.map(textbookUnit))]};}return m;});
-        data.questions = questionsSnap.docs.map(d => {const q={id:d.id,...d.data()};return {...q,subunit:textbookUnit(q.subunit)};});
+        data.questions = questionsSnap.docs.map(d => {const q={id:d.id,...d.data()};return {...q,subunit:reviewedUnit(q,q.subunit)};});
         if (!data.materials.length && !data.questions.length && cloudRole === "student") { data.materials=structuredClone(initial.materials); data.questions=structuredClone(initial.questions); }
       }
-      data.history = attemptsSnap.docs.map(d => { const a=d.data(); return { ...a, subunit:textbookUnit(a.subunit), id:d.id, questionText:a.questionText || data.questions.find(q=>q.id===a.questionId)?.text || a.questionId || "" }; });
+      data.history = attemptsSnap.docs.map(d => { const a=d.data(); return { ...a, subunit:reviewedUnit(a,a.subunit), id:d.id, questionText:a.questionText || data.questions.find(q=>q.id===a.questionId)?.text || a.questionId || "" }; });
       data.history.sort((a,b)=>(a.createdAt?.toMillis?.()||0)-(b.createdAt?.toMillis?.()||0)); cloudReady = true; renderStudent(); renderTeacher();
       if (cloudRole === "teacher") setCloudStatus("Firebase同期済み · 教員");
       else setCloudStatus("Firebase同期済み · 生徒");
@@ -172,7 +173,7 @@
       const rows=payload.questions.map(q=>{
         const c=q.classification;
         if(typeof q.id!=="string"||!q.id||q.id.includes("/")||ids.has(q.id)||!originals.has(q.originalId)||typeof q.text!=="string"||!q.text.trim()||!Array.isArray(q.choices)||q.choices.length!==4||q.choices.some(x=>typeof x!=="string"||!x.trim())||new Set(q.choices.map(x=>x.trim())).size!==4||!Number.isInteger(q.answer)||q.answer<0||q.answer>3||!c?.subunit)throw Error("不正な問題: "+q.id);
-        ids.add(q.id); const {source,...fields}=q; return {...fields,sourceJson:JSON.stringify(source??null),subject:c.subject,chapter:c.chapter,section:c.section,subunit:textbookUnit(c.subunit),materialId:"qs035-probability",published:false};
+        ids.add(q.id); const {source,...fields}=q; return {...fields,sourceJson:JSON.stringify(source??null),subject:c.subject,chapter:c.chapter,section:c.section,subunit:reviewedUnit(q,c.subunit),materialId:"qs035-probability",published:false};
       });
       if(!confirm(rows.length+"問を非公開で登録します。既存IDは上書きせずスキップします。続行しますか？"))return;
       const db=cloud(), existing=new Set(data.questions.map(q=>q.id)), pending=rows.filter(q=>!existing.has(q.id));
