@@ -109,7 +109,7 @@
     <form id="question-form" method="dialog">
       <div class="dialog-heading"><div><span class="eyebrow">NEW QUESTION</span><h2>問題を追加</h2></div><button type="button" class="icon-button" data-close="question-dialog">×</button></div>
       <label>登録先教材<select name="materialId" id="question-material" required></select></label>
-      <label>小単元<select name="subunit" required><option value="集合の要素の個数">場合の数 ／ 集合の要素の個数</option><option value="和の法則・積の法則">場合の数 ／ 和の法則・積の法則</option><option value="順列">場合の数 ／ 順列</option><option value="円順列・重複順列">場合の数 ／ 円順列・重複順列</option><option value="組合せ">場合の数 ／ 組合せ</option><option value="同じものを含む順列">場合の数 ／ 同じものを含む順列</option><option value="事象と確率">確率 ／ 事象と確率</option><option value="確率の基本性質">確率 ／ 確率の基本性質</option><option value="和事象・排反事象">確率 ／ 和事象・排反事象</option><option value="余事象の確率">確率 ／ 余事象の確率</option><option value="独立な試行">確率 ／ 独立な試行</option><option value="反復試行の確率">確率 ／ 反復試行の確率</option><option value="条件付き確率">確率 ／ 条件付き確率</option><option value="期待値">確率 ／ 期待値</option></select></label>
+      <label>小単元<select name="subunit" required><option value="集合の要素の個数">場合の数 ／ 集合の要素の個数</option><option value="場合の数">場合の数 ／ 場合の数</option><option value="順列">場合の数 ／ 順列</option><option value="組合せ">場合の数 ／ 組合せ</option><option value="事象と確率">確率 ／ 事象と確率</option><option value="確率の基本性質">確率 ／ 確率の基本性質</option><option value="独立な試行と確率">確率 ／ 独立な試行と確率</option><option value="条件付き確率">確率 ／ 条件付き確率</option><option value="期待値">確率 ／ 期待値</option></select></label>
 <label>問題番号<input name="problemNumber" required placeholder="例：130(1)"></label>
 <label>問題種別<select name="kind"><option value="原題">原題</option><option value="類題">類題</option></select></label>
 <label>問題文<textarea name="text" rows="3" required placeholder="問題文を入力"></textarea></label>
@@ -140,6 +140,6 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="firebase-config.js"></script>
   <script src="firebase-auth.js?v=038"></script>
-  <script src="app.js?v=080"></script>
+  <script src="app.js?v=081"></script>
 </body>
 </html>
