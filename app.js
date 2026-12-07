@@ -26,7 +26,7 @@
         data.questions = questionsSnap.docs.map(d => {const q={id:d.id,...d.data()};return {...q,subunit:reviewedUnit(q,q.subunit)};});
         if (!data.materials.length && !data.questions.length && cloudRole === "student") { data.materials=structuredClone(initial.materials); data.questions=structuredClone(initial.questions); }
       }
-      data.history = attemptsSnap.docs.map(d => { const a=d.data(); return { ...a, subunit:reviewedUnit(a,a.subunit), id:d.id, questionText:a.questionText || data.questions.find(q=>q.id===a.questionId)?.text || a.questionId || "" }; });
+      data.history = attemptsSnap.docs.map(d => { const a=d.data(); return { ...a, subunit:reviewedUnit(a,a.subunit), id:d.id, questionText:a.questionText || (q=>q&&plainText(q,q.text))(data.questions.find(q=>q.id===a.questionId)) || a.questionId || "" }; });
       data.history.sort((a,b)=>(a.createdAt?.toMillis?.()||0)-(b.createdAt?.toMillis?.()||0)); cloudReady = true; renderStudent(); renderTeacher();
       if (cloudRole === "teacher") setCloudStatus("Firebase同期済み · 教員");
       else setCloudStatus("Firebase同期済み · 生徒");
@@ -42,6 +42,10 @@
   function save() {}
   const $ = id => document.getElementById(id);
   const escapeHTML = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+  // Questions with mathFormat "texlite1" (数学Ⅱ from BB QUANTUM) are rendered; all others keep plain text.
+  const isMath = q => q && q.mathFormat === "texlite1" && window.MathPracticeMath;
+  const richHTML = (q, text) => isMath(q) ? window.MathPracticeMath.render(text, q.mathFormat) : escapeHTML(text);
+  const plainText = (q, text) => isMath(q) ? window.MathPracticeMath.plain(text, q.mathFormat) : String(text ?? "");
   function show(view) {
     ["welcome-view","student-view","teacher-view","practice-view"].forEach(id => $(id).classList.toggle("hidden", id !== view));
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -64,7 +68,7 @@
   }
   function renderTeacher() {
     $("teacher-materials").innerHTML = data.materials.length ? data.materials.map(m => '<div class="admin-row"><div><strong>' + escapeHTML(m.title) + '</strong><small>' + escapeHTML(m.unit) + ' · 問題 ' + data.questions.filter(q => q.materialId === m.id).length + '問</small></div><label class="check-label"><input type="checkbox" data-publish-material="' + escapeHTML(m.id) + '" ' + (m.published ? "checked" : "") + '> 公開</label></div>').join("") : '<div class="empty-state">教材がありません。「教材を追加」から登録してください。</div>';
-    $("teacher-questions").innerHTML = data.questions.length ? data.questions.map(q => '<div class="admin-row"><div><strong>' + escapeHTML(q.text.slice(0, 55)) + (q.text.length > 55 ? "…" : "") + '</strong><small>' + escapeHTML([q.section,q.subunit,q.problemNumber,q.kind].filter(Boolean).join(' ／ ') || '未分類') + ' · ' + escapeHTML(data.materials.find(m => m.id === q.materialId)?.title || "教材なし") + ' · 正解 ' + "ABCD"[q.answer] + '</small></div><label class="check-label"><input type="checkbox" data-publish-question="' + escapeHTML(q.id) + '" ' + (q.published ? "checked" : "") + '> 公開</label></div>').join("") : '<div class="empty-state">問題がありません。「問題を追加」から登録してください。</div>';
+    $("teacher-questions").innerHTML = data.questions.length ? data.questions.map(q => '<div class="admin-row"><div><strong>' + escapeHTML(plainText(q,q.text).slice(0, 55)) + (plainText(q,q.text).length > 55 ? "…" : "") + '</strong><small>' + escapeHTML([q.section,q.subunit,q.problemNumber,q.kind].filter(Boolean).join(' ／ ') || '未分類') + ' · ' + escapeHTML(data.materials.find(m => m.id === q.materialId)?.title || "教材なし") + ' · 正解 ' + "ABCD"[q.answer] + '</small></div><label class="check-label"><input type="checkbox" data-publish-question="' + escapeHTML(q.id) + '" ' + (q.published ? "checked" : "") + '> 公開</label></div>').join("") : '<div class="empty-state">問題がありません。「問題を追加」から登録してください。</div>';
     const groups=new Map(); for(const h of data.history){if(!groups.has(h.uid))groups.set(h.uid,[]);groups.get(h.uid).push(h);}
     $("teacher-insights").innerHTML = '<p>学習人数 '+groups.size+'人 · 総演習 '+data.history.length+'問</p>'+[...groups.values()].map(rows=>'<details class="panel"><summary>'+escapeHTML(rows[0].studentEmail||rows[0].uid)+' · '+rows.length+'問 · 正答率 '+Math.round(rows.filter(h=>h.correct).length/rows.length*100)+'% · 最終 '+escapeHTML(rows.at(-1).date)+'</summary>'+rows.map(h=>'<div class="history-row">'+escapeHTML(h.materialTitle)+' · '+escapeHTML(h.questionText)+' · '+(h.correct?'正解':'不正解')+'</div>').join('')+'</details>').join('');
     $("question-material").innerHTML = data.materials.map(m => '<option value="' + escapeHTML(m.id) + '">' + escapeHTML(m.title) + '</option>').join("");
@@ -85,8 +89,8 @@
     $("practice-unit").textContent = activeMaterial.unit;
     $("practice-kind").textContent = q.kind || "演習問題";
     $("question-number").textContent = "QUESTION " + String(activeIndex + 1).padStart(2, "0");
-    $("question-text").textContent = q.text;
-    $("question-choices").innerHTML = q.choices.map((choice, i) => '<button class="choice-button" data-choice="' + i + '"><span class="choice-key">' + "ABCD"[i] + '</span><span>' + escapeHTML(choice) + '</span></button>').join("");
+    if (isMath(q)) $("question-text").innerHTML = richHTML(q, q.text); else $("question-text").textContent = q.text;
+    $("question-choices").innerHTML = q.choices.map((choice, i) => '<button class="choice-button" data-choice="' + i + '"><span class="choice-key">' + "ABCD"[i] + '</span><span>' + richHTML(q, choice) + '</span></button>').join("");
     $("answer-feedback").className = "feedback hidden";
     $("check-answer").classList.remove("hidden"); $("check-answer").disabled = true;
     $("next-question").classList.add("hidden");
@@ -97,13 +101,13 @@
     const q = activeQuestions[activeIndex], correct = selectedChoice === Number(q.answer);
     const feedback = $("answer-feedback");
     feedback.className = "feedback " + (correct ? "correct" : "incorrect");
-    feedback.innerHTML = '<strong>' + (correct ? "正解！" : "もう一歩！ 正解は " + "ABCD"[q.answer] + " です") + '</strong>' + escapeHTML(q.explanation || "解説はまだ登録されていません。");
+    feedback.innerHTML = '<strong>' + (correct ? "正解！" : "もう一歩！ 正解は " + "ABCD"[q.answer] + " です") + '</strong>' + richHTML(q, q.explanation || "解説はまだ登録されていません。");
     $("question-choices").querySelectorAll("button").forEach((button, i) => {
       button.disabled = true;
       if (i === Number(q.answer)) button.classList.add("selected");
     });
     const id=crypto.randomUUID(); const record={uid:cloudUser?.uid || "", studentEmail:cloudUser?.email || "", date:today(), materialId:activeMaterial.id, materialTitle:activeMaterial.title, questionId:q.id, subject:q.subject||"数学A", chapter:q.chapter||"場合の数と確率", section:q.section||"未分類", subunit:q.subunit||"未分類", problemNumber:q.problemNumber||"", kind:q.kind||"未分類", correct, selected:selectedChoice, practiceMode:reviewMode, reviewKey:reviewTags.get(q.id)||"", createdAt:firebase.firestore.FieldValue.serverTimestamp()};
-    try { await writeCloud("mathPracticeAttempts",id,record); data.history.push({...record,id,questionText:q.text}); } catch(e) { answered=false; feedback.textContent="保存できませんでした。接続を確認して再度答え合わせしてください。"; $("question-choices").querySelectorAll("button").forEach(b=>b.disabled=false); setCloudStatus("同期エラー"); return; } renderStudent();
+    try { await writeCloud("mathPracticeAttempts",id,record); data.history.push({...record,id,questionText:plainText(q,q.text)}); } catch(e) { answered=false; feedback.textContent="保存できませんでした。接続を確認して再度答え合わせしてください。"; $("question-choices").querySelectorAll("button").forEach(b=>b.disabled=false); setCloudStatus("同期エラー"); return; } renderStudent();
     $("check-answer").classList.add("hidden");
     $("next-question").textContent = activeIndex + 1 < activeQuestions.length ? "次の問題へ →" : "演習を終了する";
     $("next-question").classList.remove("hidden");
@@ -159,7 +163,7 @@
     return value;
   }
   const importButton=document.createElement("button");
-  importButton.className="secondary-button"; importButton.textContent="QS問題データ一括登録（JSON）";
+  importButton.className="secondary-button"; importButton.textContent="問題データ一括登録（JSON）";
   $("add-question").after(importButton);
   const picker=document.createElement("input"); picker.type="file"; picker.accept=".json,application/json"; picker.hidden=true; importButton.after(picker);
   importButton.onclick=()=>picker.click();
@@ -168,30 +172,26 @@
     importButton.disabled=true; let saved=0;
     try{
       const payload=JSON.parse(await picker.files[0].text());
-      if(payload.schemaVersion!==1||!Array.isArray(payload.questions)||!payload.questions.length)throw Error("形式が違います");
-      const ids=new Set(), originals=new Set(payload.questions.filter(q=>q.kind==="原題").map(q=>q.originalId));
-      const rows=payload.questions.map(q=>{
-        const c=q.classification;
-        if(typeof q.id!=="string"||!q.id||q.id.includes("/")||ids.has(q.id)||!originals.has(q.originalId)||typeof q.text!=="string"||!q.text.trim()||!Array.isArray(q.choices)||q.choices.length!==4||q.choices.some(x=>typeof x!=="string"||!x.trim())||new Set(q.choices.map(x=>x.trim())).size!==4||!Number.isInteger(q.answer)||q.answer<0||q.answer>3||!c?.subunit)throw Error("不正な問題: "+q.id);
-        ids.add(q.id); const {source,...fields}=q; return {...fields,sourceJson:JSON.stringify(source??null),subject:c.subject,chapter:c.chapter,section:c.section,subunit:reviewedUnit(q,c.subunit),materialId:"qs035-probability",published:false};
-      });
+      const checked=window.MathPracticeImport.checkImport(payload,{questions:data.questions,materials:data.materials});
+      const rows=checked.rows.map(q=>q.materialId==="qs035-probability"?{...q,subunit:reviewedUnit(q,q.subunit)}:q);
       if(!confirm(rows.length+"問を非公開で登録します。既存IDは上書きせずスキップします。続行しますか？"))return;
       const db=cloud(), existing=new Set(data.questions.map(q=>q.id)), pending=rows.filter(q=>!existing.has(q.id));
-      if(!data.materials.some(m=>m.id==="qs035-probability"))await writeCloud("mathPracticeMaterials","qs035-probability",{title:"場合の数と確率（QS）",unit:"数学A",published:false});
+      if(payload.schemaVersion===1&&!data.materials.some(m=>m.id==="qs035-probability"))await writeCloud("mathPracticeMaterials","qs035-probability",{title:"場合の数と確率（QS）",unit:"数学A",published:false});
+      for(const m of checked.materials){if(!data.materials.some(x=>x.id===m.id)){const {id,...fields}=m;await writeCloud("mathPracticeMaterials",id,{...fields,published:false});}}
       for(let i=0;i<pending.length;i+=100){
         const batch=db.batch(); for(const q of pending.slice(i,i+100))batch.set(db.collection("mathPracticeQuestions").doc(q.id),firestoreSafe(q));
         await batch.commit(); saved+=pending.slice(i,i+100).length; importButton.textContent="登録中 "+saved+"/"+pending.length;
       }
       await loadCloudData(); alert("登録完了: "+saved+"問／既存スキップ: "+(rows.length-pending.length)+"問");
     }catch(e){alert("登録中断: "+e.message+"（今回登録済み "+saved+"問）");await loadCloudData();}
-    finally{picker.value="";importButton.disabled=false;importButton.textContent="QS問題データ一括登録（JSON）";}
+    finally{picker.value="";importButton.disabled=false;importButton.textContent="問題データ一括登録（JSON）";}
   };
   const curriculum={"数学Ⅰ":["数と式","集合と命題","二次関数","図形と計量","データの分析"],"数学Ⅱ":["式と証明","複素数と方程式","図形と方程式","三角関数","指数関数・対数関数","微分法と積分法"],"数学Ⅲ":["極限","微分法","積分法"],"数学A":["場合の数と確率","図形の性質","数学と人間の活動"],"数学B":["数列","統計的な推測","数学と社会生活"],"数学C":["ベクトル","平面上の曲線と複素数平面","数学的な表現の工夫"]};
   const normalizeSubject=s=>String(s||"").replace(/数学[1１I]/g,"数学Ⅰ").replace(/数学[2２]/g,"数学Ⅱ").replace(/数学[3３]/g,"数学Ⅲ").replace(/数学Ａ/g,"数学A").replace(/数学Ｂ/g,"数学B").replace(/数学Ｃ/g,"数学C");
   const scope={teacher:"数学A",student:"数学A"};
   const chapterOf=m=>m.chapter||m.title.replace(/（QS）$/,"");
   const sections={"場合の数":["集合の要素の個数","場合の数","順列","組合せ"],"確率":["事象と確率","確率の基本性質","独立な試行と確率","条件付き確率","期待値"]};
-  function counts(qs){return qs.length+"問 · 原題 "+qs.filter(q=>q.kind==="原題").length+" · 類題 "+qs.filter(q=>q.kind==="類題").length+" · 公開 "+qs.filter(q=>q.published).length;}
+  function counts(qs){const practice=qs.filter(q=>q.kind==="演習").length;return qs.length+"問 · 原題 "+qs.filter(q=>q.kind==="原題").length+" · 類題 "+qs.filter(q=>q.kind==="類題").length+(practice?" · 演習 "+practice:"")+" · 公開 "+qs.filter(q=>q.published).length;}
   function hierarchy(role){
     const teacher=role==="teacher", subject=scope[role], target=$(teacher?"teacher-materials":"student-materials");
     const mats=data.materials.filter(m=>(teacher||m.published)&&normalizeSubject(m.subject||m.unit)===subject);
@@ -229,7 +229,7 @@
   const free=document.createElement("div");free.className="panel";free.style.padding="16px";$("student-materials").before(free);
   const opts=values=>values.map(v=>'<option value="'+escapeHTML(v)+'">'+escapeHTML(v)+'</option>').join("");
   function setupRange(root,teacher){
-    root.innerHTML='<h3>'+(teacher?'単元の一括公開管理':'フリー演習の設定')+'</h3><label>科目 <select data-f="subject">'+opts(Object.keys(curriculum))+'</select></label> <label>章 <select data-f="chapter"></select></label><div data-f="units" style="display:flex;flex-wrap:wrap;gap:12px;margin:12px 0"></div><button type="button" data-f="all" class="secondary-button">全選択／解除</button> '+(teacher?'<button type="button" data-f="publish" class="primary-button">選択範囲を公開</button> <button type="button" data-f="unpublish" class="secondary-button">非公開にする</button>':'<div style="display:flex;flex-wrap:wrap;gap:12px;margin:12px 0"><label>問題番号 <input data-f="from" type="number" min="1" placeholder="開始" style="width:80px"> ～ <input data-f="to" type="number" min="1" placeholder="終了" style="width:80px"></label><label>種類 <select data-f="kind">'+opts(["ミックス","原題","類題"])+'</select></label><label>出題数 <select data-f="count">'+opts(["5","10","20","30","全問"])+'</select></label><label>順序 <select data-f="order">'+opts(["ランダム","問題番号順"])+'</select></label></div><button type="button" data-f="start" class="primary-button">演習開始</button>')+' <span data-f="status" aria-live="polite"></span>';
+    root.innerHTML='<h3>'+(teacher?'単元の一括公開管理':'フリー演習の設定')+'</h3><label>科目 <select data-f="subject">'+opts(Object.keys(curriculum))+'</select></label> <label>章 <select data-f="chapter"></select></label><div data-f="units" style="display:flex;flex-wrap:wrap;gap:12px;margin:12px 0"></div><button type="button" data-f="all" class="secondary-button">全選択／解除</button> '+(teacher?'<button type="button" data-f="publish" class="primary-button">選択範囲を公開</button> <button type="button" data-f="unpublish" class="secondary-button">非公開にする</button>':'<div style="display:flex;flex-wrap:wrap;gap:12px;margin:12px 0"><label>問題番号 <input data-f="from" type="number" min="1" placeholder="開始" style="width:80px"> ～ <input data-f="to" type="number" min="1" placeholder="終了" style="width:80px"></label><label>種類 <select data-f="kind">'+opts(["ミックス","原題","類題","演習"])+'</select></label><label>出題数 <select data-f="count">'+opts(["5","10","20","30","全問"])+'</select></label><label>順序 <select data-f="order">'+opts(["ランダム","問題番号順"])+'</select></label></div><button type="button" data-f="start" class="primary-button">演習開始</button>')+' <span data-f="status" aria-live="polite"></span>';
     const f=k=>root.querySelector('[data-f="'+k+'"]');
     const mats=()=>data.materials.filter(m=>(teacher||m.published)&&normalizeSubject(m.subject||m.unit)===f("subject").value&&chapterOf(m)===f("chapter").value);
     const base=()=>data.questions.filter(q=>mats().some(m=>m.id===q.materialId)&&(teacher||q.published));

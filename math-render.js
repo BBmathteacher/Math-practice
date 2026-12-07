@@ -1,0 +1,60 @@
+// Display of questions written in "texlite1" (a small TeX subset inside $...$) without any
+// external library.  Questions without mathFormat keep the original plain-text display.
+// Supported: \frac{}{} \sqrt{} ^{} _{} \pm \cdot \times \div \le \ge \ne \alpha \beta \omega \left \right.
+(function (root) {
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const SYMBOLS = { alpha: "α", beta: "β", omega: "ω", pm: "±", cdot: "·", times: "×", div: "÷", le: "≦", ge: "≧", ne: "≠", quad: " " };
+  function group(s, i) {
+    if (s[i] !== "{") throw Error("{ が必要です");
+    for (let j = i, depth = 0; j < s.length; j++) {
+      if (s[j] === "{") depth++;
+      else if (s[j] === "}" && !--depth) return [s.slice(i + 1, j), j + 1];
+    }
+    throw Error("} が足りません");
+  }
+  function tex(s) {
+    let out = "", i = 0;
+    while (i < s.length) {
+      const ch = s[i];
+      if (ch === "\\") {
+        const m = /^[A-Za-z]+|^[,! ]/.exec(s.slice(i + 1));
+        if (!m) throw Error("命令がありません");
+        const name = m[0]; i += 1 + name.length;
+        if (name === "frac") { const [n, a] = group(s, i); const [d, b] = group(s, a); i = b; out += '<span class="mp-frac"><span class="mp-num">' + tex(n) + '</span><span class="mp-den">' + tex(d) + "</span></span>"; }
+        else if (name === "sqrt") { const [r, a] = group(s, i); i = a; out += '<span class="mp-sqrt">√<span class="mp-rad">' + tex(r) + "</span></span>"; }
+        else if (name === "left" || name === "right" || name === "!") { }
+        else if (name === "," || name === " ") out += " ";
+        else if (SYMBOLS[name]) out += SYMBOLS[name];
+        else throw Error("未対応の命令: " + name);
+      } else if (ch === "^" || ch === "_") {
+        i++;
+        let body;
+        if (s[i] === "{") { const [g, a] = group(s, i); body = g; i = a; } else { body = s[i] || ""; i++; }
+        out += (ch === "^" ? "<sup>" : "<sub>") + tex(body) + (ch === "^" ? "</sup>" : "</sub>");
+      } else if (ch === "{" || ch === "}") i++;
+      else if (ch === "-") { out += "−"; i++; }
+      else if (/[A-Za-z]/.test(ch)) { out += "<i>" + ch + "</i>"; i++; }
+      else { out += esc(ch); i++; }
+    }
+    return out;
+  }
+  function render(text, format) {
+    const lines = s => esc(s).replace(/\n/g, "<br>");
+    if (format !== "texlite1") return lines(text);
+    const parts = String(text ?? "").split("$");
+    if (parts.length % 2 === 0) return lines(text);
+    return parts.map((p, i) => {
+      if (i % 2 === 0) return lines(p);
+      try { return '<span class="mp-math">' + tex(p) + "</span>"; } catch (e) { return lines("$" + p + "$"); }
+    }).join("");
+  }
+  // One-line text for lists and history (no markup).
+  function plain(text, format) {
+    if (format !== "texlite1") return String(text ?? "");
+    let s = String(text ?? "").replace(/\$/g, "");
+    for (let n = 0; n < 5; n++) s = s.replace(/\\frac\{([^{}]*)\}\{([^{}]*)\}/g, "($1)/($2)").replace(/\\sqrt\{([^{}]*)\}/g, "√($1)");
+    return s.replace(/\\(alpha|beta|omega|pm|cdot|times|div|le|ge|ne)/g, (_, k) => SYMBOLS[k]).replace(/\\(left|right)/g, "").replace(/[{}]/g, "").replace(/\s+/g, " ").trim();
+  }
+  root.MathPracticeMath = { render, plain };
+  if (typeof module !== "undefined") module.exports = { render, plain };
+})(typeof window !== "undefined" ? window : globalThis);
