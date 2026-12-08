@@ -28,7 +28,10 @@
     errorBox.textContent = messages[error.code] || ("認証エラー：" + (error.message || error.code || "不明なエラー"));
     errorBox.classList.remove("hidden");
   }
+  const googleButton=document.createElement("button");
+  googleButton.type="button";googleButton.textContent="Googleでログイン（教員）";googleButton.hidden=true;submit.after(googleButton);
   function openAuth(role) {
+    googleButton.hidden=role!=="teacher";
     requestedRole = role;
     mode = "login";
     form.reset();
@@ -96,6 +99,7 @@
     try {
       const snap = await db.collection("users").doc(currentUser.uid).get();
       const actualRole = snap.exists ? snap.data().role : "student";
+      if(role==="student"&&currentUser.providerData.some(p=>p.providerId==="google.com")){await auth.signOut();if(!dialog.open)openAuth(role);showError(new Error("生徒はメール認証でログインしてください。"));return;}
       if (role === "teacher" && actualRole !== "teacher") {
         errorBox.textContent = role === "teacher"
           ? "このアカウントには教員権限がありません。管理者に教員登録を依頼してください。"
@@ -110,6 +114,17 @@
     } catch (e) { showError(e); }
   }
 
+  googleButton.addEventListener("click",async()=>{
+    if(requestedRole!=="teacher"||!auth||!db)return;
+    googleButton.disabled=submit.disabled=true;
+    try{
+      const credential=await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());
+      currentUser=credential.user;
+      const snap=await db.collection("users").doc(currentUser.uid).get({source:"server"});
+      if(!snap.exists||snap.data().role!=="teacher"){await auth.signOut();throw new Error("教員権限がありません。管理者に登録を依頼してください。");}
+      await verifyRoleAndEnter("teacher");
+    }catch(e){showError(e);}finally{googleButton.disabled=submit.disabled=false;}
+  });
   form.addEventListener("submit", async event => {
     event.preventDefault();
     if (!auth || !db) { showError(new Error("Firebaseに接続できません。設定を確認してください。")); return; }
