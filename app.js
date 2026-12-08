@@ -55,11 +55,20 @@
 
   function renderStudent() {
     const published = data.materials.filter(m => m.published);
-    const answeredToday = data.history.filter(h => h.date === today());
-    const correct = data.history.filter(h => h.correct).length;
+    const ownHistory = data.history.filter(h => !cloudUser || h.uid === cloudUser.uid);
+    const answeredToday = ownHistory.filter(h => h.date === today());
+    const dates = new Set(ownHistory.map(h=>h.date).filter(d=>typeof d==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&d<=today()));
+    const shift = (d,n) => {const t=new Date(d+"T00:00:00Z");t.setUTCDate(t.getUTCDate()+n);return t.toISOString().slice(0,10);};
+    let cursor=dates.has(today())?today():shift(today(),-1), streak=0;
+    while(dates.has(cursor)){streak++;cursor=shift(cursor,-1);}
+    let best=0,run=0,prev=null;
+    for(const d of [...dates].sort()){run=prev&&shift(prev,1)===d?run+1:1;best=Math.max(best,run);prev=d;}
+    const week=$("streak-week");
+    if(week){week.replaceChildren();for(let i=6;i>=0;i--){const d=shift(today(),-i),el=document.createElement("div");el.className="streak-day"+(dates.has(d)?" done":"");el.textContent=new Date(d+"T00:00:00Z").toLocaleDateString("ja-JP",{weekday:"short",timeZone:"UTC"})+" "+(dates.has(d)?"✓":"○");el.setAttribute("aria-label",d+(dates.has(d)?" 達成":" 未達成"));week.append(el);}}
+    if($("streak-best"))$("streak-best").textContent="最高 "+best+"日";
     $("today-count").innerHTML = answeredToday.length + "<span>問</span>";
-    $("total-correct").innerHTML = correct + "<span>問</span>";
-    $("accuracy").innerHTML = (data.history.length ? Math.round(correct / data.history.length * 100) : "—") + "<span>%</span>";
+    $("total-correct").innerHTML = ownHistory.length + "<span>問</span>";
+    $("accuracy").innerHTML = streak + "<span>日</span>";
     $("material-count").textContent = "公開教材 " + published.length + "件";
     $("student-materials").innerHTML = published.length ? published.map(m => {
       const count = publishedQuestions(m.id).length;
