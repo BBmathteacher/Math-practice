@@ -50,6 +50,7 @@
     ["welcome-view","student-view","teacher-view","teacher-home-view","practice-view"].forEach(id => $(id).classList.toggle("hidden", id !== view));
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
+  $("title-banner")?.addEventListener("click",()=>{if(!cloudReady||!cloudUser){show("welcome-view");return;}show(cloudRole==="admin"?"teacher-view":cloudRole==="teacher"?"teacher-home-view":"student-view");});
   function publishedQuestions(materialId) { return data.questions.filter(q => q.materialId === materialId && q.published); }
 
   function renderStudent() {
