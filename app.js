@@ -174,15 +174,22 @@
       const payload=JSON.parse(await picker.files[0].text());
       const checked=window.MathPracticeImport.checkImport(payload,{questions:data.questions,materials:data.materials});
       const rows=checked.rows.map(q=>q.materialId==="qs035-probability"?{...q,subunit:reviewedUnit(q,q.subunit)}:q);
-      if(!confirm(rows.length+"問を非公開で登録します。既存IDは上書きせずスキップします。続行しますか？"))return;
-      const db=cloud(), existing=new Set(data.questions.map(q=>q.id)), pending=rows.filter(q=>!existing.has(q.id));
+      const existing=new Map(data.questions.map(q=>[q.id,q]));
+      const keys=["materialId","text","choices","answer","explanation","kind","originalId","subject","chapter","section","subunit","problemNumber","mathFormat"];
+      const equal=(a,b)=>keys.every(k=>JSON.stringify(a[k]??null)===JSON.stringify(b[k]??null));
+      const pending=rows.filter(q=>!existing.has(q.id));
+      const changed=rows.filter(q=>existing.has(q.id)&&!equal(q,existing.get(q.id)));
+      const unchanged=rows.length-pending.length-changed.length;
+      if(!confirm("新規 "+pending.length+"問／変更あり "+changed.length+"問／変更なし "+unchanged+"問\n今回は新規のみ非公開で登録します。既存問題は変更しません。続行しますか？"))return;
+      if(!pending.length)return;
+      const db=cloud();
       if(payload.schemaVersion===1&&!data.materials.some(m=>m.id==="qs035-probability"))await writeCloud("mathPracticeMaterials","qs035-probability",{title:"場合の数と確率（QS）",unit:"数学A",published:false});
       for(const m of checked.materials){if(!data.materials.some(x=>x.id===m.id)){const {id,...fields}=m;await writeCloud("mathPracticeMaterials",id,{...fields,published:false});}}
       for(let i=0;i<pending.length;i+=100){
         const batch=db.batch(); for(const q of pending.slice(i,i+100))batch.set(db.collection("mathPracticeQuestions").doc(q.id),firestoreSafe(q));
         await batch.commit(); saved+=pending.slice(i,i+100).length; importButton.textContent="登録中 "+saved+"/"+pending.length;
       }
-      await loadCloudData(); alert("登録完了: "+saved+"問／既存スキップ: "+(rows.length-pending.length)+"問");
+      await loadCloudData(); alert("登録完了: "+saved+"問／既存スキップ: "+(rows.length-pending.length)+"問（変更あり "+changed.length+"問）");
     }catch(e){alert("登録中断: "+e.message+"（今回登録済み "+saved+"問）");await loadCloudData();}
     finally{picker.value="";importButton.disabled=false;importButton.textContent="問題データ一括登録（JSON）";}
   };
