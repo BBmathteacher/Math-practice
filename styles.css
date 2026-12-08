@@ -65,3 +65,19 @@ body{background:#f0f4fa}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #7ca8f5;outline-offset:2px}
 .admin-row{padding:10px 2px}
 @media(max-width:720px){.app-shell{padding-inline:12px}.topbar{padding:8px 12px}.workspace{padding-top:16px}.panel{padding:12px}.section-heading{flex-wrap:wrap;gap:8px}.teacher-tabs{overflow:auto}.tab-button{flex:1;padding:10px}.page-heading h1{font-size:23px}}
+
+/* Student learning home */
+#student-view .stats-grid{margin-bottom:22px}
+.student-modes{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:18px}
+.student-mode{position:relative;min-height:150px;gap:5px;border-top:3px solid #245cc2}
+.student-mode-label{font-size:10px;font-weight:800;letter-spacing:1px;color:#52647b}
+.student-mode h3,.student-display-label{font-size:16px;color:#142c50;margin:5px 0}
+.student-original-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.student-mode p{font-size:12px;margin:0 0 8px}
+.student-mode button{width:100%;margin-top:auto}
+.student-extra{margin-bottom:20px}
+.student-extra summary{cursor:pointer;font-size:13px;font-weight:700;color:#245cc2;padding:12px 0}
+#student-materials{scroll-margin-top:16px}
+#student-view .history-heading{margin-top:24px}
+@media(max-width:900px){.student-modes{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.student-modes{gap:8px}.student-mode{padding:12px;min-height:145px}.student-mode h3,.student-display-label{font-size:14px}.student-mode button{padding:9px 5px;font-size:12px}}
