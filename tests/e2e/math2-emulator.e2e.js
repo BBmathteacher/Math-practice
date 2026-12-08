@@ -89,6 +89,11 @@ async function login(page, role, email, password, signup = false) {
   await page.fill('#auth-form [name="email"]', email);
   await page.fill('#auth-form [name="password"]', password);
   await page.click("#auth-submit");
+  if (role === "teacher") {
+    // teachers land on the 教員ダッシュボード; question import/publish is under 従来の教材管理
+    await page.waitForSelector("#teacher-home-view:not(.hidden)", { timeout: 30000 });
+    await page.click("#teacher-management-legacy");
+  }
   await page.waitForSelector(`#${role}-view:not(.hidden)`, { timeout: 30000 });
 }
 async function noOverflow(page) { return page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1); }
@@ -234,6 +239,8 @@ async function rawTexLeft(page) {
       const retryCard = page.locator("#student-view .material-card").filter({ has: page.locator("h3", { hasText: "今日の解き直し" }) });
       const retryTag = await retryCard.locator(".material-tag").textContent();
       check("今日の解き直しに誤答が登録", /未実施 1問/.test(retryTag), retryTag);
+      // the card sits in 「その他の学習・復習」 (a collapsed <details>) on the student home
+      if (await page.locator("#student-view details.student-extra").count()) await page.click("#student-view details.student-extra > summary");
       await retryCard.locator("button").click();
       await page.waitForSelector("#practice-view:not(.hidden)");
       check("解き直しで同じ問題が再出題", (await shownQuestion(page)) === wrong.q.id);
