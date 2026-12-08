@@ -174,6 +174,15 @@
       const payload=JSON.parse(await picker.files[0].text());
       const checked=window.MathPracticeImport.checkImport(payload,{questions:data.questions,materials:data.materials});
       const rows=checked.rows.map(q=>q.materialId==="qs035-probability"?{...q,subunit:reviewedUnit(q,q.subunit)}:q);
+      // QUANTUM provenance is a format check, not cryptographic authentication.
+      const quantumRows=rows.filter(q=>q.subject==="数学Ⅱ"||payload.generatedBy==="bb-quantum");
+      for(const q of quantumRows){
+        const source=JSON.parse(q.sourceJson);
+        if(payload.generatedBy!=="bb-quantum"||!source||source.system!=="bb-quantum"||source.verification!=="pass"||typeof source.contentHash!=="string"||!/^[a-f0-9]{64}$/.test(source.contentHash)||!source.approvalId||typeof source.engineVersion!=="string"||!source.engineVersion.trim()){
+          throw Error("QUANTUM承認情報が不足しています: "+q.id);
+        }
+      }
+      if(quantumRows.length&&!confirm("QUANTUM承認情報の形式確認: "+quantumRows.length+"問。署名・配信元の真正性は未検証です。信頼できるQUANTUM出力ファイルであることを確認してください。非公開で登録しますか？"))return;
       const existing=new Map(data.questions.map(q=>[q.id,q]));
       const keys=["materialId","text","choices","answer","explanation","kind","originalId","subject","chapter","section","subunit","problemNumber","mathFormat"];
       const equal=(a,b)=>keys.every(k=>JSON.stringify(a[k]??null)===JSON.stringify(b[k]??null));
