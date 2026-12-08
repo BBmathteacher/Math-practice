@@ -98,3 +98,17 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .title-banner img{width:100%;height:auto;object-fit:contain}
 
 .streak-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:8px 0 18px}.streak-day{text-align:center;padding:8px 2px;border-radius:8px;background:#edf1f6;color:#64748b;font-size:12px}.streak-day.done{background:#e1f4e9;color:#187346;font-weight:700}#student-view #accuracy{color:#d97706}
+
+/* Student practice menu hierarchy */
+#student-view > .student-modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#student-view > .student-modes > .student-mode:first-child{grid-column:1/-1;background:#173456;color:white;border-color:#173456}
+#student-view > .student-modes > .student-mode:first-child h3,#student-view > .student-modes > .student-mode:first-child p{color:white}
+#student-view > .student-modes > .student-mode:first-child .primary-button{background:white;color:#173456}
+#student-view > .student-modes .student-mode-label{display:none}
+#student-view > .student-modes > .student-mode{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:clamp(12px,2vw,22px)}
+#student-view > .student-modes > .student-mode button{margin-top:auto;width:100%}
+#student-view > .student-modes > .student-mode:nth-child(2){border-top:4px solid #dc7542}
+#student-view > .student-modes > .student-mode:nth-child(3){border-top:4px solid #4389ce}
+#student-view > .student-modes > .student-mode:nth-child(4){border-top:4px solid #319779}
+#student-view > .student-modes > .student-mode:nth-child(5){border-top:4px solid #9470c4}
+@media(max-width:480px){#student-view > .student-modes{gap:8px}#student-view > .student-modes h3,#student-view > .student-modes .student-display-label{font-size:15px;overflow-wrap:anywhere}}
