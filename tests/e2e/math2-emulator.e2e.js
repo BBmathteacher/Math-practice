@@ -19,6 +19,7 @@ const SDK = process.env.FIREBASE_SDK_DIR, PACKAGE = process.env.PACKAGE, OUT = p
 if (!SDK || !PACKAGE) throw new Error("FIREBASE_SDK_DIR and PACKAGE are required");
 fs.mkdirSync(OUT, { recursive: true });
 const pkg = JSON.parse(fs.readFileSync(PACKAGE, "utf8"));
+const N = pkg.questions.length;   // questions in the package (408 for the release bank, more with 類題)
 const results = [];
 function check(name, ok, detail = "") { results.push({ name, ok: !!ok, detail: String(detail) }); console.log((ok ? "PASS " : "FAIL ") + name + (detail ? " — " + detail : "")); }
 
@@ -142,16 +143,18 @@ async function rawTexLeft(page) {
     await picker.setInputFiles(PACKAGE);
     await page.waitForFunction(() => document.querySelector("#teacher-questions-tab button.secondary-button")?.textContent === "問題データ一括登録（JSON）" && !document.querySelector("#teacher-questions-tab button.secondary-button").disabled, null, { timeout: 120000 });
     const done = page.dialogs.find(m => m.startsWith("登録完了")) || page.dialogs.at(-1);
-    check("数学Ⅱパッケージ取込", /登録完了: 408問/.test(done || ""), done);
+    check("数学Ⅱパッケージ取込", new RegExp(`登録完了: ${N}問`).test(done || ""), done);
     const qs = await list("mathPracticeQuestions"), m2 = qs.filter(q => q.subject === "数学Ⅱ" || /^m2/.test(q.materialId || ""));
-    check("Firestoreに数学Ⅱ 408問（非公開）", m2.length === 408 && m2.every(q => q.published === false), `${m2.length}問`);
+    check(`Firestoreに数学Ⅱ ${N}問（非公開）`, m2.length === N && m2.every(q => q.published === false), `${m2.length}問`);
+    const pv = pkg.questions.filter(q => q.kind === "類題").length, fv = m2.filter(q => q.kind === "類題");
+    check(`類題 ${pv}問（原題ID・問題番号つき）`, fv.length === pv && fv.every(q => q.originalId && q.problemNumber), `${fv.length}問`);
     const mats = await list("mathPracticeMaterials");
     check("教材2件（式と証明・複素数と方程式）を非公開で作成", ["m2-clearA-shiki", "m2-clearA-fukuso"].every(id => mats.some(m => m.id === id && m.published === false)));
     // re-import must skip all existing IDs
     page.dialogs.length = 0;
     await picker.setInputFiles(PACKAGE);
     await page.waitForFunction(() => !document.querySelector("#teacher-questions-tab button.secondary-button").disabled && document.querySelector("#teacher-questions-tab button.secondary-button").textContent === "問題データ一括登録（JSON）", null, { timeout: 60000 });
-    check("再取込で既存IDを上書きしない", page.dialogs.some(m => /登録完了: 0問／既存スキップ: 408問/.test(m)), page.dialogs.at(-1));
+    check("再取込で既存IDを上書きしない", page.dialogs.some(m => new RegExp(`登録完了: 0問／既存スキップ: ${N}問`).test(m)), page.dialogs.at(-1));
     // teacher question list shows plain text (no raw TeX)
     const raw = await page.$$eval("#teacher-questions strong", els => els.filter(e => /\$|\\frac/.test(e.textContent)).length);
     check("教員の問題一覧に生のTeX記号が出ない", raw === 0, raw + "件");
@@ -168,10 +171,13 @@ async function rawTexLeft(page) {
       await page.waitForTimeout(500);
       for (let i = 0; i < 60 && !page.dialogs.some(m => m.startsWith("更新完了")); i++) await page.waitForTimeout(500);
       check(`一括公開 数学Ⅱ／${chapter}`, page.dialogs.some(m => m.startsWith("更新完了")), `${n}小単元 · ${page.dialogs.find(m => m.startsWith("更新完了"))}`);
+      // The app reloads all data after publishing and re-renders this panel (科目 back to 数学A);
+      // wait for that before choosing the next chapter, as a teacher would see the panel reset.
+      await page.waitForFunction(() => /同期済み/.test(document.getElementById("save-status")?.textContent || ""), null, { timeout: 120000 });
     }
     await page.screenshot({ path: path.join(OUT, "teacher-pc.png"), fullPage: false });
     const pub = (await list("mathPracticeQuestions")).filter(q => /^m2/.test(q.materialId || ""));
-    check("公開後 408問が公開", pub.filter(q => q.published).length === 408, pub.filter(q => q.published).length);
+    check(`公開後 ${N}問が公開`, pub.filter(q => q.published).length === N, pub.filter(q => q.published).length);
     check("教員画面でJSエラーなし", page.errors.length === 0, page.errors.join(" | "));
     await context.close();
   }
