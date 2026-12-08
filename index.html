@@ -77,8 +77,20 @@
           <div><button class="back-link" data-back>← トップへ戻る</button><span class="eyebrow">TEACHER SPACE</span><h1>教材管理</h1><p>教材を整え、生徒の学びにつなげる。</p></div>
           <div class="avatar teacher-avatar">教</div>
         </div>
-        <div class="teacher-tabs"><button class="tab-button active" data-tab="materials">教材一覧</button><button class="tab-button" data-tab="questions">問題管理</button><button class="tab-button" data-tab="insights">学習状況</button></div>
-        <div id="teacher-materials-tab" class="teacher-tab">
+        <div class="teacher-tabs"><button class="tab-button active" data-tab="overview">ホーム</button><button class="tab-button" data-tab="materials">教材一覧</button><button class="tab-button" data-tab="questions">問題管理</button><button class="tab-button" data-tab="insights">学習状況</button></div>
+        <div id="teacher-overview-tab" class="teacher-tab">
+          <div class="stats-grid" style="margin-bottom:16px">
+            <div class="stat-card"><span>登録教材</span><strong id="overview-materials">—</strong></div>
+            <div class="stat-card"><span>登録問題</span><strong id="overview-questions">—</strong></div>
+            <div class="stat-card"><span>公開済み問題</span><strong id="overview-published">—</strong></div>
+          </div>
+          <div class="material-grid">
+            <button type="button" class="role-card" style="min-height:120px;padding:18px" onclick="document.querySelector('[data-tab=materials]').click()"><span class="role-label">MATERIALS</span><strong>教材・公開管理</strong><small>教材一覧・単元別公開設定</small></button>
+            <button type="button" class="role-card" style="min-height:120px;padding:18px" onclick="document.querySelector('[data-tab=questions]').click()"><span class="role-label">QUESTION BANK</span><strong>問題バンク</strong><small>問題登録・一括管理</small></button>
+            <button type="button" class="role-card" style="min-height:120px;padding:18px" onclick="document.querySelector('[data-tab=insights]').click()"><span class="role-label">INSIGHTS</span><strong>学習状況</strong><small>演習履歴・学習データ</small></button>
+          </div>
+        </div>
+        <div id="teacher-materials-tab" class="teacher-tab hidden">
           <div class="section-heading"><div><span class="eyebrow">MATERIAL LIBRARY</span><h2>登録教材</h2></div><button id="add-material" class="primary-button compact">＋ 教材を追加</button></div>
           <div id="teacher-materials" class="panel"></div>
         </div>
