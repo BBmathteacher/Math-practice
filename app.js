@@ -67,6 +67,7 @@
     $("student-history").innerHTML = data.history.length ? [...data.history].reverse().slice(0, 8).map(h => '<div class="history-row"><div><strong>' + escapeHTML(h.materialTitle) + '</strong><small>' + escapeHTML(h.date) + ' · ' + escapeHTML(h.questionText.slice(0, 42)) + '</small></div><span class="' + (h.correct ? "good" : "bad") + '">' + (h.correct ? "正解" : "不正解") + '</span></div>').join("") : "まだ学習記録がありません。教材を選んで演習を始めましょう。";
   }
   function renderTeacher() {
+    refreshBulkMaterials();
     $("teacher-materials").innerHTML = data.materials.length ? data.materials.map(m => '<div class="admin-row"><div><strong>' + escapeHTML(m.title) + '</strong><small>' + escapeHTML(m.unit) + ' · 問題 ' + data.questions.filter(q => q.materialId === m.id).length + '問</small></div><label class="check-label"><input type="checkbox" data-publish-material="' + escapeHTML(m.id) + '" ' + (m.published ? "checked" : "") + '> 公開</label></div>').join("") : '<div class="empty-state">教材がありません。「教材を追加」から登録してください。</div>';
     $("teacher-questions").innerHTML = data.questions.length ? data.questions.map(q => '<div class="admin-row"><div><strong>' + escapeHTML(plainText(q,q.text).slice(0, 55)) + (plainText(q,q.text).length > 55 ? "…" : "") + '</strong><small>' + escapeHTML([q.section,q.subunit,q.problemNumber,q.kind].filter(Boolean).join(' ／ ') || '未分類') + ' · ' + escapeHTML(data.materials.find(m => m.id === q.materialId)?.title || "教材なし") + ' · 正解 ' + "ABCD"[q.answer] + '</small></div><label class="check-label"><input type="checkbox" data-publish-question="' + escapeHTML(q.id) + '" ' + (q.published ? "checked" : "") + '> 公開</label></div>').join("") : '<div class="empty-state">問題がありません。「問題を追加」から登録してください。</div>';
     const groups=new Map(); for(const h of data.history){if(!groups.has(h.uid))groups.set(h.uid,[]);groups.get(h.uid).push(h);}
@@ -162,6 +163,38 @@
     if(value!==null&&typeof value==="object")return Object.fromEntries(Object.entries(value).map(([k,v])=>[k,firestoreSafe(v)]));
     return value;
   }
+  const bulkBar=document.createElement("div");
+  bulkBar.style.cssText="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0";
+  const bulkMaterial=document.createElement("select");bulkMaterial.setAttribute("aria-label","一括操作する教材");
+  const bulkOn=document.createElement("button"),bulkOff=document.createElement("button");
+  for(const b of [bulkOn,bulkOff]){b.type="button";b.className="secondary-button";}
+  bulkOn.textContent="一括公開";bulkOff.textContent="一括非公開";
+  bulkBar.append(bulkMaterial,bulkOn,bulkOff);
+  $("teacher-questions").before(bulkBar);
+  function refreshBulkMaterials(){
+    const previous=bulkMaterial.value;bulkMaterial.replaceChildren(new Option("教材を選択",""));
+    for(const m of data.materials)bulkMaterial.add(new Option(m.title,m.id));
+    if(data.materials.some(m=>m.id===previous))bulkMaterial.value=previous;
+    else if(data.materials.length===1)bulkMaterial.value=data.materials[0].id;
+  }
+  async function bulkPublish(value){
+    if(cloudRole!=="teacher"||!cloudReady)return;
+    const m=data.materials.find(m=>m.id===bulkMaterial.value);
+    if(!m){alert("教材を選択してください");return;}
+    // Restrict this shortcut to the existing Math A material; Math II release is separate.
+    if(value&&!["数学A","数学Ａ"].includes(m.subject||m.unit)){alert("この教材は単元別の公開管理を使用してください");return;}
+    const qs=data.questions.filter(q=>q.materialId===m.id&&!!q.published!==value);
+    if(!confirm(m.title+"： "+qs.length+"問を"+(value?"公開":"非公開")+"にしますか？"))return;
+    let done=0;bulkOn.disabled=bulkOff.disabled=bulkMaterial.disabled=true;
+    try{
+      const db=cloud();
+      for(let i=0;i<qs.length;i+=100){const chunk=qs.slice(i,i+100),batch=db.batch();for(const q of chunk)batch.update(db.collection("mathPracticeQuestions").doc(q.id),{published:value});await batch.commit();done+=chunk.length;}
+      await writeCloud("mathPracticeMaterials",m.id,{published:value});
+      alert("完了："+done+"問");
+    }catch(e){alert("中断："+done+"問更新済み／"+e.message);}
+    finally{await loadCloudData();bulkOn.disabled=bulkOff.disabled=bulkMaterial.disabled=false;}
+  }
+  bulkOn.onclick=()=>bulkPublish(true);bulkOff.onclick=()=>bulkPublish(false);
   const importButton=document.createElement("button");
   importButton.className="secondary-button"; importButton.textContent="問題データ一括登録（JSON）";
   $("add-question").after(importButton);
