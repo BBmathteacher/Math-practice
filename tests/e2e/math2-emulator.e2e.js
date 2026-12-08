@@ -171,9 +171,10 @@ async function rawTexLeft(page) {
       await page.waitForTimeout(500);
       for (let i = 0; i < 60 && !page.dialogs.some(m => m.startsWith("更新完了")); i++) await page.waitForTimeout(500);
       check(`一括公開 数学Ⅱ／${chapter}`, page.dialogs.some(m => m.startsWith("更新完了")), `${n}小単元 · ${page.dialogs.find(m => m.startsWith("更新完了"))}`);
-      // The app reloads all data after publishing and re-renders this panel (科目 back to 数学A);
-      // wait for that before choosing the next chapter, as a teacher would see the panel reset.
+      // The app reloads all data after publishing and re-renders this panel; the selection must stay.
       await page.waitForFunction(() => /同期済み/.test(document.getElementById("save-status")?.textContent || ""), null, { timeout: 120000 });
+      const kept = [await panel.locator('[data-f="subject"]').inputValue(), await panel.locator('[data-f="chapter"]').inputValue()];
+      check(`一括公開後も選択を保持（${chapter}）`, kept[0] === "数学Ⅱ" && kept[1] === chapter, kept.join("／"));
     }
     await page.screenshot({ path: path.join(OUT, "teacher-pc.png"), fullPage: false });
     const pub = (await list("mathPracticeQuestions")).filter(q => /^m2/.test(q.materialId || ""));
