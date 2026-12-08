@@ -15,25 +15,122 @@
   let reviewMode="normal", reviewTags=new Map();
   let cloudUser = null, cloudRole = "student", cloudReady = false;
   const cloud = () => window.mathPracticeFirebase?.db;
-  async function loadCloudData() {
+  // Ver.1.3: fewer reads.  Students read the question catalog (a few documents) instead of every
+  // question; attempts are immutable, so each device keeps those already read and fetches newer ones.
+  // Every step falls back to the previous full read when the catalog, index or cache is unavailable.
+  const Sync = () => window.MathPracticeSync;
+  const isStaff = () => ["teacher","admin"].includes(cloudRole);
+  const deviceCache = (() => {   // IndexedDB key-value store, cleared on logout
+    let opened = null;
+    const open = () => opened || (opened = new Promise((resolve, reject) => {
+      if (!window.indexedDB) { reject(Error("IndexedDBなし")); return; }
+      const r = indexedDB.open("bb-math-practice-cache", 1);
+      r.onupgradeneeded = () => r.result.createObjectStore("kv");
+      r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error);
+    }));
+    const run = async (mode, work) => { const db = await open(); return new Promise((resolve, reject) => {
+      const t = db.transaction("kv", mode), req = work(t.objectStore("kv"));
+      t.oncomplete = () => resolve(req ? req.result : undefined); t.onerror = () => reject(t.error); }); };
+    return { get: k => run("readonly", s => s.get(k)).catch(() => undefined), set: (k, v) => run("readwrite", s => s.put(v, k)).catch(() => {}),
+      remove: k => run("readwrite", s => s.delete(k)).catch(() => {}), clear: () => run("readwrite", s => s.clear()).catch(() => {}) };
+  })();
+  window.mathPracticeDeviceCache = deviceCache;
+  const syncStats = { questionsRead: 0, attemptsRead: 0, catalogDocs: 0, mode: "" };
+  window.mathPracticeSyncStats = syncStats;
+
+  async function loadAttempts(db) {
+    const S = Sync(), staff = isStaff(), key = "attempts:" + cloudUser.uid + ":" + (staff ? "all" : "own");
+    const base = staff ? db.collection("mathPracticeAttempts") : db.collection("mathPracticeAttempts").where("uid", "==", cloudUser.uid);
+    const record = d => S.storeAttempt({ ...d.data(), id: d.id });
+    const cached = await deviceCache.get(key);
+    if (cached && cached.v === 1 && Date.now() - cached.fullAt < S.FULL_REFRESH_MS) {
+      try {
+        const since = firebase.firestore.Timestamp.fromMillis(S.newestMillis(cached.items));
+        const snap = await base.where("createdAt", ">=", since).get();
+        const items = S.mergeById(cached.items, snap.docs.map(record));
+        syncStats.attemptsRead = snap.size; syncStats.attemptsMode = "差分";
+        await deviceCache.set(key, { ...cached, items });
+        return items;
+      } catch (e) { console.warn("[Math Practice] 差分取得に失敗したため全件を読み込みます", e); }
+    }
+    const snap = await base.get();
+    const items = S.mergeById([], snap.docs.map(record));
+    syncStats.attemptsRead = snap.size; syncStats.attemptsMode = "全件";
+    await deviceCache.set(key, { v: 1, fullAt: Date.now(), items });
+    return items;
+  }
+  async function loadStudentQuestions(db) {
+    try {
+      const snap = await db.collection("mathPracticeCatalog").where("published", "==", true).get();
+      if (!snap.empty) { syncStats.catalogDocs = snap.size; syncStats.questionsRead = snap.size; return Sync().catalogQuestions(snap.docs.map(d => d.data())); }
+    } catch (e) { console.warn("[Math Practice] 問題カタログを読めないため問題を個別に読み込みます", e); }
+    const snap = await db.collection("mathPracticeQuestions").where("published", "==", true).get();
+    syncStats.questionsRead = snap.size;
+    return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  }
+  // Teachers: all questions, re-read only when the shared version counter changed (or after 24 h).
+  let questionsDirty = false;
+  async function questionsVersion(db) {
+    try { const m = await db.collection("mathPracticeMeta").doc("questions").get(); return m.exists ? Number(m.data().version || 0) : 0; }
+    catch (e) { return null; }
+  }
+  async function loadTeacherQuestions(db) {
+    const key = "questions:" + cloudUser.uid, version = await questionsVersion(db), cached = await deviceCache.get(key);
+    if (!questionsDirty && version !== null && cached && cached.version === version && Date.now() - cached.at < 24 * 3600 * 1000) {
+      syncStats.questionsRead = 0; return { items: cached.items, fresh: false };
+    }
+    const snap = await db.collection("mathPracticeQuestions").get();
+    const items = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    syncStats.questionsRead = snap.size;
+    if (version !== null) await deviceCache.set(key, { version, at: Date.now(), items });
+    return { items, fresh: true };
+  }
+  async function markQuestionsChanged() {
+    questionsDirty = true;
+    const db = cloud(); if (!db || !isStaff()) return;
+    try { await db.collection("mathPracticeMeta").doc("questions").set({ version: firebase.firestore.FieldValue.increment(1), updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true }); }
+    catch (e) { console.warn("[Math Practice] 問題の更新番号を記録できませんでした", e); }
+    await deviceCache.remove("questions:" + cloudUser.uid);
+  }
+  window.mathPracticeQuestionsChanged = markQuestionsChanged;
+  // The student catalog: rewritten only where a chunk changed.
+  async function rebuildCatalog() {
+    const db = cloud(); if (!db || !isStaff() || !cloudReady) return;
+    const S = Sync(), docs = S.buildCatalog(data.questions);
+    const snap = await db.collection("mathPracticeCatalog").get();
+    const { write, remove } = S.catalogChanges(docs, Object.fromEntries(snap.docs.map(d => [d.id, d.data().hash])));
+    const ops = [...write.map(d => b => b.set(db.collection("mathPracticeCatalog").doc(d.id), { ...d.data, builtAt: firebase.firestore.FieldValue.serverTimestamp() })),
+      ...remove.map(id => b => b.delete(db.collection("mathPracticeCatalog").doc(id)))];
+    for (let i = 0; i < ops.length; i += 20) { const b = db.batch(); ops.slice(i, i + 20).forEach(op => op(b)); await b.commit(); }
+    syncStats.catalogWritten = write.length; syncStats.catalogRemoved = remove.length;
+  }
+  let catalogTimer = null;
+  function scheduleCatalog() {   // after the caller has updated data.questions
+    clearTimeout(catalogTimer);
+    catalogTimer = setTimeout(() => { questionsDirty = false; rebuildCatalog().catch(e => console.warn("[Math Practice] 問題カタログを更新できませんでした", e)); }, 1200);
+  }
+  document.getElementById("auth-logout")?.addEventListener("click", () => { deviceCache.clear(); });
+  async function loadCloudData(changed = false) {
     const db = cloud(); if (!db || !cloudUser) return;
     try {
-      const materialQuery = ["teacher","admin"].includes(cloudRole) ? db.collection("mathPracticeMaterials") : db.collection("mathPracticeMaterials").where("published", "==", true);
-      const questionQuery = ["teacher","admin"].includes(cloudRole) ? db.collection("mathPracticeQuestions") : db.collection("mathPracticeQuestions").where("published", "==", true);
-      const [materialsSnap, questionsSnap, attemptsSnap] = await Promise.all([materialQuery.get(), questionQuery.get(), (["teacher","admin"].includes(cloudRole) ? db.collection("mathPracticeAttempts") : db.collection("mathPracticeAttempts").where("uid", "==", cloudUser.uid)).get()]);
+      if (changed && isStaff()) await markQuestionsChanged();
+      const materialQuery = isStaff() ? db.collection("mathPracticeMaterials") : db.collection("mathPracticeMaterials").where("published", "==", true);
+      const [materialsSnap, questions, attempts] = await Promise.all([materialQuery.get(), isStaff() ? loadTeacherQuestions(db) : loadStudentQuestions(db).then(items => ({ items, fresh: false })), loadAttempts(db)]);
       {
         data.materials = materialsSnap.docs.map(d => {const m={id:d.id,...d.data()};for(const k of ["dailyChallenge","unitTest"]){if(Array.isArray(m[k]?.units))m[k]={...m[k],units:[...new Set(m[k].units.map(textbookUnit))]};}return m;});
-        data.questions = questionsSnap.docs.map(d => {const q={id:d.id,...d.data()};return {...q,subunit:reviewedUnit(q,q.subunit)};});
+        data.questions = questions.items.map(q => ({...q,subunit:reviewedUnit(q,q.subunit)}));
         if (!data.materials.length && !data.questions.length && cloudRole === "student") { data.materials=structuredClone(initial.materials); data.questions=structuredClone(initial.questions); }
       }
-      data.history = attemptsSnap.docs.map(d => { const a=d.data(); return { ...a, subunit:reviewedUnit(a,a.subunit), id:d.id, questionText:a.questionText || (q=>q&&plainText(q,q.text))(data.questions.find(q=>q.id===a.questionId)) || a.questionId || "" }; });
-      data.history.sort((a,b)=>(a.createdAt?.toMillis?.()||0)-(b.createdAt?.toMillis?.()||0)); cloudReady = true; renderStudent(); renderTeacher();
-      if (["teacher","admin"].includes(cloudRole)) setCloudStatus("Firebase同期済み · "+(cloudRole==="admin"?"管理者":"教員"));
+      const byId = new Map(data.questions.map(q => [q.id, q]));
+      data.history = attempts.map(r => { const a=Sync().reviveAttempt(r); return { ...a, subunit:reviewedUnit(a,a.subunit), questionText:a.questionText || (q=>q&&plainText(q,q.text))(byId.get(a.questionId)) || a.questionId || "" }; });
+      cloudReady = true; renderStudent(); renderTeacher();
+      if (isStaff() && (questions.fresh || questionsDirty)) { questionsDirty = false; rebuildCatalog().catch(e => console.warn("[Math Practice] 問題カタログを更新できませんでした", e)); }
+      if (isStaff()) setCloudStatus("Firebase同期済み · "+(cloudRole==="admin"?"管理者":"教員"));
       else setCloudStatus("Firebase同期済み · 生徒");
     } catch (e) { console.error("Firestore load failed",e); setCloudStatus("Firebase接続済み・データ権限を確認"); }
   }
   function setCloudStatus(message) { const el=$("save-status"); if(el){el.textContent=message;el.dataset.state="connected";} }
-  async function writeCloud(collection,id,payload) { const db=cloud(); if(!db||!cloudUser||!cloudReady)throw new Error("未接続"); await db.collection(collection).doc(id).set(payload,{merge:true}); setCloudStatus("Firebase保存済み"); }
+  async function writeCloud(collection,id,payload) { const db=cloud(); if(!db||!cloudUser||!cloudReady)throw new Error("未接続"); await db.collection(collection).doc(id).set(payload,{merge:true}); setCloudStatus("Firebase保存済み"); if(collection==="mathPracticeQuestions"){await markQuestionsChanged();scheduleCatalog();} }
 
   function load() {
     try { const raw = localStorage.getItem(STORE); return raw ? { ...initial, ...JSON.parse(raw) } : structuredClone(initial); }
@@ -207,7 +304,7 @@
       await writeCloud("mathPracticeMaterials",m.id,{published:value});
       alert("完了："+done+"問");
     }catch(e){alert("中断："+done+"問更新済み／"+e.message);}
-    finally{await loadCloudData();bulkOn.disabled=bulkOff.disabled=bulkMaterial.disabled=false;}
+    finally{await loadCloudData(true);bulkOn.disabled=bulkOff.disabled=bulkMaterial.disabled=false;}
   }
   bulkOn.onclick=()=>bulkPublish(true);bulkOff.onclick=()=>bulkPublish(false);
   const importButton=document.createElement("button");
@@ -230,8 +327,8 @@
         const batch=db.batch(); for(const q of pending.slice(i,i+100))batch.set(db.collection("mathPracticeQuestions").doc(q.id),firestoreSafe(q));
         await batch.commit(); saved+=pending.slice(i,i+100).length; importButton.textContent="登録中 "+saved+"/"+pending.length;
       }
-      await loadCloudData(); alert("登録完了: "+saved+"問／既存スキップ: "+(rows.length-pending.length)+"問");
-    }catch(e){alert("登録中断: "+e.message+"（今回登録済み "+saved+"問）");await loadCloudData();}
+      await loadCloudData(true); alert("登録完了: "+saved+"問／既存スキップ: "+(rows.length-pending.length)+"問");
+    }catch(e){alert("登録中断: "+e.message+"（今回登録済み "+saved+"問）");await loadCloudData(true);}
     finally{picker.value="";importButton.disabled=false;importButton.textContent="問題データ一括登録（JSON）";}
   };
   const curriculum={"数学Ⅰ":["数と式","集合と命題","二次関数","図形と計量","データの分析"],"数学Ⅱ":["式と証明","複素数と方程式","図形と方程式","三角関数","指数関数・対数関数","微分法と積分法"],"数学Ⅲ":["極限","微分法","積分法"],"数学A":["場合の数と確率","図形の性質","数学と人間の活動"],"数学B":["数列","統計的な推測","数学と社会生活"],"数学C":["ベクトル","平面上の曲線と複素数平面","数学的な表現の工夫"]};
@@ -299,7 +396,7 @@
     root.addEventListener("input",status);
     f("all").onclick=()=>{const boxes=[...f("units").querySelectorAll("input")],check=!boxes.every(b=>b.checked);boxes.forEach(b=>b.checked=check);status();remember();};
     if(teacher){
-      async function publish(value){if(!["teacher","admin"].includes(cloudRole)||!cloudReady)return;const qs=selected();if(!qs.length||!confirm(qs.length+"問を"+(value?"公開":"非公開")+"にしますか？"))return;let done=0;f("publish").disabled=f("unpublish").disabled=true;try{const db=cloud();for(let i=0;i<qs.length;i+=100){const batch=db.batch();for(const q of qs.slice(i,i+100))batch.update(db.collection("mathPracticeQuestions").doc(q.id),{published:value});await batch.commit();done+=qs.slice(i,i+100).length;f("status").textContent=done+"/"+qs.length;}for(const m of mats()){const ids=new Set(qs.map(q=>q.id));const any=data.questions.some(q=>q.materialId===m.id&&(ids.has(q.id)?value:q.published));await writeCloud("mathPracticeMaterials",m.id,{published:any});}alert("更新完了 "+done+"問");}catch(e){alert("中断: "+done+"問更新済み / "+e.message);}finally{await loadCloudData();}}
+      async function publish(value){if(!["teacher","admin"].includes(cloudRole)||!cloudReady)return;const qs=selected();if(!qs.length||!confirm(qs.length+"問を"+(value?"公開":"非公開")+"にしますか？"))return;let done=0;f("publish").disabled=f("unpublish").disabled=true;try{const db=cloud();for(let i=0;i<qs.length;i+=100){const batch=db.batch();for(const q of qs.slice(i,i+100))batch.update(db.collection("mathPracticeQuestions").doc(q.id),{published:value});await batch.commit();done+=qs.slice(i,i+100).length;f("status").textContent=done+"/"+qs.length;}for(const m of mats()){const ids=new Set(qs.map(q=>q.id));const any=data.questions.some(q=>q.materialId===m.id&&(ids.has(q.id)?value:q.published));await writeCloud("mathPracticeMaterials",m.id,{published:any});}alert("更新完了 "+done+"問");}catch(e){alert("中断: "+done+"問更新済み / "+e.message);}finally{await loadCloudData(true);}}
       f("publish").onclick=()=>publish(true);f("unpublish").onclick=()=>publish(false);
     }else f("start").onclick=()=>{if(!cloudReady||cloudRole!=="student")return;let qs=candidates();if(!qs.length)return alert("対象問題がありません");if(f("order").value==="ランダム"){for(let i=qs.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[qs[i],qs[j]]=[qs[j],qs[i]];}}else qs.sort((a,b)=>String(a.problemNumber||a.id).localeCompare(String(b.problemNumber||b.id),"ja",{numeric:true}));if(f("count").value!=="全問")qs=qs.slice(0,Number(f("count").value));reviewMode="normal";reviewTags.clear();activeQuestions=qs;activeIndex=0;activeMaterial=data.materials.find(m=>m.id===qs[0].materialId);renderQuestion();show("practice-view");};
   }
