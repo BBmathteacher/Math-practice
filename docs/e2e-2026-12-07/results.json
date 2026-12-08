@@ -1,0 +1,296 @@
+{
+ "passed": 58,
+ "failed": 0,
+ "results": [
+  {
+   "name": "教員ログイン（エミュレータ）",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "数学Ⅱパッケージ取込",
+   "ok": true,
+   "detail": "登録完了: 408問／既存スキップ: 0問"
+  },
+  {
+   "name": "Firestoreに数学Ⅱ 408問（非公開）",
+   "ok": true,
+   "detail": "408問"
+  },
+  {
+   "name": "教材2件（式と証明・複素数と方程式）を非公開で作成",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "再取込で既存IDを上書きしない",
+   "ok": true,
+   "detail": "登録完了: 0問／既存スキップ: 408問"
+  },
+  {
+   "name": "教員の問題一覧に生のTeX記号が出ない",
+   "ok": true,
+   "detail": "0件"
+  },
+  {
+   "name": "一括公開 数学Ⅱ／式と証明",
+   "ok": true,
+   "detail": "7小単元 · 更新完了 172問"
+  },
+  {
+   "name": "一括公開 数学Ⅱ／複素数と方程式",
+   "ok": true,
+   "detail": "5小単元 · 更新完了 236問"
+  },
+  {
+   "name": "公開後 408問が公開",
+   "ok": true,
+   "detail": "408"
+  },
+  {
+   "name": "教員画面でJSエラーなし",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "[phone] 生徒アカウント作成・ログイン",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "[phone] 数学Ⅱの章に式と証明・複素数と方程式",
+   "ok": true,
+   "detail": "式と証明,複素数と方程式,図形と方程式,三角関数,指数関数・対数関数,微分法と積分法"
+  },
+  {
+   "name": "[phone] 式と証明 の小単元と対象問題数",
+   "ok": true,
+   "detail": "7小単元 · 対象 172問"
+  },
+  {
+   "name": "[phone] 数式描画（.mp-math）",
+   "ok": true,
+   "detail": "5箇所"
+  },
+  {
+   "name": "[phone] 生のTeX記号が残らない",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "[phone] 横スクロールなし（問題）",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "[phone] 誤答の採点と解説表示",
+   "ok": true,
+   "detail": "m2q-cubefactor-681d70c981"
+  },
+  {
+   "name": "[phone] 横スクロールなし（解説）",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "[phone] 正答の採点",
+   "ok": true,
+   "detail": "m2q-fractionadd-11d9061c11"
+  },
+  {
+   "name": "[phone] 演習履歴の保存（科目・章・小単元・種別）",
+   "ok": true,
+   "detail": "{\"subject\":\"数学Ⅱ\",\"chapter\":\"式と証明\",\"section\":\"式と計算\",\"subunit\":\"3次式の展開と因数分解\",\"kind\":\"演習\",\"practiceMode\":\"normal\"}"
+  },
+  {
+   "name": "[phone] 最近の学習に生のTeXが出ない",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "今日の解き直しに誤答が登録",
+   "ok": true,
+   "detail": "未実施 1問"
+  },
+  {
+   "name": "解き直しで同じ問題が再出題",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "解き直し正答を記録（practiceMode retry）",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "今日の苦手克服に誤答の小単元が出る",
+   "ok": true,
+   "detail": "3次式の展開と因数分解 · 2問"
+  },
+  {
+   "name": "苦手克服の出題が同じ小単元",
+   "ok": true,
+   "detail": "3次式の展開と因数分解"
+  },
+  {
+   "name": "苦手克服の記録（practiceMode weak）",
+   "ok": true,
+   "detail": "1"
+  },
+  {
+   "name": "[phone] 横スクロールなし（ダッシュボード）",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "[phone] JSエラーなし",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "[ipad] 生徒アカウント作成・ログイン",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "[ipad] 数学Ⅱの章に式と証明・複素数と方程式",
+   "ok": true,
+   "detail": "式と証明,複素数と方程式,図形と方程式,三角関数,指数関数・対数関数,微分法と積分法"
+  },
+  {
+   "name": "[ipad] 複素数と方程式 の小単元と対象問題数",
+   "ok": true,
+   "detail": "5小単元 · 対象 236問"
+  },
+  {
+   "name": "[ipad] 数式描画（.mp-math）",
+   "ok": true,
+   "detail": "5箇所"
+  },
+  {
+   "name": "[ipad] 生のTeX記号が残らない",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "[ipad] 横スクロールなし（問題）",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "[ipad] 誤答の採点と解説表示",
+   "ok": true,
+   "detail": "m2q-quadraticroots-408cb2a2db"
+  },
+  {
+   "name": "[ipad] 横スクロールなし（解説）",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "[ipad] 正答の採点",
+   "ok": true,
+   "detail": "m2q-complexdiv-38249a6f20"
+  },
+  {
+   "name": "[ipad] 演習履歴の保存（科目・章・小単元・種別）",
+   "ok": true,
+   "detail": "{\"subject\":\"数学Ⅱ\",\"chapter\":\"複素数と方程式\",\"section\":\"複素数と二次方程式\",\"subunit\":\"二次方程式の解と判別式\",\"kind\":\"演習\",\"practiceMode\":\"normal\"}"
+  },
+  {
+   "name": "[ipad] 最近の学習に生のTeXが出ない",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "[ipad] 横スクロールなし（ダッシュボード）",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "[ipad] JSエラーなし",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "[pc] 生徒アカウント作成・ログイン",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "[pc] 数学Ⅱの章に式と証明・複素数と方程式",
+   "ok": true,
+   "detail": "式と証明,複素数と方程式,図形と方程式,三角関数,指数関数・対数関数,微分法と積分法"
+  },
+  {
+   "name": "[pc] 式と証明 の小単元と対象問題数",
+   "ok": true,
+   "detail": "7小単元 · 対象 172問"
+  },
+  {
+   "name": "[pc] 数式描画（.mp-math）",
+   "ok": true,
+   "detail": "10箇所"
+  },
+  {
+   "name": "[pc] 生のTeX記号が残らない",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "[pc] 横スクロールなし（問題）",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "[pc] 誤答の採点と解説表示",
+   "ok": true,
+   "detail": "m2q-polydivision-1586da6723"
+  },
+  {
+   "name": "[pc] 横スクロールなし（解説）",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "[pc] 正答の採点",
+   "ok": true,
+   "detail": "m2q-binomialcoef-6b84da49e0"
+  },
+  {
+   "name": "[pc] 演習履歴の保存（科目・章・小単元・種別）",
+   "ok": true,
+   "detail": "{\"subject\":\"数学Ⅱ\",\"chapter\":\"式と証明\",\"section\":\"式と計算\",\"subunit\":\"整式の除法\",\"kind\":\"演習\",\"practiceMode\":\"normal\"}"
+  },
+  {
+   "name": "[pc] 最近の学習に生のTeXが出ない",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "[pc] 横スクロールなし（ダッシュボード）",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "[pc] JSエラーなし",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "数学A教材・問題・履歴が不変",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "既存生徒の数学A演習範囲が従来どおり",
+   "ok": true,
+   "detail": "対象 2問"
+  },
+  {
+   "name": "既存生徒の数学A苦手克服データが有効",
+   "ok": true,
+   "detail": "順列 · 1問"
+  }
+ ]
+}

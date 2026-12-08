@@ -53,6 +53,11 @@
     const app = firebase.apps.length ? firebase.app() : firebase.initializeApp(config);
     auth = firebase.auth(app);
     db = firebase.firestore(app);
+    // Local test environment only: Firebase emulators on this machine (never used on a public host).
+    if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).get("emulator") === "1") {
+      auth.useEmulator("http://127.0.0.1:9099");
+      db.useEmulator("127.0.0.1", 8080);
+    }
     window.mathPracticeFirebase = { auth, db };
     setStatus("Firebase接続準備完了", true);
     auth.onAuthStateChanged(async user => {

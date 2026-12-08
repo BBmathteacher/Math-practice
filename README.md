@@ -53,3 +53,9 @@ PDF import and the QS Ver.2.12 question-generation/verification engine are not y
 3. Add original-question / generated-variant modes.
 4. Add weak-area review and spaced repetition.
 5. Add class-level learning analytics and BB Education roster integration.
+
+## 複数教材・数学Ⅱ（開発版 1.0.0）
+
+- 一括登録は schemaVersion 1（数学A QS、従来どおり）と 2（複数教材・科目、種別 原題／類題／演習、数式形式 texlite1）を受け付ける（`import-check.js`）。
+- 数式は `math-render.js` で HTML に変換して表示（文字はすべてエスケープ）。
+- テスト：`node --test tests/unit.test.js`、エミュレータ E2E は `docs/math2-test-environment-2026-12-07.md`。
