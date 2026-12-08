@@ -73,7 +73,7 @@
         const profile = await db.collection("users").doc(user.uid).get();
         const role = profile.exists ? profile.data().role : "student";
         window.mathPracticeProfile = profile.exists ? profile.data() : { role: "student" };
-        setStatus((role === "teacher" ? "教員" : "生徒") + "としてログイン中", true);
+        setStatus((role === "admin" ? "管理者" : role === "teacher" ? "教員" : "生徒") + "としてログイン中", true);
       } catch (e) {
         setStatus("ログイン済み・プロフィール取得待ち");
       }
@@ -100,7 +100,7 @@
       const snap = await db.collection("users").doc(currentUser.uid).get();
       const actualRole = snap.exists ? snap.data().role : "student";
       if(role==="student"&&currentUser.providerData.some(p=>p.providerId==="google.com")){await auth.signOut();if(!dialog.open)openAuth(role);showError(new Error("生徒はメール認証でログインしてください。"));return;}
-      if (role === "teacher" && actualRole !== "teacher") {
+      if (role === "teacher" && !["teacher","admin"].includes(actualRole)) {
         errorBox.textContent = role === "teacher"
           ? "このアカウントには教員権限がありません。管理者に教員登録を依頼してください。"
           : "教員アカウントでは生徒画面を利用できません。";
@@ -121,7 +121,7 @@
       const credential=await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());
       currentUser=credential.user;
       const snap=await db.collection("users").doc(currentUser.uid).get({source:"server"});
-      if(!snap.exists||snap.data().role!=="teacher"){await auth.signOut();throw new Error("教員権限がありません。管理者に登録を依頼してください。");}
+      if(!snap.exists||!["teacher","admin"].includes(snap.data().role)){await auth.signOut();throw new Error("教員権限がありません。管理者に登録を依頼してください。");}
       await verifyRoleAndEnter("teacher");
     }catch(e){showError(e);}finally{googleButton.disabled=submit.disabled=false;}
   });
