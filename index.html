@@ -47,11 +47,11 @@
           <div class="avatar">生</div>
         </div>
         <div class="stats-grid">
-          <article class="stat-card"><span>今日の回答</span><strong id="today-count">0<span>問</span></strong><small>今日取り組んだ問題</small></article>
-          <article class="stat-card"><span>累計正解</span><strong id="total-correct">0<span>問</span></strong><small>正解した問題数</small></article>
-          <article class="stat-card"><span>正答率</span><strong id="accuracy">—<span>%</span></strong><small>これまでの演習結果</small></article>
+          <article class="stat-card"><span>今日の演習</span><strong id="today-count">0<span>問</span></strong><small>今日取り組んだ問題</small></article>
+          <article class="stat-card"><span>累計演習</span><strong id="total-correct">0<span>問</span></strong><small>これまでの回答数</small></article>
+          <article class="stat-card"><span>🔥 連続取り組み</span><strong id="accuracy">0<span>日</span></strong><small id="streak-best">最高 0日</small></article>
         </div>
-        <div class="section-heading"><h2>演習メニュー</h2></div>
+        <div id="streak-week" class="streak-week" aria-label="直近7日間の取り組み"></div><div class="section-heading"><h2>演習メニュー</h2></div>
 <div class="material-grid student-modes">
 <article class="material-card student-mode"><span class="material-tag">自由に学習</span><span class="student-mode-label">01 / PRACTICE</span><h3>フリー演習</h3><p>好きな単元を選んで演習</p><button class="primary-button" onclick="document.getElementById('student-materials').scrollIntoView({block:'start'})">教材を選ぶ</button></article>
 <article class="material-card student-mode"><span class="material-tag">準備中</span><span class="student-mode-label">02 / REVIEW</span><h3 class="student-original-label">今日の苦手克服</h3><strong class="student-display-label">苦手克服</strong><p>間違えた問題を復習</p><button class="secondary-button" disabled>準備中</button></article>
