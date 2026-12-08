@@ -180,6 +180,30 @@
       const pending=rows.filter(q=>!existing.has(q.id));
       const changed=rows.filter(q=>existing.has(q.id)&&!equal(q,existing.get(q.id)));
       const unchanged=rows.length-pending.length-changed.length;
+      if(changed.length){
+        const dialog=document.createElement("dialog");
+        const heading=document.createElement("h2");heading.textContent="既存問題の変更内容（確認のみ）";dialog.append(heading);
+        const note=document.createElement("p");note.textContent="変更 "+changed.length+"問。既存問題は今回更新されません。";dialog.append(note);
+        const list=document.createElement("div");list.style.maxHeight="50vh";list.style.overflow="auto";dialog.append(list);
+        for(const q of changed){
+          const item=document.createElement("details"), summary=document.createElement("summary");
+          summary.textContent=q.id;item.append(summary);
+          const before=existing.get(q.id);
+          for(const k of keys.filter(k=>JSON.stringify(q[k]??null)!==JSON.stringify(before[k]??null))){
+            const p=document.createElement("p");p.style.whiteSpace="pre-wrap";p.textContent=k+"\n変更前: "+JSON.stringify(before[k]??null)+"\n変更後: "+JSON.stringify(q[k]??null);item.append(p);
+          }
+          list.append(item);
+        }
+        const proceed=document.createElement("button");proceed.type="button";proceed.textContent="確認して次へ";dialog.append(proceed);
+        const cancel=document.createElement("button");cancel.type="button";cancel.textContent="中止";dialog.append(cancel);
+        document.body.append(dialog);
+        const accepted=await new Promise(resolve=>{
+          proceed.onclick=()=>dialog.close("continue");cancel.onclick=()=>dialog.close("cancel");
+          dialog.addEventListener("close",()=>resolve(dialog.returnValue==="continue"),{once:true});
+          dialog.showModal();
+        }).finally(()=>dialog.remove());
+        if(!accepted)return;
+      }
       if(!confirm("新規 "+pending.length+"問／変更あり "+changed.length+"問／変更なし "+unchanged+"問\n今回は新規のみ非公開で登録します。既存問題は変更しません。続行しますか？"))return;
       if(!pending.length)return;
       const db=cloud();
