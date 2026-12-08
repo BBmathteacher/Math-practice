@@ -178,7 +178,19 @@
     if(cloudRole!=="teacher"||!cloudReady||!picker.files.length)return;
     importButton.disabled=true; let saved=0;
     try{
-      const payload=JSON.parse(await picker.files[0].text());
+      let payload=JSON.parse(await picker.files[0].text());
+      if(payload.format==="bb-quantum-signed-v1"){
+        // Pin the trusted public key here at deployment; never accept a key from the uploaded file.
+        const trustedPublicKeySpki="";
+        if(!trustedPublicKeySpki)throw Error("QUANTUM公開鍵が未設定です");
+        if(payload.algorithm!=="RS256"||typeof payload.payload!=="string"||typeof payload.signature!=="string")throw Error("署名形式が不正です");
+        const decode=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+        const raw=decode(payload.payload);
+        const key=await crypto.subtle.importKey("spki",decode(trustedPublicKeySpki),{name:"RSASSA-PKCS1-v1_5",hash:"SHA-256"},false,["verify"]);
+        if(!await crypto.subtle.verify("RSASSA-PKCS1-v1_5",key,decode(payload.signature),raw))throw Error("QUANTUM署名の検証に失敗しました");
+        payload=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(raw));
+        if(payload.generatedBy!=="bb-quantum"||payload.schemaVersion!==2)throw Error("署名済み配信形式が不正です");
+      }
       const checked=window.MathPracticeImport.checkImport(payload,{questions:data.questions,materials:data.materials});
       const rows=checked.rows.map(q=>q.materialId==="qs035-probability"?{...q,subunit:reviewedUnit(q,q.subunit)}:q);
       // QUANTUM provenance is a format check, not cryptographic authentication.
