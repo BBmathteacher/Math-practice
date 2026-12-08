@@ -154,9 +154,16 @@
   });
   $("teacher-questions").addEventListener("change", async e => {
     const id = e.target.dataset.publishQuestion; if (!id) return;
-    const question = data.questions.find(q => q.id === id); if (question) {try {await writeCloud("mathPracticeQuestions",id,{published:e.target.checked}); question.published=e.target.checked;} catch(err){alert("保存できませんでした");}}
+    const question = data.questions.find(q => q.id === id); if(question&&e.target.checked&&!mayPublish(question)){alert("QUANTUM承認情報が不足しています");renderTeacher();return;} if (question) {try {await writeCloud("mathPracticeQuestions",id,{published:e.target.checked}); question.published=e.target.checked;} catch(err){alert("保存できませんでした");}}
     save(); renderTeacher();
   });
+  function hasQuantumApproval(q){
+    try{const source=JSON.parse(q.sourceJson);return !!(source&&source.system==="bb-quantum"&&source.verification==="pass"&&typeof source.contentHash==="string"&&/^[a-f0-9]{64}$/.test(source.contentHash)&&source.approvalId&&typeof source.engineVersion==="string"&&source.engineVersion.trim());}catch{return false;}
+  }
+  function mayPublish(q){
+    const m=data.materials.find(m=>m.id===q.materialId);
+    return !(normalizeSubject(q.subject)==="数学Ⅱ"||normalizeSubject(m?.subject||m?.unit)==="数学Ⅱ")||hasQuantumApproval(q);
+  }
   function firestoreSafe(value){
     if(Array.isArray(value))return value.map(v=>Array.isArray(v)?{arrayValues:firestoreSafe(v)}:firestoreSafe(v));
     if(value!==null&&typeof value==="object")return Object.fromEntries(Object.entries(value).map(([k,v])=>[k,firestoreSafe(v)]));
@@ -304,7 +311,7 @@
     root.addEventListener("input",status);
     f("all").onclick=()=>{const boxes=[...f("units").querySelectorAll("input")],check=!boxes.every(b=>b.checked);boxes.forEach(b=>b.checked=check);status();};
     if(teacher){
-      async function publish(value){if(cloudRole!=="teacher"||!cloudReady)return;const qs=selected();if(!qs.length||!confirm(qs.length+"問を"+(value?"公開":"非公開")+"にしますか？"))return;let done=0;f("publish").disabled=f("unpublish").disabled=true;try{const db=cloud();for(let i=0;i<qs.length;i+=100){const batch=db.batch();for(const q of qs.slice(i,i+100))batch.update(db.collection("mathPracticeQuestions").doc(q.id),{published:value});await batch.commit();done+=qs.slice(i,i+100).length;f("status").textContent=done+"/"+qs.length;}for(const m of mats()){const ids=new Set(qs.map(q=>q.id));const any=data.questions.some(q=>q.materialId===m.id&&(ids.has(q.id)?value:q.published));await writeCloud("mathPracticeMaterials",m.id,{published:any});}alert("更新完了 "+done+"問");}catch(e){alert("中断: "+done+"問更新済み / "+e.message);}finally{await loadCloudData();}}
+      async function publish(value){if(cloudRole!=="teacher"||!cloudReady)return;const chosen=selected();const qs=value?chosen.filter(mayPublish):chosen;const blocked=chosen.length-qs.length;if(blocked)alert("承認情報不足のため "+blocked+"問を公開対象から除外しました");if(!qs.length||!confirm(qs.length+"問を"+(value?"公開":"非公開")+"にしますか？"))return;let done=0;f("publish").disabled=f("unpublish").disabled=true;try{const db=cloud();for(let i=0;i<qs.length;i+=100){const batch=db.batch();for(const q of qs.slice(i,i+100))batch.update(db.collection("mathPracticeQuestions").doc(q.id),{published:value});await batch.commit();done+=qs.slice(i,i+100).length;f("status").textContent=done+"/"+qs.length;}for(const m of mats()){const ids=new Set(qs.map(q=>q.id));const any=data.questions.some(q=>q.materialId===m.id&&(ids.has(q.id)?value:q.published));await writeCloud("mathPracticeMaterials",m.id,{published:any});}alert("更新完了 "+done+"問");}catch(e){alert("中断: "+done+"問更新済み / "+e.message);}finally{await loadCloudData();}}
       f("publish").onclick=()=>publish(true);f("unpublish").onclick=()=>publish(false);
     }else f("start").onclick=()=>{if(!cloudReady||cloudRole!=="student")return;let qs=candidates();if(!qs.length)return alert("対象問題がありません");if(f("order").value==="ランダム"){for(let i=qs.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[qs[i],qs[j]]=[qs[j],qs[i]];}}else qs.sort((a,b)=>String(a.problemNumber||a.id).localeCompare(String(b.problemNumber||b.id),"ja",{numeric:true}));if(f("count").value!=="全問")qs=qs.slice(0,Number(f("count").value));reviewMode="normal";reviewTags.clear();activeQuestions=qs;activeIndex=0;activeMaterial=data.materials.find(m=>m.id===qs[0].materialId);renderQuestion();show("practice-view");};
   }
