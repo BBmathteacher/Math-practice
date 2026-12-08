@@ -189,24 +189,26 @@
       const pending=rows.filter(q=>!existing.has(q.id));
       const changed=rows.filter(q=>existing.has(q.id)&&!equal(q,existing.get(q.id)));
       const unchanged=rows.length-pending.length-changed.length;
+      let updates=[];
       if(changed.length){
         const dialog=document.createElement("dialog");
-        const heading=document.createElement("h2");heading.textContent="既存問題の変更内容（確認のみ）";dialog.append(heading);
-        const note=document.createElement("p");note.textContent="変更 "+changed.length+"問。既存問題は今回更新されません。";dialog.append(note);
-        const selection=new Set(changed.map(q=>q.id));
+        const heading=document.createElement("h2");heading.textContent="既存問題の変更内容（更新候補）";dialog.append(heading);
+        const note=document.createElement("p");note.textContent="変更 "+changed.length+"問。数学ⅡのQUANTUM出力のみ更新対象です。更新後は非公開になります。";dialog.append(note);
+        const eligible=new Set(changed.filter(q=>q.subject==="数学Ⅱ"&&existing.get(q.id).subject==="数学Ⅱ"&&q.materialId===existing.get(q.id).materialId&&q.originalId===existing.get(q.id).originalId&&q.kind===existing.get(q.id).kind&&payload.generatedBy==="bb-quantum").map(q=>q.id));
+        const selection=new Set(eligible);
         const count=document.createElement("p");const refresh=()=>{count.textContent="確認対象 "+selection.size+" / "+changed.length+"問";};refresh();dialog.append(count);
         const all=document.createElement("button");all.type="button";all.textContent="全選択";
         const none=document.createElement("button");none.type="button";none.textContent="全解除";dialog.append(all,none);
         const list=document.createElement("div");list.style.maxHeight="50vh";list.style.overflow="auto";dialog.append(list);
         const checks=[];
-        const setAll=value=>{selection.clear();for(const [id,box] of checks){box.checked=value;if(value)selection.add(id);}refresh();};
+        const setAll=value=>{selection.clear();for(const [id,box] of checks){box.checked=value&&eligible.has(id);if(box.checked)selection.add(id);}refresh();};
         all.onclick=()=>setAll(true);none.onclick=()=>setAll(false);
         for(const q of changed){
           const item=document.createElement("details"), summary=document.createElement("summary");
           summary.textContent=q.id;item.append(summary);
-          const label=document.createElement("label"), box=document.createElement("input");box.type="checkbox";box.checked=true;
+          const label=document.createElement("label"), box=document.createElement("input");box.type="checkbox";box.disabled=!eligible.has(q.id);box.checked=eligible.has(q.id);
           box.onchange=()=>{if(box.checked)selection.add(q.id);else selection.delete(q.id);refresh();};
-          checks.push([q.id,box]);label.append(box,document.createTextNode("確認対象に含める"));item.append(label);
+          checks.push([q.id,box]);label.append(box,document.createTextNode("非公開で更新する"));item.append(label);
           const before=existing.get(q.id);
           for(const k of keys.filter(k=>JSON.stringify(q[k]??null)!==JSON.stringify(before[k]??null))){
             const p=document.createElement("p");p.style.whiteSpace="pre-wrap";p.textContent=k+"\n変更前: "+JSON.stringify(before[k]??null)+"\n変更後: "+JSON.stringify(q[k]??null);item.append(p);
@@ -222,18 +224,25 @@
           dialog.showModal();
         }).finally(()=>dialog.remove());
         if(!accepted)return;
-        if(!confirm("確認対象 "+selection.size+"問／保留 "+(changed.length-selection.size)+"問。今回は確認のみで、承認・更新は保存されません。"))return;
+        updates=changed.filter(q=>selection.has(q.id));
       }
-      if(!confirm("新規 "+pending.length+"問／変更あり "+changed.length+"問／変更なし "+unchanged+"問\n今回は新規のみ非公開で登録します。既存問題は変更しません。続行しますか？"))return;
-      if(!pending.length)return;
+      if(!confirm("新規 "+pending.length+"問／更新 "+updates.length+"問／保留 "+(changed.length-updates.length)+"問／変更なし "+unchanged+"問\n新規・更新問題を非公開で保存します。続行しますか？"))return;
+      if(!pending.length&&!updates.length)return;
       const db=cloud();
       if(payload.schemaVersion===1&&!data.materials.some(m=>m.id==="qs035-probability"))await writeCloud("mathPracticeMaterials","qs035-probability",{title:"場合の数と確率（QS）",unit:"数学A",published:false});
       for(const m of checked.materials){if(!data.materials.some(x=>x.id===m.id)){const {id,...fields}=m;await writeCloud("mathPracticeMaterials",id,{...fields,published:false});}}
-      for(let i=0;i<pending.length;i+=100){
-        const batch=db.batch(); for(const q of pending.slice(i,i+100))batch.set(db.collection("mathPracticeQuestions").doc(q.id),firestoreSafe(q));
-        await batch.commit(); saved+=pending.slice(i,i+100).length; importButton.textContent="登録中 "+saved+"/"+pending.length;
+      const writes=[...pending,...updates];
+      for(let i=0;i<writes.length;i+=100){
+        const chunk=writes.slice(i,i+100);
+        await db.runTransaction(async tx=>{
+          const refs=chunk.map(q=>db.collection("mathPracticeQuestions").doc(q.id));
+          const snaps=await Promise.all(refs.map(ref=>tx.get(ref)));
+          chunk.forEach((q,j)=>{const before=existing.get(q.id), snap=snaps[j];if(before?(!snap.exists||!equal(before,snap.data())||before.published!==snap.data().published):snap.exists)throw Error("他の操作で問題が変更されました: "+q.id);});
+          chunk.forEach((q,j)=>tx.set(refs[j],firestoreSafe({...q,published:false}),{merge:!!existing.get(q.id)}));
+        });
+        saved+=chunk.length;importButton.textContent="登録中 "+saved+"/"+writes.length;
       }
-      await loadCloudData(); alert("登録完了: "+saved+"問／既存スキップ: "+(rows.length-pending.length)+"問（変更あり "+changed.length+"問）");
+      await loadCloudData(); alert("保存完了: "+saved+"問／新規 "+pending.length+"問／更新 "+updates.length+"問／保留 "+(changed.length-updates.length)+"問");
     }catch(e){alert("登録中断: "+e.message+"（今回登録済み "+saved+"問）");await loadCloudData();}
     finally{picker.value="";importButton.disabled=false;importButton.textContent="問題データ一括登録（JSON）";}
   };
