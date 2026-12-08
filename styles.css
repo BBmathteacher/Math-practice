@@ -81,3 +81,9 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 #student-view .history-heading{margin-top:24px}
 @media(max-width:900px){.student-modes{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:480px){.student-modes{gap:8px}.student-mode{padding:12px;min-height:145px}.student-mode h3,.student-display-label{font-size:14px}.student-mode button{padding:9px 5px;font-size:12px}}
+
+/* Shared title illustration */
+.app-shell{max-width:none;padding-inline:clamp(8px,1vw,20px)}
+.title-banner{display:block;width:100%;padding:0;margin:12px 0 6px;border:0;background:transparent;cursor:pointer;overflow:hidden;border-radius:10px;aspect-ratio:4.3/1}
+.title-banner img{display:block;width:100%;height:100%;object-fit:contain;background:#e9f5ff}
+@media(max-width:720px){.title-banner{margin-top:6px;border-radius:7px}}
