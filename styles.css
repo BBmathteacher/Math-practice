@@ -92,3 +92,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .topbar .brand{display:none}
 .topbar{justify-content:flex-end;min-height:0;padding-block:4px;margin-top:0}
 .welcome-view .hero-copy{display:none}
+
+/* Full-width banner, without cropping the original artwork */
+.title-banner{width:100vw;max-width:none;margin:0 calc(50% - 50vw) 4px;border-radius:0;aspect-ratio:auto}
+.title-banner img{width:100%;height:auto;object-fit:contain}
