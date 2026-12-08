@@ -21,6 +21,15 @@
     const known = new Set((existing.materials || []).map(m => m.id));
     const ids = new Set(), originals = new Set(payload.questions.filter(q => q && q.kind === "原題").map(q => q.originalId));
     if (v2) for (const q of existing.questions || []) if (q.kind === "原題" && q.originalId) originals.add(q.originalId);
+    if (v2) {
+      // 原題 referenced by ID and problem number only (the original text is not delivered).
+      const refs = payload.originals === undefined ? [] : payload.originals;
+      if (!Array.isArray(refs)) throw Error("原題の参照が不正です");
+      for (const r of refs) {
+        if (!r || typeof r.id !== "string" || !/^[A-Za-z0-9_()-]{1,80}$/.test(r.id) || typeof r.materialId !== "string" || !(materials.has(r.materialId) || known.has(r.materialId))) throw Error("不正な原題参照: " + (r && r.id));
+        originals.add(r.id);
+      }
+    }
     const rows = payload.questions.map(q => {
       const c = q && q.classification, materialId = v2 ? q && q.materialId : "qs035-probability", practice = v2 && q && q.kind === "演習";
       const base = q && typeof q.id === "string" && q.id && !q.id.includes("/") && !ids.has(q.id) && typeof q.text === "string" && q.text.trim() && Array.isArray(q.choices) && q.choices.length === 4 && q.choices.every(x => typeof x === "string" && x.trim()) && new Set(q.choices.map(x => x.trim())).size === 4 && Number.isInteger(q.answer) && q.answer >= 0 && q.answer <= 3 && c && c.subunit;

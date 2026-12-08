@@ -46,3 +46,11 @@ test("renderer escapes HTML and renders texlite1", () => {
 test("renderer leaves non-math text untouched apart from escaping", () => {
   assert.equal(plain("5人を1列に並べる", undefined), "5人を1列に並べる");
 });
+test("v2 variant may cite its 原題 by reference only", () => {
+  const variant = q({ id: "m2q-a", kind: "類題", originalId: "m2clrA-1-12(1)" });
+  assert.throws(() => checkImport(v2([variant])));
+  const payload = { ...v2([variant]), originals: [{ id: "m2clrA-1-12(1)", materialId: "m2-x", problemNumber: "12(1)" }] };
+  assert.equal(checkImport(payload).rows[0].originalId, "m2clrA-1-12(1)");
+  assert.throws(() => checkImport({ ...payload, originals: [{ id: "m2clrA-1-12(1)", materialId: "unknown" }] }));
+  assert.throws(() => checkImport({ ...payload, originals: "x" }));
+});
