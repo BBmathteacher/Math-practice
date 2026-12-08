@@ -47,7 +47,7 @@
   const richHTML = (q, text) => isMath(q) ? window.MathPracticeMath.render(text, q.mathFormat) : escapeHTML(text);
   const plainText = (q, text) => isMath(q) ? window.MathPracticeMath.plain(text, q.mathFormat) : String(text ?? "");
   function show(view) {
-    ["welcome-view","student-view","teacher-view","practice-view"].forEach(id => $(id).classList.toggle("hidden", id !== view));
+    ["welcome-view","student-view","teacher-view","teacher-home-view","practice-view"].forEach(id => $(id).classList.toggle("hidden", id !== view));
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
   function publishedQuestions(materialId) { return data.questions.filter(q => q.materialId === materialId && q.published); }
@@ -117,7 +117,9 @@
     $("next-question").classList.remove("hidden");
   }
 
-  window.addEventListener("mathpractice-authenticated", async e=>{ cloudUser=e.detail.user; cloudRole=e.detail.viewRole==="student"?"student":e.detail.profile.role; cloudReady=false; data={materials:[],questions:[],history:[]}; await loadCloudData(); if(cloudReady) show(cloudRole==="teacher"?"teacher-view":"student-view"); });
+  window.addEventListener("mathpractice-authenticated", async e=>{ cloudUser=e.detail.user; cloudRole=e.detail.viewRole==="student"?"student":e.detail.profile.role; cloudReady=false; data={materials:[],questions:[],history:[]}; await loadCloudData(); if(cloudReady) show(cloudRole==="teacher"?"teacher-home-view":"student-view"); });
+  $("teacher-management-legacy")?.addEventListener("click",()=>{if(cloudRole==="teacher"&&cloudReady){renderTeacher();show("teacher-view");}});
+  $("teacher-preview")?.addEventListener("click",()=>{if(cloudRole==="teacher"&&cloudReady){alert("生徒用としてトップから入り直すと演習を確認できます。");show("welcome-view");}});
   document.querySelectorAll("[data-back]").forEach(button => button.addEventListener("click", () => show("welcome-view")));
   $("back-to-student").addEventListener("click", () => { renderStudent(); show("student-view"); });
   $("student-materials").addEventListener("click", e => { const button = e.target.closest("[data-start]"); if (button) startPractice(button.dataset.start); });
