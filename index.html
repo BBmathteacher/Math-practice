@@ -91,8 +91,8 @@
 </section>
         <section id="teacher-view" class="workspace hidden">
         <div class="page-heading">
-          <div><button class="back-link" data-back>← トップへ戻る</button><span class="eyebrow">TEACHER SPACE</span><h1>教材管理</h1><p>教材を整え、生徒の学びにつなげる。</p></div>
-          <div class="avatar teacher-avatar">教</div>
+          <div><button class="back-link" data-back>← トップへ戻る</button><h1>管理ダッシュボード</h1></div>
+          
         </div>
         <div class="teacher-tabs"><button class="tab-button active" data-tab="overview">ホーム</button><button class="tab-button" data-tab="materials">教材一覧</button><button class="tab-button" data-tab="questions">問題管理</button><button class="tab-button" data-tab="insights">学習状況</button></div>
         <div id="teacher-overview-tab" class="teacher-tab">
@@ -101,12 +101,17 @@
             <div class="stat-card"><span>登録問題</span><strong id="overview-questions">—</strong></div>
             <div class="stat-card"><span>公開済み問題</span><strong id="overview-published">—</strong></div>
           </div>
-          <div class="material-grid">
-            <button type="button" class="role-card" style="min-height:120px;padding:18px" onclick="document.querySelector('[data-tab=materials]').click()"><span class="role-label">MATERIALS</span><strong>教材・公開管理</strong><small>教材一覧・単元別公開設定</small></button>
-            <button type="button" class="role-card" style="min-height:120px;padding:18px" onclick="document.querySelector('[data-tab=questions]').click()"><span class="role-label">QUESTION BANK</span><strong>問題バンク</strong><small>問題登録・一括管理</small></button>
-            <button type="button" class="role-card" style="min-height:120px;padding:18px" onclick="document.querySelector('[data-tab=insights]').click()"><span class="role-label">INSIGHTS</span><strong>学習状況</strong><small>演習履歴・学習データ</small></button>
-          </div>
-        </div>
+          <div class="section-heading"><h2>教材・問題管理</h2></div>
+<div class="admin-home-grid">
+<button type="button" class="role-card admin-primary" onclick="document.querySelector('[data-tab=questions]').click()"><strong>問題バンク</strong><small>問題登録・編集・一括管理</small></button>
+<button type="button" class="role-card" onclick="document.querySelector('[data-tab=materials]').click()"><strong>教材管理</strong><small>科目・単元・公開設定</small></button>
+<button type="button" class="role-card" onclick="document.querySelector('[data-tab=questions]').click()"><strong>一括登録・問題管理</strong><small>問題管理画面へ</small></button></div>
+<div class="section-heading"><h2>外部システム連携</h2></div>
+<div class="admin-home-grid"><article class="material-card"><h3>BB QUANTUM</h3><p>数学問題の生成・検証</p><small>連携準備中</small></article><article class="material-card"><h3>BB SPECTRA</h3><p>写真・PDFの画像解析</p><small>連携準備中</small></article></div>
+<div class="section-heading"><h2>運営・システム管理</h2></div>
+<div class="admin-home-grid"><button type="button" class="role-card" onclick="document.querySelector('[data-tab=insights]').click()"><strong>全体利用状況</strong><small>演習履歴・学習データ</small></button><article class="material-card"><h3>ユーザー管理</h3><small>準備中</small></article><article class="material-card"><h3>クラス管理</h3><small>準備中</small></article><article class="material-card"><h3>システム設定</h3><small>準備中</small></article></div>
+<div class="section-heading"><h2>利用モード切り替え</h2></div><div class="admin-home-grid"><button type="button" class="secondary-button" disabled>教員用画面へ（準備中）</button><button type="button" class="secondary-button" disabled>生徒用画面へ（準備中）</button></div>
+</div>
         <div id="teacher-materials-tab" class="teacher-tab hidden">
           <div class="section-heading"><div><span class="eyebrow">MATERIAL LIBRARY</span><h2>登録教材</h2></div><button id="add-material" class="primary-button compact">＋ 教材を追加</button></div>
           <div id="teacher-materials" class="panel"></div>
