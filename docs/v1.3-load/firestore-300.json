@@ -1,0 +1,83 @@
+{
+ "config": {
+  "students": 300,
+  "teachers": 5,
+  "questions": 4200,
+  "attemptsPerStudent": 100,
+  "questionBytes": 717
+ },
+ "catalog": {
+  "documents": 30,
+  "questions": 3990,
+  "maxDocumentKB": 124
+ },
+ "seedSeconds": 4,
+ "v12": {
+  "student": {
+   "users": 300,
+   "readsPerLoad": 4105,
+   "totalReads": 1231500,
+   "kbPerLoad": 7011,
+   "p50ms": 6862,
+   "p95ms": 8290,
+   "maxMs": 8973
+  },
+  "teacher": {
+   "users": 5,
+   "readsPerLoad": 34215,
+   "totalReads": 171075,
+   "kbPerLoad": 40399,
+   "p50ms": 5810,
+   "p95ms": 6282,
+   "maxMs": 6282
+  },
+  "concurrency": 30
+ },
+ "writes": {
+  "count": 6000,
+  "concurrency": 300,
+  "p50ms": 121,
+  "p95ms": 271,
+  "maxMs": 711
+ },
+ "v13": {
+  "studentFirstVisit": {
+   "users": 300,
+   "readsPerLoad": 166,
+   "totalReads": 49800,
+   "kbPerLoad": 7340,
+   "p50ms": 8360,
+   "p95ms": 15685,
+   "maxMs": 22927
+  },
+  "studentRepeatVisit": {
+   "users": 300,
+   "readsPerLoad": 36,
+   "totalReads": 10800,
+   "kbPerLoad": 28,
+   "p50ms": 2125,
+   "p95ms": 2887,
+   "maxMs": 3221
+  },
+  "studentRepeatVisitWithoutIndex": {
+   "users": 300,
+   "readsPerLoad": 65,
+   "totalReads": 19500,
+   "kbPerLoad": 7651,
+   "p50ms": 5682,
+   "p95ms": 7054,
+   "maxMs": 9459
+  },
+  "teacher": {
+   "users": 5,
+   "readsPerLoad": 6016,
+   "totalReads": 30080,
+   "kbPerLoad": 5330,
+   "p50ms": 944,
+   "p95ms": 1008,
+   "maxMs": 1008
+  },
+  "concurrency": 30
+ },
+ "seconds": 254
+}

@@ -41,6 +41,26 @@ service cloud.firestore {
       allow create, update, delete: if isTeacher();
     }
 
+    // Ver.1.3: published questions packed into a few documents for students (built by teachers).
+    match /mathPracticeCatalog/{chunkId} {
+      allow read: if isTeacher()
+        || (signedIn() && resource.data.published == true);
+
+      allow create, update, delete: if isTeacher();
+    }
+
+    match /mathPracticeCatalogIndex/{docId} {
+      allow read: if isTeacher()
+        || (signedIn() && resource.data.published == true);
+
+      allow create, update, delete: if isTeacher();
+    }
+
+    // Ver.1.3: change counter so teachers re-read all questions only when something changed.
+    match /mathPracticeMeta/{docId} {
+      allow read, write: if isTeacher();
+    }
+
     match /mathPracticeAttempts/{attemptId} {
       allow create: if signedIn()
         && request.resource.data.uid == request.auth.uid;

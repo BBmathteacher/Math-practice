@@ -54,3 +54,45 @@ test("v2 variant may cite its 原題 by reference only", () => {
   assert.throws(() => checkImport({ ...payload, originals: [{ id: "m2clrA-1-12(1)", materialId: "unknown" }] }));
   assert.throws(() => checkImport({ ...payload, originals: "x" }));
 });
+
+// ----- Ver.1.3 cloud-sync helpers -----
+const S = require("../cloud-sync.js");
+const pq = (i, over = {}) => ({ id: "t-" + String(i).padStart(4, "0"), materialId: "m-test", text: "試験用 " + i, choices: ["1", "2", "3", "4"], answer: 0, explanation: "e", published: true, sourceJson: "{}", ...over });
+test("catalog: published only, chunked, sourceJson omitted, stable hash", () => {
+  const qs = [...Array.from({ length: 450 }, (_, i) => pq(i)), pq(999, { published: false }), pq(1000, { materialId: "m-other" })];
+  const docs = S.buildCatalog(qs);
+  assert.deepEqual(docs.map(d => d.id), ["m-other--0", "m-test--0", "m-test--1", "m-test--2"]);
+  assert.equal(docs.reduce((n, d) => n + d.data.count, 0), 451);
+  assert.ok(docs.every(d => d.data.published === true && d.data.questions.every(q => !("sourceJson" in q))));
+  assert.ok(docs.every(d => JSON.stringify(d.data).length < 1000000));
+  assert.deepEqual(S.buildCatalog([...qs].reverse()).map(d => d.data.hash), docs.map(d => d.data.hash));
+  const flat = S.catalogQuestions(docs.map(d => d.data));
+  assert.equal(flat.length, 451);
+  assert.ok(!flat.some(q => q.id === "t-0999"));
+});
+test("catalog changes: only changed chunks written, stale chunks removed", () => {
+  const docs = S.buildCatalog([pq(1), pq(2)]);
+  assert.deepEqual(S.catalogChanges(docs, { [docs[0].id]: docs[0].data.hash }), { write: [], remove: [] });
+  const changed = S.buildCatalog([pq(1), pq(2, { text: "変更" })]);
+  assert.equal(S.catalogChanges(changed, { [docs[0].id]: docs[0].data.hash, "old--3": "x" }).write.length, 1);
+  assert.deepEqual(S.catalogChanges(changed, { "old--3": "x" }).remove, ["old--3"]);
+});
+test("attempt cache: timestamps survive storage, merge dedupes by id and sorts", () => {
+  const ts = ms => ({ toMillis: () => ms });
+  const stored = [{ id: "a", createdAt: ts(2000) }, { id: "b", createdAt: ts(1000) }].map(S.storeAttempt);
+  assert.deepEqual(stored.map(a => a.createdAt), [2000, 1000]);
+  const merged = S.mergeById(stored, [S.storeAttempt({ id: "a", createdAt: ts(2000) }), S.storeAttempt({ id: "c", createdAt: { seconds: 3, nanoseconds: 0 } })]);
+  assert.deepEqual(merged.map(a => a.id), ["b", "a", "c"]);
+  assert.equal(S.newestMillis(merged), 3000);
+  assert.equal(S.reviveAttempt(merged[2]).createdAt.toMillis(), 3000);
+});
+test("catalog index: devices download only new or changed chunks", () => {
+  const docs = S.buildCatalog(Array.from({ length: 450 }, (_, i) => pq(i)));
+  const index = S.catalogIndex(docs);
+  assert.equal(index.count, 450);
+  assert.deepEqual(S.chunksToFetch(index, {}), docs.map(d => d.id));
+  const cached = Object.fromEntries(docs.map(d => [d.id, { hash: d.data.hash, questions: d.data.questions }]));
+  assert.deepEqual(S.chunksToFetch(index, cached), []);
+  const changed = S.catalogIndex(S.buildCatalog(Array.from({ length: 450 }, (_, i) => pq(i, i === 300 ? { text: "変更" } : {}))));
+  assert.deepEqual(S.chunksToFetch(changed, cached), ["m-test--1"]);
+});
