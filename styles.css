@@ -130,3 +130,6 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 
 /* Hide the redundant signed-out header; retain signed-in logout. */
 body:has(#auth-logout[hidden]) .topbar:has(#auth-logout){display:none!important}
+
+/* Full-width slim header: preserve complete artwork, use matching background to fill sides. */
+#title-banner.title-banner{width:100%;max-width:960px;height:clamp(100px,14vw,160px);max-height:none;aspect-ratio:auto;margin:8px auto 4px;border-radius:12px;background:linear-gradient(180deg,#d7efff,#fff);overflow:hidden}#title-banner.title-banner img{width:100%;height:100%;max-height:none;object-fit:contain;background:transparent}#welcome-view .role-card strong{font-size:clamp(17px,2vw,23px)}@media(max-width:720px){#title-banner.title-banner{height:clamp(85px,26vw,130px)}}
