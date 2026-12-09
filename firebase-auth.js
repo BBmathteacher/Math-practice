@@ -62,13 +62,13 @@
       db.useEmulator("127.0.0.1", 8080);
     }
     window.mathPracticeFirebase = { auth, db };
-    setStatus("Firebase接続準備完了", true);
+    setStatus("ログイン準備完了", true);
     auth.onAuthStateChanged(async user => {
       currentUser = user;
       resolveReady();
       document.getElementById("auth-logout").hidden=!user;
       window.mathPracticeUser = user;
-      if (!user) { setStatus("Firebase未ログイン"); return; }
+      if (!user) { setStatus("ログインしていません"); return; }
       try {
         const profile = await db.collection("users").doc(user.uid).get();
         const role = profile.exists ? profile.data().role : "student";
@@ -79,7 +79,7 @@
       }
     });
   } catch (e) {
-    setStatus("Firebase未接続（ローカル試作モード）");
+    setStatus("接続できません（お試しモード）");
     console.warn("[Math Practice Firebase]", e);
   }
 
