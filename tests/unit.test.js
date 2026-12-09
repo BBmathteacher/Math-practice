@@ -5,7 +5,7 @@ require("../math-render.js");
 const { render, plain } = globalThis.MathPracticeMath;
 
 const cls = { subject: "数学Ⅱ", chapter: "式と証明", section: "式と計算", subunit: "整式の除法" };
-const q = (over = {}) => ({ id: "m2q-a", originalId: null, kind: "演習", text: "$x^2$", choices: ["$1$", "$2$", "$3$", "$4$"], answer: 1, explanation: "e", classification: cls, materialId: "m2-x", mathFormat: "texlite1", source: { system: "bb-quantum" }, ...over });
+const q = (over = {}) => ({ id: "m2q-a", originalId: null, kind: "演習", text: "$x^2$", choices: ["$1$", "$2$", "$3$", "$4$"], answer: 1, explanation: "e", classification: cls, materialId: "m2-x", mathFormat: "texlite1", source: { system: "generator" }, ...over });
 const v2 = (questions, materials = [{ id: "m2-x", title: "式と証明（数学Ⅱ）", subject: "数学Ⅱ", chapter: "式と証明" }]) => ({ schemaVersion: 2, materials, questions });
 
 test("v1 package keeps the fixed 数学A material", () => {
@@ -19,7 +19,7 @@ test("v2 package: materials, practice rows, unpublished", () => {
   assert.equal(out.rows[0].materialId, "m2-x");
   assert.equal(out.rows[0].subject, "数学Ⅱ");
   assert.equal(out.rows[0].published, false);
-  assert.equal(out.rows[0].sourceJson, JSON.stringify({ system: "bb-quantum" }));
+  assert.equal(out.rows[0].sourceJson, JSON.stringify({ system: "generator" }));
   assert.deepEqual(out.materials[0], { id: "m2-x", title: "式と証明（数学Ⅱ）", unit: "数学Ⅱ", subject: "数学Ⅱ", chapter: "式と証明" });
 });
 test("v2 rejects unknown material, bad kind, bad format, duplicate choices, duplicate ids", () => {

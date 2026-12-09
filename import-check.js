@@ -2,7 +2,7 @@
 // schemaVersion 1: QS 数学A packages (material qs035-probability), unchanged behaviour.
 // schemaVersion 2: several materials and subjects (e.g. 数学Ⅱ), kinds 原題・類題・演習,
 //   optional mathFormat "texlite1".  Nothing is overwritten: callers skip existing IDs.
-// Pure function, also run under Node by BB QUANTUM's tests (keep it free of DOM access).
+// Pure function, also run under Node by external package tests (keep it free of DOM access).
 (function (root) {
   const MATERIAL_ID = /^[A-Za-z0-9_-]{1,80}$/;
   const KINDS = new Set(["原題", "類題", "演習"]);

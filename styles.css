@@ -29,7 +29,7 @@ button,input,textarea,select{font-family:inherit}
 .choice-button:hover{background:#edf3ff;border-color:#245cc2}
 .stat-card small,.history-row small,.admin-row small,.muted,.role-card small,.hero-copy p{color:#58677c}
 
-/* BB QUANTUM texlite1 math (数学Ⅱ) */
+/* texlite1 math (数学Ⅱ) */
 .mp-math{font-family:"Times New Roman","Hiragino Mincho ProN","Yu Mincho",serif;white-space:nowrap}
 .mp-math i{font-style:italic}
 .mp-math sup{font-size:.72em;vertical-align:.55em;line-height:0}

@@ -42,7 +42,7 @@
   function save() {}
   const $ = id => document.getElementById(id);
   const escapeHTML = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
-  // Questions with mathFormat "texlite1" (数学Ⅱ from BB QUANTUM) are rendered; all others keep plain text.
+  // Questions with mathFormat "texlite1" (数学Ⅱ packages) are rendered; all others keep plain text.
   const isMath = q => q && q.mathFormat === "texlite1" && window.MathPracticeMath;
   const richHTML = (q, text) => isMath(q) ? window.MathPracticeMath.render(text, q.mathFormat) : escapeHTML(text);
   const plainText = (q, text) => isMath(q) ? window.MathPracticeMath.plain(text, q.mathFormat) : String(text ?? "");
