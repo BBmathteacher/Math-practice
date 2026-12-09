@@ -127,3 +127,6 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 #auth-logout[hidden]{display:none!important}
 
 #welcome-view .hero-copy{display:block;text-align:left;max-width:none;margin:0 0 16px;padding:22px 26px;border-radius:18px;background:linear-gradient(120deg,#142e50,#24538a);color:white}#welcome-view .hero-copy h1,#welcome-view .hero-copy h1 span{color:white;font-size:clamp(24px,3vw,36px);letter-spacing:0}#welcome-view .hero-copy p,#welcome-view .eyebrow{color:#d6e5fa;margin:8px 0}#welcome-view .role-grid{display:flex;flex-wrap:wrap;gap:12px}#welcome-view .role-card{flex:1 1 220px;min-height:145px;border:1px solid #dce5f0;border-top:4px solid #3978cf;padding:18px;background:white}#welcome-view .teacher-role{border-top-color:#258e78}#welcome-view .admin-role{border-top-color:#7650b5}#welcome-view .admin-role .role-icon{background:#eee6fa;color:#7650b5}#welcome-view .role-card strong{font-size:24px}#welcome-view .role-card[hidden]{display:none!important}#welcome-view .role-card small{padding-right:22px}#welcome-view .role-arrow{right:16px;bottom:18px}@media(max-width:720px){#welcome-view .role-card{flex-basis:100%;min-height:100px}#welcome-view .hero-copy{padding:16px}}
+
+/* Hide the redundant signed-out header; retain signed-in logout. */
+body:has(#auth-logout[hidden]) .topbar:has(#auth-logout){display:none!important}
