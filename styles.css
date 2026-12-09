@@ -123,3 +123,5 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 
 /* Align landing page elements and preserve native artwork proportions. */
 .title-banner{width:100%;max-width:960px;max-height:none;aspect-ratio:auto;margin:8px auto;background:transparent}.title-banner img{width:100%;height:auto;max-height:240px;object-fit:contain;background:transparent}.topbar{max-width:960px;margin-inline:auto;height:auto;min-height:44px;padding:8px 16px}.welcome-view{max-width:960px;margin-inline:auto;padding:16px 0 24px}.role-grid{max-width:100%;gap:12px}.role-grid .role-card{min-height:128px;padding:16px}.welcome-foot{margin-top:16px}@media(max-width:720px){.title-banner img{max-height:150px}.topbar{min-height:40px;padding:6px 10px}.welcome-view{padding-top:12px}.role-grid .role-card{min-height:108px}}
+
+#auth-logout[hidden]{display:none!important}
