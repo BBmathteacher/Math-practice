@@ -68,11 +68,13 @@
       resolveReady();
       document.getElementById("auth-logout").hidden=!user;
       window.mathPracticeUser = user;
+      document.getElementById("admin-mode-card").hidden=true;
       if (!user) { setStatus("ログインしていません"); return; }
       try {
         const profile = await db.collection("users").doc(user.uid).get();
         const role = profile.exists ? profile.data().role : "student";
         window.mathPracticeProfile = profile.exists ? profile.data() : { role: "student" };
+        document.getElementById("admin-mode-card").hidden=role!=="admin";
         setStatus((role === "admin" ? "管理者" : role === "teacher" ? "教員" : "生徒") + "としてログイン中", true);
       } catch (e) {
         setStatus("ログイン済み・プロフィール取得待ち");
@@ -100,6 +102,7 @@
       const snap = await db.collection("users").doc(currentUser.uid).get();
       const actualRole = snap.exists ? snap.data().role : "student";
       if(role==="student"&&currentUser.providerData.some(p=>p.providerId==="google.com")){await auth.signOut();if(!dialog.open)openAuth(role);showError(new Error("生徒はメール認証でログインしてください。"));return;}
+      if(role==="admin" && actualRole!=="admin"){alert("管理者権限が必要です。");return;}
       if (role === "teacher" && !["teacher","admin"].includes(actualRole)) {
         errorBox.textContent = role === "teacher"
           ? "このアカウントには教員権限がありません。管理者に教員登録を依頼してください。"
