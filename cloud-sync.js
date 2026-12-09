@@ -55,6 +55,14 @@
     const keep = new Set(docs.map(d => d.id));
     return { write: docs.filter(d => stored[d.id] !== d.data.hash), remove: Object.keys(stored).filter(id => !keep.has(id)) };
   }
+  // Small index document: which chunks exist and their hashes, so devices fetch only changed chunks.
+  function catalogIndex(docs) {
+    return { published: true, count: docs.reduce((n, d) => n + d.data.count, 0), chunks: Object.fromEntries(docs.map(d => [d.id, d.data.hash])) };
+  }
+  // Given the index and the device cache {id: {hash, questions}}: the chunk IDs to download.
+  function chunksToFetch(index, cached) {
+    return Object.entries(index.chunks || {}).filter(([id, hash]) => !cached[id] || cached[id].hash !== hash).map(([id]) => id);
+  }
   function catalogQuestions(chunks) {
     const seen = new Map();
     for (const c of chunks) for (const q of (c.questions || [])) if (q && q.id && q.published === true) seen.set(q.id, q);
@@ -72,7 +80,7 @@
   }
   function newestMillis(list) { return list.reduce((m, a) => Math.max(m, a.createdAt || 0), 0); }
 
-  const api = { buildCatalog, catalogChanges, catalogQuestions, hashString, storeAttempt, reviveAttempt, mergeById, newestMillis,
+  const api = { buildCatalog, catalogChanges, catalogIndex, chunksToFetch, catalogQuestions, hashString, storeAttempt, reviveAttempt, mergeById, newestMillis,
     FULL_REFRESH_MS: 7 * 24 * 3600 * 1000 };
   root.MathPracticeSync = api;
   if (typeof module !== "undefined") module.exports = api;

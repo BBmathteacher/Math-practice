@@ -60,6 +60,24 @@
     return items;
   }
   async function loadStudentQuestions(db) {
+    // 1) the catalog index (1 read) and only the chunks that changed since this device's last visit
+    try {
+      const index = await db.collection("mathPracticeCatalogIndex").doc("current").get();
+      if (index.exists && index.data().published === true) {
+        const S = Sync(), key = "catalog:" + cloudUser.uid, cached = (await deviceCache.get(key)) || {};
+        const need = S.chunksToFetch(index.data(), cached);
+        const fetched = await Promise.all(need.map(id => db.collection("mathPracticeCatalog").doc(id).get()));
+        const chunks = {};
+        for (const id of Object.keys(index.data().chunks)) chunks[id] = cached[id];
+        fetched.forEach((d, i) => { if (d.exists) chunks[need[i]] = { hash: d.data().hash, questions: d.data().questions }; });
+        if (Object.values(chunks).every(Boolean)) {
+          await deviceCache.set(key, chunks);
+          syncStats.catalogDocs = need.length; syncStats.questionsRead = 1 + need.length; syncStats.questionsMode = "カタログ差分";
+          return S.catalogQuestions(Object.values(chunks));
+        }
+      }
+    } catch (e) { console.warn("[Math Practice] 問題カタログの索引を読めません", e); }
+    // 2) every catalog chunk, 3) every published question (before the catalog existed)
     try {
       const snap = await db.collection("mathPracticeCatalog").where("published", "==", true).get();
       if (!snap.empty) { syncStats.catalogDocs = snap.size; syncStats.questionsRead = snap.size; return Sync().catalogQuestions(snap.docs.map(d => d.data())); }
@@ -102,6 +120,10 @@
     const ops = [...write.map(d => b => b.set(db.collection("mathPracticeCatalog").doc(d.id), { ...d.data, builtAt: firebase.firestore.FieldValue.serverTimestamp() })),
       ...remove.map(id => b => b.delete(db.collection("mathPracticeCatalog").doc(id)))];
     for (let i = 0; i < ops.length; i += 20) { const b = db.batch(); ops.slice(i, i + 20).forEach(op => op(b)); await b.commit(); }
+    // the index is written last, so a device never sees an index that names a chunk not yet written
+    const index = S.catalogIndex(docs), stored = await db.collection("mathPracticeCatalogIndex").doc("current").get();
+    if (!stored.exists || JSON.stringify(stored.data().chunks) !== JSON.stringify(index.chunks))
+      await db.collection("mathPracticeCatalogIndex").doc("current").set({ ...index, builtAt: firebase.firestore.FieldValue.serverTimestamp() });
     syncStats.catalogWritten = write.length; syncStats.catalogRemoved = remove.length;
   }
   let catalogTimer = null;

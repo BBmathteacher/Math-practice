@@ -86,3 +86,13 @@ test("attempt cache: timestamps survive storage, merge dedupes by id and sorts",
   assert.equal(S.newestMillis(merged), 3000);
   assert.equal(S.reviveAttempt(merged[2]).createdAt.toMillis(), 3000);
 });
+test("catalog index: devices download only new or changed chunks", () => {
+  const docs = S.buildCatalog(Array.from({ length: 450 }, (_, i) => pq(i)));
+  const index = S.catalogIndex(docs);
+  assert.equal(index.count, 450);
+  assert.deepEqual(S.chunksToFetch(index, {}), docs.map(d => d.id));
+  const cached = Object.fromEntries(docs.map(d => [d.id, { hash: d.data.hash, questions: d.data.questions }]));
+  assert.deepEqual(S.chunksToFetch(index, cached), []);
+  const changed = S.catalogIndex(S.buildCatalog(Array.from({ length: 450 }, (_, i) => pq(i, i === 300 ? { text: "変更" } : {}))));
+  assert.deepEqual(S.chunksToFetch(changed, cached), ["m-test--1"]);
+});
