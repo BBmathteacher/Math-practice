@@ -31,14 +31,14 @@
   const googleButton=document.createElement("button");
   googleButton.type="button";googleButton.textContent="Googleでログイン（教員）";googleButton.hidden=true;submit.after(googleButton);
   function openAuth(role) {
-    googleButton.hidden=role!=="teacher";
+    googleButton.hidden=role==="student";
     requestedRole = role;
     mode = "login";
     form.reset();
     errorBox.textContent = "";
     errorBox.classList.add("hidden");
-    document.getElementById("auth-role").textContent = role === "teacher" ? "教員ログイン" : "生徒ログイン";
-    document.getElementById("auth-signup").classList.toggle("hidden", role === "teacher");
+    document.getElementById("auth-role").textContent = role === "admin" ? "管理者ログイン" : role === "teacher" ? "教員ログイン" : "生徒ログイン";
+    document.getElementById("auth-signup").classList.toggle("hidden", role !== "student");
     modeLabel.textContent = "ログイン";
     submit.textContent = "ログイン";
     dialog.showModal();
@@ -68,13 +68,13 @@
       resolveReady();
       document.getElementById("auth-logout").hidden=!user;
       window.mathPracticeUser = user;
-      document.getElementById("admin-mode-card").hidden=true;
+      document.getElementById("admin-mode-card").hidden=false;
       if (!user) { setStatus("ログインしていません"); return; }
       try {
         const profile = await db.collection("users").doc(user.uid).get();
         const role = profile.exists ? profile.data().role : "student";
         window.mathPracticeProfile = profile.exists ? profile.data() : { role: "student" };
-        document.getElementById("admin-mode-card").hidden=role!=="admin";
+        document.getElementById("admin-mode-card").hidden=false;
         setStatus((role === "admin" ? "管理者" : role === "teacher" ? "教員" : "生徒") + "としてログイン中", true);
       } catch (e) {
         setStatus("ログイン済み・プロフィール取得待ち");
@@ -118,14 +118,14 @@
   }
 
   googleButton.addEventListener("click",async()=>{
-    if(requestedRole!=="teacher"||!auth||!db)return;
+    if(requestedRole==="student"||!auth||!db)return;
     googleButton.disabled=submit.disabled=true;
     try{
       const credential=await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());
       currentUser=credential.user;
       const snap=await db.collection("users").doc(currentUser.uid).get({source:"server"});
       if(!snap.exists||!["teacher","admin"].includes(snap.data().role)){await auth.signOut();throw new Error("教員権限がありません。管理者に登録を依頼してください。");}
-      await verifyRoleAndEnter("teacher");
+      await verifyRoleAndEnter(requestedRole);
     }catch(e){showError(e);}finally{googleButton.disabled=submit.disabled=false;}
   });
   form.addEventListener("submit", async event => {
