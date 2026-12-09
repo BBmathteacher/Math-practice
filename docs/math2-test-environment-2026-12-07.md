@@ -5,9 +5,9 @@
 
 ## 使用データ
 
-- BB QUANTUM `release_math2.py --test-environment` が出力した `math-practice-package.TEST-ONLY.json`
+- 問題生成・検証システムのテスト環境用出力 `math-practice-package.TEST-ONLY.json`
   （schemaVersion 2、教材2件、408問、mathFormat texlite1）。
-- 408問はすべて BB QUANTUM の独立数学検証に合格した「演習」（原題なし）。
+- 408問はすべて 問題生成・検証システムの独立数学検証に合格した「演習」（原題なし）。
   この試験環境用パッケージ内の承認は **試験環境用の仮承認であり、本番の教員承認ではない**。
   本番用パッケージ（教員承認済みのみ）は現時点で 0 問。
 - 原題・類題（数学Ⅱ第一章A問題クリアー）は PDF 原本と抽出ファイルが開発環境に無いため未登録。
@@ -57,6 +57,6 @@ node --test tests/unit.test.js
 ## 本番反映に必要な操作
 
 1. 数学Ⅱ第一章A問題クリアーの PDF 原本と抽出ファイルの提供 → 原題登録・原本照合。
-2. BB QUANTUM で教員が問題を確認・承認（承認済みのみ本番パッケージに入る）。
+2. 問題生成・検証システムで教員が問題を確認・承認（承認済みのみ本番パッケージに入る）。
 3. 本 PR のマージと Math Practice の本番デプロイ（import-check.js・math-render.js を含む）。
 4. 教員画面から本番パッケージを一括登録 → 単元の一括公開。
