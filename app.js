@@ -28,8 +28,8 @@
       }
       data.history = attemptsSnap.docs.map(d => { const a=d.data(); return { ...a, subunit:reviewedUnit(a,a.subunit), id:d.id, questionText:a.questionText || (q=>q&&plainText(q,q.text))(data.questions.find(q=>q.id===a.questionId)) || a.questionId || "" }; });
       data.history.sort((a,b)=>(a.createdAt?.toMillis?.()||0)-(b.createdAt?.toMillis?.()||0)); cloudReady = true; renderStudent(); renderTeacher();
-      if (["teacher","admin"].includes(cloudRole)) setCloudStatus("Firebase同期済み · "+(cloudRole==="admin"?"管理者":"教員"));
-      else setCloudStatus("Firebase同期済み · 生徒");
+      if (["teacher","admin"].includes(cloudRole)) setCloudStatus("ログイン中 · "+(cloudRole==="admin"?"管理者":"教員"));
+      else setCloudStatus("生徒としてログイン中");
     } catch (e) { console.error("Firestore load failed",e); setCloudStatus("Firebase接続済み・データ権限を確認"); }
   }
   function setCloudStatus(message) { const el=$("save-status"); if(el){el.textContent=message;el.dataset.state="connected";} }
@@ -50,7 +50,7 @@
     ["welcome-view","student-view","teacher-view","teacher-home-view","practice-view"].forEach(id => $(id).classList.toggle("hidden", id !== view));
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
-  $("title-banner")?.addEventListener("click",()=>{if(!cloudReady||!cloudUser){show("welcome-view");return;}show(cloudRole==="admin"?"teacher-view":cloudRole==="teacher"?"teacher-home-view":"student-view");});
+  $("title-banner")?.addEventListener("click",()=>{show("welcome-view");});
   function publishedQuestions(materialId) { return data.questions.filter(q => q.materialId === materialId && q.published); }
 
   function renderStudent() {
@@ -127,7 +127,7 @@
     $("next-question").classList.remove("hidden");
   }
 
-  window.addEventListener("mathpractice-authenticated", async e=>{ cloudUser=e.detail.user; cloudRole=e.detail.viewRole==="student"?"student":e.detail.profile.role; cloudReady=false; data={materials:[],questions:[],history:[]}; await loadCloudData(); if(cloudReady) show(cloudRole==="admin"?"teacher-view":cloudRole==="teacher"?"teacher-home-view":"student-view"); });
+  window.addEventListener("mathpractice-authenticated", async e=>{ cloudUser=e.detail.user; cloudRole=e.detail.viewRole==="student"?"student":e.detail.viewRole==="teacher"?"teacher":e.detail.profile.role; cloudReady=false; data={materials:[],questions:[],history:[]}; await loadCloudData(); if(cloudReady) show(cloudRole==="admin"?"teacher-view":cloudRole==="teacher"?"teacher-home-view":"student-view"); });
   $("teacher-management-legacy")?.addEventListener("click",()=>{if(["teacher","admin"].includes(cloudRole)&&cloudReady){renderTeacher();show("teacher-view");}});
   $("teacher-preview")?.addEventListener("click",()=>{if(["teacher","admin"].includes(cloudRole)&&cloudReady){alert("生徒用としてトップから入り直すと演習を確認できます。");show("welcome-view");}});
   document.querySelectorAll("[data-back]").forEach(button => button.addEventListener("click", () => show("welcome-view")));
