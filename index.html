@@ -8,11 +8,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261209-slim9">
-</head>
+  <link rel="stylesheet" href="styles.css?v=20261209-art15">
+<style>#title-banner.title-banner{width:100%;max-width:960px;height:auto;max-height:none;aspect-ratio:auto;background:none;padding:0;border:0;overflow:hidden}#title-banner.title-banner img{display:block;width:100%;height:auto;max-height:none;object-fit:contain}#welcome-view .role-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}#welcome-view .role-card{display:block;padding:0;min-height:0;height:auto;aspect-ratio:auto;border:0;background:transparent;overflow:hidden;border-radius:14px}#welcome-view .role-art{display:block;width:100%;height:auto}#welcome-view .role-card:focus-visible{outline:3px solid #245cc2;outline-offset:4px}@media(max-width:640px){#welcome-view .role-grid{grid-template-columns:1fr}}</style></head>
 <body>
   <div class="app-shell">
-    <button type="button" id="title-banner" class="title-banner" aria-label="Math Practice ホームへ"><img src="math-practice-banner.png" alt="Math Practice"></button>
+    <button type="button" id="title-banner" class="title-banner" aria-label="Math Practice ホームへ"><img src="banner-wide.png" alt="Math Practice"></button>
     <header class="topbar">
       <a class="brand" href="#" aria-label="Math Practice home">
         <span class="brand-mark">∑</span>
@@ -25,15 +25,9 @@
       <section id="welcome-view" class="welcome-view">
         
         <div class="role-grid">
-          <button class="role-card student-role" data-role="student">
-            <span class="role-icon">✎</span><span class="role-label">STUDENT</span>
-            <strong>生徒用はこちら</strong><small>問題演習・解説・学習記録</small><span class="role-arrow">→</span>
-          </button>
-          <button class="role-card teacher-role" data-role="teacher">
-            <span class="role-icon">▤</span><span class="role-label">TEACHER</span>
-            <strong>教員用はこちら</strong><small>教材管理・出題設定・学習状況</small><span class="role-arrow">→</span>
-          </button>
-          <button class="role-card admin-role" id="admin-mode-card" data-role="admin"><span class="role-icon">◇</span><span class="role-label">ADMINISTRATOR</span><strong>管理者用はこちら</strong><small>問題バンク・教材・公開管理</small><span class="role-arrow">→</span></button>
+          <button class="role-card student-role" data-role="student"><img class="role-art" src="student-card.png" alt="生徒用はこちら"></button>
+          <button class="role-card teacher-role" data-role="teacher"><img class="role-art" src="teacher-card.png" alt="教員用はこちら"></button>
+          <button class="role-card admin-role" id="admin-mode-card" data-role="admin"><img class="role-art" src="admin-card.png" alt="管理者用はこちら"></button>
         </div>
         <div style="text-align:center;margin:20px 0"><a class="secondary-button" href="trial.html?v=20261209-design8">ログインなしでお試し →</a></div><p class="welcome-foot">BB Educationアカウントでログインして学習を始めましょう。</p>
       </section>
