@@ -94,8 +94,9 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .welcome-view .hero-copy{display:none}
 
 /* Full-width banner, without cropping the original artwork */
-.title-banner{width:100vw;max-width:none;margin:0 calc(50% - 50vw) 4px;border-radius:0;aspect-ratio:auto}
-.title-banner img{width:100%;height:auto;object-fit:contain}
+.title-banner{width:100%;max-width:none;margin:6px 0 4px;border-radius:10px;aspect-ratio:4.3/1}
+.title-banner img{width:100%;height:100%;object-fit:contain;background:#e9f5ff}
+@media(max-width:720px){.title-banner{margin:4px 0;border-radius:7px}}
 
 .streak-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:8px 0 18px}.streak-day{text-align:center;padding:8px 2px;border-radius:8px;background:#edf1f6;color:#64748b;font-size:12px}.streak-day.done{background:#e1f4e9;color:#187346;font-weight:700}#student-view #accuracy{color:#d97706}
 
