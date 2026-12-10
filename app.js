@@ -489,9 +489,10 @@ function renderWeakOverview(){
  const cutoff=new Date(today()+"T00:00:00Z");cutoff.setUTCDate(cutoff.getUTCDate()-13);const from=cutoff.toISOString().slice(0,10);
  const own=data.history.filter(h=>h.uid===cloudUser?.uid),recent=own.filter(h=>h.date>=from&&h.date<=today()),groups=new Map();
  const free=own.filter(h=>!h.practiceMode||h.practiceMode==="normal");
+ const aggregate=window.MathPracticeAggregate?.aggregate(own)[0];
  const week=new Date(today()+"T00:00:00Z");week.setUTCDate(week.getUTCDate()-((week.getUTCDay()+6)%7));const weekStart=week.toISOString().slice(0,10);
  for(const h of recent){const k=JSON.stringify([h.subject,h.chapter,h.section,h.subunit]);const g=groups.get(k)||{n:0,c:0};g.n++;g.c+=h.correct?1:0;groups.set(k,g);}
- weakOverview.replaceChildren();const title=document.createElement("h3");title.textContent="フリー演習・苦手演習の進捗";weakOverview.append(title);const counts=document.createElement("p");counts.textContent="今日 "+free.filter(h=>h.date===today()).length+"問 ／ 今週 "+free.filter(h=>h.date>=weekStart&&h.date<=today()).length+"問 ／ 累計 "+free.length+"問";weakOverview.append(counts);
+ weakOverview.replaceChildren();const title=document.createElement("h3");title.textContent="フリー演習・苦手演習の進捗";weakOverview.append(title);const counts=document.createElement("p");counts.textContent="今日 "+(aggregate?.days[today()]?.free??0)+"問 ／ 今週 "+Object.entries(aggregate?.days||{}).filter(([d])=>d>=weekStart&&d<=today()).reduce((n,[,v])=>n+v.free,0)+"問 ／ 累計 "+(aggregate?.total.free??0)+"問";weakOverview.append(counts);
  const w=weakOptions(),seen=new Set();for(const g of w.ranked){if(seen.has(g.name))continue;seen.add(g.name);const p=document.createElement("p");p.textContent=g.name+"：克服進捗 "+g.progress+"/3日";weakOverview.append(p);if(seen.size===3)break;}
  if(!seen.size){const p=document.createElement("p");p.textContent="現在、苦手演習の対象はありません。";weakOverview.append(p);}
 }
