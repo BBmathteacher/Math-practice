@@ -465,4 +465,19 @@
   document.querySelectorAll(".material-card").forEach(c=>{if(c.querySelector("h3")?.textContent==="ウィークリーチャレンジ"){const b=c.querySelector("button");if(b){b.disabled=false;b.textContent=c.closest("#student-view")?"チャレンジに挑戦":"チャレンジ設定";b.onclick=weeklyOpen;}const tag=c.querySelector(".material-tag");if(tag)tag.textContent="端末内試作";}});
 
   save();
+
+// Recent weak-unit overview; no destructive history migration.
+const weakOverview=document.createElement("section");weakOverview.className="panel";weakOverview.style.cssText="padding:16px;margin:12px 0";$("student-history").before(weakOverview);
+function renderWeakOverview(){
+ const cutoff=new Date(today()+"T00:00:00Z");cutoff.setUTCDate(cutoff.getUTCDate()-29);const from=cutoff.toISOString().slice(0,10);
+ const own=data.history.filter(h=>h.uid===cloudUser?.uid),recent=own.filter(h=>h.date>=from&&h.date<=today()),groups=new Map();
+ const free=own.filter(h=>!h.practiceMode||h.practiceMode==="normal");
+ const week=new Date(today()+"T00:00:00Z");week.setUTCDate(week.getUTCDate()-((week.getUTCDay()+6)%7));const weekStart=week.toISOString().slice(0,10);
+ for(const h of recent){const k=JSON.stringify([h.subject,h.chapter,h.section,h.subunit]);const g=groups.get(k)||{n:0,c:0};g.n++;g.c+=h.correct?1:0;groups.set(k,g);}
+ weakOverview.replaceChildren();const title=document.createElement("h3");title.textContent="フリー演習・苦手単元";weakOverview.append(title);const counts=document.createElement("p");counts.textContent="今日 "+free.filter(h=>h.date===today()).length+"問 ／ 今週 "+free.filter(h=>h.date>=weekStart&&h.date<=today()).length+"問 ／ 累計 "+free.length+"問";weakOverview.append(counts);
+ const ranked=[...groups].filter(([k,g])=>g.n>=10&&g.c/g.n<.7).sort((a,b)=>a[1].c/a[1].n-b[1].c/b[1].n||b[1].n-a[1].n).slice(0,5);
+ if(!ranked.length){const p=document.createElement("p");p.textContent="現在、判定対象の苦手単元はありません（直近30日・10問以上）。";weakOverview.append(p);}
+ for(const [k,g] of ranked){const [subject,chapter,section,unit]=JSON.parse(k),row=document.createElement("div");row.style.cssText="display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 0";const label=document.createElement("span");label.style.flex="1";label.textContent=subject+" / "+unit+"　"+Math.round(g.c/g.n*100)+"%（"+g.n+"問）";const b=document.createElement("button");b.className="secondary-button";b.textContent="重点演習";const qs=data.questions.filter(q=>q.published&&data.materials.some(m=>m.id===q.materialId&&m.published)&&["類題","variant"].includes(q.kind)&&q.subject===subject&&q.chapter===chapter&&q.section===section&&q.subunit===unit);b.disabled=!qs.length;b.onclick=()=>startReview(shuffle07(qs).slice(0,10),"normal");row.append(label,b);weakOverview.append(row);}
+}
+const rsWeakOverview=renderStudent;renderStudent=function(){rsWeakOverview();if(cloudRole==="student")renderWeakOverview();};
 })();
