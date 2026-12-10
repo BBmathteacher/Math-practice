@@ -94,21 +94,21 @@
           </div>
           <div class="section-heading"><h2>教材・問題管理</h2></div>
 <div class="admin-home-grid">
-<button type="button" class="role-card admin-primary" onclick="document.querySelector('[data-tab=questions]').click()"><strong>問題バンク</strong><small>問題登録・編集・一括管理</small></button>
-<button type="button" class="role-card" onclick="document.querySelector('[data-tab=materials]').click()"><strong>教材管理</strong><small>科目・単元・公開設定</small></button>
-<button type="button" class="role-card" onclick="document.querySelector('[data-tab=questions]').click()"><strong>一括登録・問題管理</strong><small>問題管理画面へ</small></button></div>
-<div class="section-heading"><h2>外部システム連携</h2></div>
+<button type="button" class="role-card admin-primary" onclick="document.querySelector('[data-tab=questions]').click()"><strong>問題管理</strong><small>問題登録・編集・一括管理</small></button>
+<button type="button" class="role-card" onclick="document.querySelector('[data-tab=materials]').click()"><strong>教材一覧</strong><small>科目・単元・公開設定</small></button>
+</div>
+
 
 <div class="section-heading"><h2>運営・システム管理</h2></div>
-<div class="admin-home-grid"><button type="button" class="role-card" onclick="document.querySelector('[data-tab=insights]').click()"><strong>全体利用状況</strong><small>演習履歴・学習データ</small></button><button type="button" class="role-card" data-admin-only onclick="document.querySelector('[data-tab=reports]').click()"><strong>問題報告・品質管理</strong><small>報告確認・修正・公開停止</small></button></div>
+<div class="admin-home-grid"><button type="button" class="role-card" onclick="document.querySelector('[data-tab=insights]').click()"><strong>学習状況</strong><small>演習履歴・学習データ</small></button><button type="button" class="role-card" data-admin-only onclick="document.querySelector('[data-tab=reports]').click()"><strong>問題報告</strong><small>報告確認・修正・公開停止</small></button></div>
 <div class="section-heading"><h2>利用モード切り替え</h2></div><div class="admin-home-grid"><button type="button" class="secondary-button" data-role="teacher">教員用画面へ</button><button type="button" class="secondary-button" data-role="student">生徒用画面へ</button></div>
 </div>
         <div id="teacher-materials-tab" class="teacher-tab hidden">
-          <div class="section-heading"><div><span class="eyebrow">MATERIAL LIBRARY</span><h2>登録教材</h2></div><button id="add-material" class="primary-button compact">＋ 教材を追加</button></div>
+          <div class="section-heading"><div><span class="eyebrow">MATERIAL LIBRARY</span><h2>教材一覧</h2></div><button id="add-material" class="primary-button compact">＋ 教材を追加</button></div>
           <div id="teacher-materials" class="panel"></div>
         </div>
         <div id="teacher-questions-tab" class="teacher-tab hidden">
-          <div class="section-heading"><div><span class="eyebrow">QUESTION BANK</span><h2>問題バンク</h2></div><button id="add-question" class="primary-button compact">＋ 問題を追加</button></div>
+          <div class="section-heading"><div><span class="eyebrow">QUESTION BANK</span><h2>問題管理</h2></div><button id="add-question" class="primary-button compact">＋ 問題を追加</button></div>
           <div id="teacher-questions" class="panel"></div>
         </div>
         <div id="teacher-reports-tab" class="teacher-tab hidden"><div id="admin-reports"></div></div><div id="teacher-insights-tab" class="teacher-tab hidden">
@@ -167,6 +167,6 @@
   <script src="firebase-auth.js?v=20261210-student-preview1"></script>
   <script src="import-check.js?v=100"></script>
 <script src="math-render.js?v=100"></script>
-<script src="app.js?v=20261210-adminnav1"></script>
+<script src="app.js?v=20261210-adminlabels1"></script>
 </body>
 </html>
