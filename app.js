@@ -74,7 +74,7 @@
       const count = publishedQuestions(m.id).length;
       return '<article class="material-card"><span class="material-tag">' + escapeHTML(m.unit) + '</span><h3>' + escapeHTML(m.title) + '</h3><p>公開問題 ' + count + '問</p><button class="primary-button" data-start="' + escapeHTML(m.id) + '" ' + (count ? "" : "disabled") + '>演習を始める →</button></article>';
     }).join("") : '<div class="panel empty-state">現在公開されている教材はありません。</div>';
-    $("student-history").innerHTML = data.history.length ? [...data.history].reverse().slice(0, 8).map(h => '<div class="history-row"><div><strong>' + escapeHTML(h.materialTitle) + '</strong><small>' + escapeHTML(h.date) + ' · ' + escapeHTML(h.questionText.slice(0, 42)) + '</small></div><span class="' + (h.correct ? "good" : "bad") + '">' + (h.correct ? "正解" : "不正解") + '</span></div>').join("") : "まだ学習記録がありません。教材を選んで演習を始めましょう。";
+    $("student-history").innerHTML = data.history.length ? [...data.history].reverse().slice(0, 10).map(h => '<div class="history-row"><div><strong>' + escapeHTML(h.materialTitle) + '</strong><small>' + escapeHTML(h.date) + ' · ' + escapeHTML(h.questionText.slice(0, 42)) + '</small></div><span class="' + (h.correct ? "good" : "bad") + '">' + (h.correct ? "正解" : "不正解") + '</span></div>').join("") : "まだ学習記録がありません。教材を選んで演習を始めましょう。";
   }
   function renderTeacher() {
     for(const [id,count] of [["overview-materials",data.materials.length],["overview-questions",data.questions.length],["overview-published",data.questions.filter(q=>q.published===true).length]]){
