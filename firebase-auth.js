@@ -29,9 +29,9 @@
     errorBox.classList.remove("hidden");
   }
   const googleButton=document.createElement("button");
-  googleButton.type="button";googleButton.textContent="Googleでログイン（教員）";googleButton.hidden=true;submit.after(googleButton);
+  googleButton.type="button";googleButton.textContent="Googleでログイン（教員・管理者）";googleButton.hidden=true;submit.after(googleButton);
   function openAuth(role) {
-    googleButton.hidden=role==="student";
+    googleButton.hidden=false;
     requestedRole = role;
     mode = "login";
     form.reset();
@@ -101,7 +101,7 @@
     try {
       const snap = await db.collection("users").doc(currentUser.uid).get();
       const actualRole = snap.exists ? snap.data().role : "student";
-      if(role==="student"&&currentUser.providerData.some(p=>p.providerId==="google.com")){await auth.signOut();if(!dialog.open)openAuth(role);showError(new Error("生徒はメール認証でログインしてください。"));return;}
+      if(role==="student"&&!["teacher","admin"].includes(actualRole)&&currentUser.providerData.some(p=>p.providerId==="google.com")){await auth.signOut();if(!dialog.open)openAuth(role);showError(new Error("生徒はメール認証でログインしてください。"));return;}
       if(role==="admin" && actualRole!=="admin"){alert("管理者権限が必要です。");return;}
       if (role === "teacher" && !["teacher","admin"].includes(actualRole)) {
         errorBox.textContent = role === "teacher"
@@ -118,7 +118,7 @@
   }
 
   googleButton.addEventListener("click",async()=>{
-    if(requestedRole==="student"||!auth||!db)return;
+    if(!auth||!db)return;
     googleButton.disabled=submit.disabled=true;
     try{
       const credential=await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());
