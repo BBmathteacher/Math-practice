@@ -443,10 +443,8 @@
       f("save").onclick=async()=>{
         const chosen=new Set([...f("units").querySelectorAll("input:checked")].map(x=>x.value));
         const n=Number(f("count").value),min=Number(f("min").value),lock=Number(f("lock").value),start=f("start").value,end=f("end").value,hrs=[...f("hr").querySelectorAll("input:checked")].map(x=>x.value);
-        const groups=new Map();
-        for(const q of pool.filter(q=>chosen.has(key(q))&&["類題","variant"].includes(q.kind))){const k=JSON.stringify([q.materialId,q.originalId]);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(q.id);}
-        const families=weeklyShuffle([...groups.values()].filter(x=>x.length>=2));const slots=[];const partitions=families.map(ids=>weeklyShuffle(ids));for(let round=0;slots.length<n&&partitions.some(ids=>ids.length>=2*(round+1));round++){for(const ids of partitions){if(ids.length>=2*(round+1)&&slots.length<n)slots.push(ids.slice(round*2,round*2+2));}}
-        if(!Number.isInteger(n)||n<1||n>100||!Number.isInteger(min)||min<1||!Number.isInteger(lock)||lock<5||lock>10||min*60<=n*lock||!start||!end||start>end||!hrs.length||slots.length<n){f("status").textContent=slots.length<n?"選択範囲では最大"+slots.length+"問まで配信できます。範囲を追加するか問題数を減らしてください。":"制限時間・開催日・配信先を確認してください。";return;}
+        const ids=weeklyShuffle([...new Set(pool.filter(q=>chosen.has(key(q))&&["類題","variant"].includes(q.kind)).map(q=>q.id))]);const slots=ids.slice(0,n).map(id=>[id]);
+        if(!Number.isInteger(n)||n<1||n>100||!Number.isInteger(min)||min<1||!Number.isInteger(lock)||lock<5||lock>10||min*60<=n*lock||!start||!end||start>end||!hrs.length||slots.length<n){f("status").textContent=slots.length<n?"選択範囲では最大"+ids.length+"問まで配信できます。範囲を追加するか問題数を減らしてください。":"制限時間・開催日・配信先を確認してください。";return;}
         if(!confirm("選択したクラスへ配信しますか？"))return;
         f("save").disabled=true;try{const payload={id:String(Date.now()),families:slots.map(ids=>({ids})),n,min,lock,start,end};const batch=cloud().batch();for(const code of hrs)batch.set(cloud().collection("mpTrialClasses").doc(code).collection("weekly").doc("current"),payload);await batch.commit();f("status").textContent="配信設定を保存しました。";}catch(e){f("status").textContent="配信失敗："+e.message;}finally{f("save").disabled=false;}
       };
