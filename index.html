@@ -18,6 +18,18 @@
 .admin-setting-card .admin-setting-body{margin:0!important;border:0!important;box-shadow:none!important;border-radius:0!important;padding:18px!important;min-width:0}
 .admin-setting-body>h3{display:none}.admin-setting-body select{max-width:100%}.admin-setting-body label{line-height:1.7}.admin-setting-body button{margin:4px 3px 4px 0}.admin-setting-body p{font-size:13px;color:#64748b}
 @media(max-width:760px){.admin-settings-grid{grid-template-columns:1fr;gap:10px}}
+</style><style>
+#teacher-home-view .teacher-dispatch-grid,#teacher-home-view .teacher-analysis-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+#teacher-home-view .material-card{padding:20px 22px;min-height:0;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+#teacher-home-view .teacher-dispatch-primary{grid-column:auto}
+#teacher-home-view .material-card h3{font-size:18px;line-height:1.45;margin:0}
+#teacher-home-view .material-card p{font-size:14px;line-height:1.6;margin:0 0 6px}
+#teacher-home-view .material-card button{margin-top:auto}
+#teacher-home-view .stat-card{padding:14px 18px;min-height:0;gap:6px}
+#teacher-home-view .stat-card strong{font-size:26px;line-height:1.2}
+#teacher-home-view .section-heading{margin-top:22px;margin-bottom:12px}
+#teacher-home-view .section-heading h2{font-size:19px}
+@media(max-width:700px){#teacher-home-view .teacher-dispatch-grid,#teacher-home-view .teacher-analysis-grid{grid-template-columns:1fr}#teacher-home-view .material-card{padding:16px}#teacher-home-view .stats-grid{gap:6px;grid-template-columns:repeat(3,minmax(0,1fr))}#teacher-home-view .stat-card{padding:10px 8px}#teacher-home-view .stat-card span,#teacher-home-view .stat-card small{font-size:11px}}
 </style></head>
 <body>
   <div class="app-shell">
@@ -85,7 +97,7 @@
 <div class="teacher-dispatch-grid">
 <article class="material-card teacher-dispatch-primary"><h3>5min Review</h3><p>授業前の復習問題を作成・配信</p><button class="secondary-button" disabled>準備中</button></article>
 <article class="material-card"><h3>ウィークリーチャレンジ</h3><p>週間問題の配信・ランキング確認</p><button class="secondary-button" disabled>準備中</button></article></div>
-<div class="section-heading"><h2>学習状況・分析</h2></div><div class="teacher-analysis-grid"><article class="material-card"><h3>生徒別学習状況</h3><p>演習数・正答率・取り組み日数</p><button class="secondary-button" disabled>準備中</button></article><article class="material-card"><h3>クラス分析</h3><p>クラス全体の学習推移</p><button class="secondary-button" disabled>準備中</button></article><article class="material-card"><h3>苦手分析</h3><p>単元別・問題別の理解度</p><button class="secondary-button" disabled>準備中</button></article><article class="material-card"><h3>生徒カルテ</h3><p>個別の学習記録</p><button class="secondary-button" disabled>準備中</button></article></div>
+<div class="section-heading"><h2>学習状況・分析</h2></div><div class="teacher-analysis-grid"><article class="material-card"><h3>生徒別学習状況</h3><p>演習数・正答率・取り組み日数</p><button class="secondary-button" disabled>準備中</button></article><article class="material-card"><h3>クラス分析</h3><p>クラス全体の学習推移</p><button class="secondary-button" disabled>準備中</button></article><article class="material-card"><h3>苦手分析</h3><p>単元別の正答率・理解度</p><button class="secondary-button" disabled>準備中</button></article><article class="material-card"><h3>生徒カルテ</h3><p>個別の学習記録</p><button class="secondary-button" disabled>準備中</button></article></div>
 <div class="section-heading"><h2>演習確認</h2></div><article class="material-card"><h3>生徒用画面を試す</h3><p>演習内容・操作方法の確認</p><button id="teacher-preview" class="primary-button" data-role="student">生徒用画面へ</button></article>
 <button id="teacher-management-legacy" class="secondary-button" style="margin-top:16px">従来の教材管理（権限移行前）</button>
 </section>
