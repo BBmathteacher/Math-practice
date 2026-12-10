@@ -402,5 +402,68 @@
   const reportButton=document.createElement("button");reportButton.type="button";reportButton.className="secondary-button";reportButton.textContent="⚑ 問題を報告";reportButton.style.cssText="display:block;margin:8px 0 8px auto;font-size:13px";$("question-text").before(reportButton);
   reportButton.onclick=()=>{const q=activeQuestions[activeIndex];if(!q||!cloudReady||!cloudUser)return alert("ログインが必要です");const d=document.createElement("dialog");d.style.cssText="border:0;border-radius:18px;padding:24px;width:min(90vw,440px)";d.innerHTML='<h2>問題を報告する</h2><p>複数選択可</p>'+reportReasons.map((v,i)=>'<label style="display:block;margin:12px 0"><input type="checkbox" value="'+i+'"> '+v+'</label>').join("")+'<textarea maxlength="500" placeholder="補足コメント（任意）" style="width:100%"></textarea><p data-status></p><button class="primary-button" data-send>報告する</button> <button class="secondary-button" data-close>閉じる</button>';document.body.append(d);d.onclose=()=>d.remove();d.querySelector("[data-close]").onclick=()=>d.close();d.querySelector("[data-send]").onclick=async e=>{const reasons=[...d.querySelectorAll("input:checked")].map(x=>Number(x.value));const status=d.querySelector("[data-status]");if(!reasons.length){status.textContent="理由を選択してください";return;}e.target.disabled=true;try{await cloud().collection("mathPracticeReports").doc(cloudUser.uid+"_"+q.id).set({questionId:q.id,subject:q.subject||"数学A",unit:q.subunit||"",reasons,comment:d.querySelector("textarea").value,status:"未対応",createdAt:firebase.firestore.FieldValue.serverTimestamp()});status.textContent="報告しました。ありがとう！";}catch(err){status.textContent="送信できませんでした。権限または報告済みか確認してください。";e.target.disabled=false;}};d.showModal();};
   const priorReportRender=renderTeacher;renderTeacher=function(){priorReportRender();document.querySelectorAll("[data-admin-only]").forEach(el=>{el.hidden=cloudRole!=="admin";el.style.display=cloudRole==="admin"?"":"none";});$("admin-reports").replaceChildren();if(cloudRole!=="admin")return;const panel=document.createElement("section");panel.className="panel";panel.innerHTML='<h2>問題報告</h2><button class="secondary-button">報告一覧を取得</button><div></div>'; $("admin-reports").append(panel);const out=panel.lastElementChild;panel.querySelector("button").onclick=async()=>{out.textContent="読み込み中…";try{const snap=await cloud().collection("mathPracticeReports").orderBy("createdAt","desc").limit(200).get();out.replaceChildren();const groups=new Map();for(const doc of snap.docs){const v=doc.data();groups.set(v.questionId,(groups.get(v.questionId)||0)+1);}for(const doc of snap.docs){const v=doc.data(),row=document.createElement("div");row.className="admin-row";const t=document.createElement("div");t.textContent=[v.questionId,v.subject,v.unit,(v.reasons||[]).map(i=>reportReasons[i]).join("・"),v.comment,"報告 "+groups.get(v.questionId)+"件"].join(" ／ ");const sel=document.createElement("select");for(const st of ["未対応","確認中","対応済み"])sel.add(new Option(st,st));sel.value=v.status;sel.onchange=async()=>{try{await doc.ref.update({status:sel.value});}catch(e){sel.value=v.status;alert("更新できませんでした");}};row.append(t,sel);const q=data.questions.find(x=>x.id===v.questionId);if(q){const detail=document.createElement("details");const summary=document.createElement("summary");summary.textContent="問題内容・対応";detail.append(summary);const preview=document.createElement("p");preview.textContent=q.text;detail.append(preview);const edit=document.createElement("button");edit.className="secondary-button";edit.textContent="問題文を修正";edit.onclick=async()=>{const value=prompt("問題文を修正（正答・条件が変わらない表現修正のみ）",q.text);if(value===null||!value.trim()||value===q.text)return;if(!confirm("正式版の問題文を更新します。正答・解説との整合性を確認しましたか？"))return;try{await cloud().collection("mathPracticeQuestions").doc(q.id).update({text:value.trim()});q.text=value.trim();preview.textContent=q.text;alert("修正しました。お試し版の教材は別途更新が必要です。");}catch(e){alert("修正できませんでした。権限を確認してください。");}};const stop=document.createElement("button");stop.className="secondary-button";stop.textContent=q.published?"公開停止":"公開停止済み";stop.disabled=!q.published;stop.onclick=async()=>{if(!confirm("正式版のこの問題を公開停止しますか？ 学習履歴は残ります。"))return;try{await cloud().collection("mathPracticeQuestions").doc(q.id).update({published:false});q.published=false;stop.disabled=true;stop.textContent="公開停止済み";}catch(e){alert("公開停止できませんでした。");}};detail.append(edit,stop);row.append(detail);}else{const note=document.createElement("p");note.textContent="正式版に同じIDの問題がありません。お試し版教材の確認が必要です。";row.append(note);}out.append(row);}if(snap.empty)out.textContent="報告はありません。";}catch(e){out.textContent="取得できません。Firestoreルールを確認してください。";}};};
+
+  // Weekly Challenge: local, single-device teacher preview only.
+  const weeklyKey="bb-weekly-preview-v1";
+  const weeklyDialog=document.createElement("dialog");
+  weeklyDialog.style.cssText="width:min(680px,94vw);max-height:90vh;overflow:auto;border:0;border-radius:16px;padding:24px";
+  document.body.append(weeklyDialog);
+  let weeklyTimer=null;
+  const weeklyClose=()=>{clearInterval(weeklyTimer);weeklyDialog.close();};
+  weeklyDialog.addEventListener("cancel",()=>clearInterval(weeklyTimer));
+  const weeklyRead=()=>{try{return JSON.parse(localStorage.getItem(weeklyKey)||"null");}catch{return null;}};
+  const weeklyShuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
+  const weeklyOpen=()=>{
+    if(!cloudReady)return alert("データ読み込み後に開いてください");
+    const teacher=cloudRole!=="student";
+    weeklyDialog.innerHTML='<h2>Weekly Challenge</h2><p>教員・生徒切替用の端末内試作版（共有配信なし）</p><button data-close>閉じる</button><div data-body></div>';
+    weeklyDialog.querySelector("[data-close]").onclick=weeklyClose;
+    const body=weeklyDialog.querySelector("[data-body]");
+    const cfg=weeklyRead();
+    if(teacher){
+      const pool=data.questions.filter(q=>q.published&&q.originalId&&Array.isArray(q.choices)&&q.choices.length===4&&Number.isInteger(q.answer)&&q.answer>=0&&q.answer<4);
+      const key=q=>JSON.stringify([q.subject||"",q.materialId||"",q.subunit||""]);
+      const units=[...new Set(pool.map(key))];
+      body.innerHTML='<p>出題範囲（複数選択）</p><div data-units></div><p>問題数 <input data-count type="number" min="1" max="100" value="30"></p><p>制限時間（分） <input data-min type="number" min="1" value="10"></p><p>回答ロック（秒） <input data-lock type="number" min="5" max="10" value="5"></p><p>開始日 <input data-start type="date"></p><p>終了日 <input data-end type="date"></p><p>配信先HR（試作用、カンマ区切り） <input data-hr value="12"></p><button data-save>試作チャレンジ作成</button><p data-status></p>';
+      const f=k=>body.querySelector("[data-"+k+"]");
+      f("start").value=f("end").value=today();
+      units.forEach(u=>{const l=document.createElement("label");l.style.display="block";const c=document.createElement("input");c.type="checkbox";c.value=u;l.append(c,document.createTextNode(JSON.parse(u).filter((x,i)=>i!==1).join(" / ")));f("units").append(l);});
+      f("status").textContent=cfg?"保存済みチャレンジあり":"未作成";
+      f("save").onclick=()=>{
+        const chosen=new Set([...f("units").querySelectorAll("input:checked")].map(x=>x.value));
+        const n=Number(f("count").value),min=Number(f("min").value),lock=Number(f("lock").value),start=f("start").value,end=f("end").value,hrs=f("hr").value.split(",").map(x=>x.trim()).filter(Boolean);
+        const groups=new Map();
+        for(const q of pool.filter(q=>chosen.has(key(q))&&["類題","variant"].includes(q.kind))){const k=JSON.stringify([q.materialId,q.originalId]);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(q.id);}
+        const families=weeklyShuffle([...groups.values()].filter(x=>x.length>=2));
+        if(!Number.isInteger(n)||n<1||n>100||!Number.isInteger(min)||min<1||!Number.isInteger(lock)||lock<5||lock>10||min*60<=n*lock||!start||!end||start>end||!hrs.length||families.length<n){f("status").textContent="設定を確認してください。利用可能な原題グループ："+families.length;return;}
+        if(cfg&&!confirm("端末内の前回試作記録を置き換えますか？"))return;
+        localStorage.setItem(weeklyKey,JSON.stringify({id:Date.now(),families:families.slice(0,n),n,min,lock,start,end,hrs,records:[],days:[]}));
+        f("status").textContent="作成完了。生徒用画面に切り替えてください。";
+      };
+    }else{
+      if(!cfg||today()<cfg.start||today()>cfg.end){body.textContent="開催中の試作チャレンジはありません。";}
+      else{
+        body.innerHTML='<p>'+cfg.n+'問 / '+cfg.min+'分 / 回答ロック '+cfg.lock+'秒</p><label>試作用HRNO <input data-no maxlength="4" inputmode="numeric"></label><p><button data-go>開始</button></p><div data-rank></div>';
+        const rank=body.querySelector("[data-rank]");
+        const renderRank=hr=>{rank.replaceChildren();for(const mode of ["クラスランキング","配信ランキング"]){const h=document.createElement("h3");h.textContent=mode;rank.append(h);const rows=cfg.records.filter(x=>mode==="配信ランキング"||x.hr.slice(0,2)===hr.slice(0,2)).sort((a,b)=>b.score-a.score||a.ms-b.ms).slice(0,10);rows.forEach((x,i)=>{const p=document.createElement("p");p.textContent=(i+1)+"位 "+x.hr+" "+x.nick+" "+x.score+"問 / "+(x.ms/1000).toFixed(2)+"秒";rank.append(p);});}};
+        const no=body.querySelector("[data-no]");no.oninput=()=>renderRank(no.value);renderRank("");
+        body.querySelector("[data-go]").onclick=()=>{
+          const hr=no.value.trim(),day=today()+"_"+hr;
+          if(!/^\d{4}$/.test(hr)||!cfg.hrs.includes(hr.slice(0,2)))return alert("配信対象の4桁HRNOを入力してください");
+          if(cfg.days.includes(day))return alert("本日は挑戦済みです");
+          const qs=weeklyShuffle(cfg.families.map(ids=>weeklyShuffle(ids).map(id=>data.questions.find(q=>q.id===id&&q.published)).find(Boolean)));
+          if(qs.some(q=>!q))return alert("公開問題が不足しています");
+          cfg.days.push(day);localStorage.setItem(weeklyKey,JSON.stringify(cfg));
+          let i=0,score=0,ms=0,shown=0,done=false,deadline=Date.now()+cfg.min*60000;
+          const finish=()=>{if(done)return;done=true;clearInterval(weeklyTimer);body.replaceChildren();const h=document.createElement("h2");h.textContent=score+" / "+cfg.n+"問正解";body.append(h);const p=document.createElement("p");p.textContent="正答所要時間 "+(ms/1000).toFixed(2)+"秒";body.append(p);const old=cfg.records.find(x=>x.hr===hr);if(!old||score>old.score||(score===old.score&&ms<old.ms)){const row={hr,score,ms,nick:old?.nick||""};cfg.records=cfg.records.filter(x=>x.hr!==hr);cfg.records.push(row);const top=xs=>[...xs].sort((a,b)=>b.score-a.score||a.ms-b.ms).slice(0,10).includes(row);if(top(cfg.records)||top(cfg.records.filter(x=>x.hr.slice(0,2)===hr.slice(0,2))))row.nick=(prompt("ランクイン！ ニックネーム",row.nick)||"").trim().slice(0,24);localStorage.setItem(weeklyKey,JSON.stringify(cfg));}body.append(rank);renderRank(hr);};
+          const next=()=>{if(i>=qs.length||Date.now()>=deadline)return finish();const q=qs[i];body.innerHTML='<p data-time></p><h3>QUESTION '+(i+1)+' / '+qs.length+'</h3><div data-question></div><div data-choices></div><p data-lock></p>';body.querySelector("[data-question]").innerHTML=richHTML(q,q.text);const choices=body.querySelector("[data-choices]");let answered=false;weeklyShuffle(q.choices.map((v,j)=>({v,j}))).forEach(x=>{const b=document.createElement("button");b.style.cssText="display:block;width:100%;margin:10px 0;padding:12px";b.innerHTML=richHTML(q,x.v);b.disabled=true;b.onclick=()=>{const now=Date.now();if(done||answered||now-shown<cfg.lock*1000)return;if(now>=deadline)return finish();answered=true;if(x.j===q.answer){score++;ms+=now-shown;}i++;next();};choices.append(b);});shown=Date.now();};
+          next();weeklyTimer=setInterval(()=>{if(done)return;const now=Date.now();if(now>=deadline)return finish();const t=body.querySelector("[data-time]"),l=body.querySelector("[data-lock]");if(t)t.textContent="残り "+Math.ceil((deadline-now)/1000)+"秒";const wait=Math.max(0,Math.ceil((shown+cfg.lock*1000-now)/1000));if(l)l.textContent=wait?"回答可能まで "+wait+"秒":"回答できます";body.querySelectorAll("[data-choices] button").forEach(b=>b.disabled=wait>0);},100);
+        };
+      }
+    }
+    weeklyDialog.showModal();
+  };
+  document.querySelectorAll(".material-card").forEach(c=>{if(c.querySelector("h3")?.textContent==="ウィークリーチャレンジ"){const b=c.querySelector("button");if(b){b.disabled=false;b.textContent="試作版を開く";b.onclick=weeklyOpen;}const tag=c.querySelector(".material-tag");if(tag)tag.textContent="端末内試作";}});
+
   save();
 })();
