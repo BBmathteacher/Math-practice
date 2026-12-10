@@ -416,7 +416,7 @@
   const weeklyOpen=()=>{
     if(!cloudReady)return alert("データ読み込み後に開いてください");
     const teacher=cloudRole!=="student";
-    weeklyDialog.innerHTML='<h2>Weekly Challenge</h2><p>教員・生徒切替用の端末内試作版（共有配信なし）</p><button data-close>閉じる</button><div data-body></div>';
+    weeklyDialog.innerHTML='<h2>Weekly Challenge</h2><p>教員設定・お試しクラス配信（生徒側受信は準備中）</p><button data-close>閉じる</button><div data-body></div>';
     weeklyDialog.querySelector("[data-close]").onclick=weeklyClose;
     const body=weeklyDialog.querySelector("[data-body]");
     const cfg=weeklyRead();
@@ -424,21 +424,20 @@
       const pool=data.questions.filter(q=>q.published&&q.originalId&&Array.isArray(q.choices)&&q.choices.length===4&&Number.isInteger(q.answer)&&q.answer>=0&&q.answer<4);
       const key=q=>JSON.stringify([q.subject||"",q.materialId||"",q.subunit||"",q.chapter||q.section||""]);
       const units=[...new Set(pool.map(key))];
-      body.innerHTML='<p>出題範囲（複数選択）</p><div data-units></div><p>問題数 <select data-count><option value="10">10問</option><option value="30" selected>30問</option><option value="50">50問</option></select></p><p>制限時間（分） <input data-min type="number" min="1" value="10"></p><p>回答ロック（秒） <select data-lock><option value="5">5秒</option><option value="10">10秒</option></select></p><p>開始日 <input data-start type="date"></p><p>終了日 <input data-end type="date"></p><p>配信先HR（試作）</p><div data-hr style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px"><label><input type="checkbox" value="11" > 11HR</label><label><input type="checkbox" value="12" checked> 12HR</label><label><input type="checkbox" value="13" > 13HR</label><label><input type="checkbox" value="14" > 14HR</label><label><input type="checkbox" value="15" > 15HR</label><label><input type="checkbox" value="16" > 16HR</label></div><button data-save>試作チャレンジ作成</button><p data-status></p>';
+      body.innerHTML='<p>出題範囲（複数選択）</p><div data-units></div><p>問題数 <select data-count><option value="10">10問</option><option value="30" selected>30問</option><option value="50">50問</option></select></p><p>制限時間（分） <input data-min type="number" min="1" value="10"></p><p>回答ロック（秒） <select data-lock><option value="5">5秒</option><option value="10">10秒</option></select></p><p>開始日 <input data-start type="date"></p><p>終了日 <input data-end type="date"></p><p>配信先のお試しクラス</p><div data-hr></div><button data-save>チャレンジを配信</button><p data-status></p>';
       const f=k=>body.querySelector("[data-"+k+"]");
-      f("start").value=f("end").value=today();
+      f("start").value=f("end").value=today();const trialCode=sessionStorage.getItem("mp-trial-code");if(trialCode&&/^\d{6}$/.test(trialCode)){const label=document.createElement("label"),box=document.createElement("input");box.type="checkbox";box.value=trialCode;box.checked=true;label.append(box,document.createTextNode(" お試しクラス "+trialCode));f("hr").append(label);}else f("hr").textContent="先にお試しクラスを作成してください。";
       const wrap=f("units");wrap.innerHTML='<div style="display:grid;gap:8px"><label>科目<select data-wsubject style="width:100%"></select></label><label>章<select data-wchapter style="width:100%"></select></label><label>単元<select data-wunit style="width:100%"></select></label><button data-add type="button">＋ 範囲に追加</button><div data-selected></div></div>';const ws=wrap.querySelector("[data-wsubject]"),wc=wrap.querySelector("[data-wchapter]"),wu=wrap.querySelector("[data-wunit]"),out=wrap.querySelector("[data-selected]"),picked=new Set();const fill=(el,values)=>{el.replaceChildren();for(const [v,l] of values)el.add(new Option(l,v));};const rows=units.map(u=>({u,a:JSON.parse(u)}));fill(ws,[...new Set(rows.map(x=>x.a[0]))].map(v=>[v,v]));const chapter=()=>{fill(wc,[...new Set(rows.filter(x=>x.a[0]===ws.value).map(x=>x.a[3]))].map(v=>[v,v||"全範囲"]));unit();};const unit=()=>{fill(wu,rows.filter(x=>x.a[0]===ws.value&&x.a[3]===wc.value).map(x=>[x.u,x.a[2]||"全範囲"]));};const draw=()=>{out.replaceChildren();for(const u of picked){const row=document.createElement("div"),input=document.createElement("input"),remove=document.createElement("button");input.type="checkbox";input.checked=true;input.hidden=true;input.value=u;remove.type="button";remove.textContent="削除";remove.onclick=()=>{picked.delete(u);draw();};row.style.cssText="display:flex;gap:8px;align-items:center;margin:6px 0";row.append(input,document.createTextNode(JSON.parse(u).filter((_,i)=>i!==1).join(" / ")),remove);out.append(row);}};ws.onchange=chapter;wc.onchange=unit;wrap.querySelector("[data-add]").onclick=()=>{if(wu.value){picked.add(wu.value);draw();}};chapter();
       f("status").textContent=cfg?"保存済みチャレンジあり":"未作成";
-      f("save").onclick=()=>{
+      f("save").onclick=async()=>{
         const chosen=new Set([...f("units").querySelectorAll("input:checked")].map(x=>x.value));
         const n=Number(f("count").value),min=Number(f("min").value),lock=Number(f("lock").value),start=f("start").value,end=f("end").value,hrs=[...f("hr").querySelectorAll("input:checked")].map(x=>x.value);
         const groups=new Map();
         for(const q of pool.filter(q=>chosen.has(key(q))&&["類題","variant"].includes(q.kind))){const k=JSON.stringify([q.materialId,q.originalId]);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(q.id);}
         const families=weeklyShuffle([...groups.values()].filter(x=>x.length>=2));
         if(!Number.isInteger(n)||n<1||n>100||!Number.isInteger(min)||min<1||!Number.isInteger(lock)||lock<5||lock>10||min*60<=n*lock||!start||!end||start>end||!hrs.length||families.length<n){f("status").textContent="設定を確認してください。利用可能な原題グループ："+families.length;return;}
-        if(cfg&&!confirm("端末内の前回試作記録を置き換えますか？"))return;
-        localStorage.setItem(weeklyKey,JSON.stringify({id:Date.now(),families:families.slice(0,n),n,min,lock,start,end,hrs,records:[],days:[]}));
-        f("status").textContent="作成完了。生徒用画面に切り替えてください。";
+        if(!confirm("選択したクラスへ配信しますか？"))return;
+        f("save").disabled=true;try{const payload={id:String(Date.now()),families:families.slice(0,n).map(ids=>({ids})),n,min,lock,start,end};const batch=cloud().batch();for(const code of hrs)batch.set(cloud().collection("mpTrialClasses").doc(code).collection("weekly").doc("current"),payload);await batch.commit();f("status").textContent="配信設定を保存しました。";}catch(e){f("status").textContent="配信失敗："+e.message;}finally{f("save").disabled=false;}
       };
     }else{
       if(!cfg||today()<cfg.start||today()>cfg.end){body.textContent="開催中の試作チャレンジはありません。";}
