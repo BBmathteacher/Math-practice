@@ -1,0 +1,11 @@
+    match /mpTrialClasses/{code} {
+      allow get: if request.time < resource.data.expiresAt || (signedIn() && resource.data.owner == request.auth.uid);
+      allow list: if false;
+      allow create: if signedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ["teacher", "admin"]
+        && code.matches('^[0-9]{6}$') && request.resource.data.keys().hasOnly(['owner','expiresAt'])
+        && request.resource.data.owner == request.auth.uid
+        && request.resource.data.expiresAt > request.time
+        && request.resource.data.expiresAt <= request.time + duration.value(24, 'h');
+      allow update: if false;
+      allow delete: if signedIn() && resource.data.owner == request.auth.uid;
+    }
