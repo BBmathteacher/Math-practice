@@ -350,6 +350,11 @@
   renderStudent=function(){rs06();if(cloudRole==="student")renderDaily();};
   show=function(view){if(view!=="practice-view"&&dailyTimer)stopDaily();show06(view);};
   const testPanel=document.createElement("div");testPanel.className="panel";testPanel.style.padding="16px";dailyPanel.after(testPanel);
+  const settingsGrid=document.createElement("div");settingsGrid.className="admin-settings-grid";bulk.before(settingsGrid);
+  for(const [panel,title,desc] of [[bulk,"単元の一括公開管理","公開範囲を選択"],[reviewPanel,"間隔反復","復習回数を設定"],[dailyPanel,"5min Review","授業前の復習を配信"],[testPanel,"単元確認テスト","出題範囲と問題数を設定"]]){
+    const wrap=document.createElement("details");wrap.className="admin-setting-card";const head=document.createElement("summary");head.innerHTML="<strong>"+title+"</strong><small>"+desc+"</small>";wrap.append(head,panel);settingsGrid.append(wrap);panel.classList.add("admin-setting-body");
+  }
+
   const shuffle07=qs=>{const a=qs.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
   function testSettings(){
     testPanel.innerHTML='<h3>単元確認テスト設定</h3><label>教材 <select data-t="material">'+data.materials.map(m=>'<option value="'+escapeHTML(m.id)+'">'+escapeHTML(m.title)+'</option>').join("")+'</select></label><div data-t="units" style="display:flex;flex-wrap:wrap;gap:12px;margin:12px 0"></div><label>問題数 <input data-t="count" type="number" min="1" max="100" value="10"></label> <label><input data-t="enabled" type="checkbox"> 配信する</label> <button data-t="save" class="primary-button">設定を保存</button>';
