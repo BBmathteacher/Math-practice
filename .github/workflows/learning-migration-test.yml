@@ -1,0 +1,19 @@
+name: Learning migration tests
+on:
+  push:
+    paths:
+      - 'learning-*.js'
+      - 'learning-migration.test.cjs'
+      - '.github/workflows/learning-migration-test.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node learning-migration.test.cjs
