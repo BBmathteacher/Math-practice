@@ -53,7 +53,7 @@
 #student-view .student-mode .material-tag{font-size:11px;padding:3px 7px}
 #student-view .student-mode h3,#student-view .student-display-label{font-size:17px;font-weight:700}
 #student-view .student-mode p{font-size:13px}
-#student-view #student-materials,#student-view #student-history,#student-view .history-heading,#student-view #material-count{display:none!important}
+#student-view #student-materials,#student-view #material-count{display:none!important}
 #student-view #student-free-settings[hidden]{display:none!important}
 #student-view #student-free-settings{margin:12px 0;padding:18px!important}
 #student-view #student-free-settings select,#student-view #student-free-settings input[type=number]{font:inherit;border:1px solid #c9d6e8;border-radius:8px;padding:8px;background:white;color:#142e50}
@@ -102,7 +102,7 @@
 <article class="material-card student-mode"><span class="material-tag">準備中</span><span class="student-mode-label">05 / WEEKLY</span><h3>ウィークリーチャレンジ</h3><p>毎日の挑戦・ランキング</p><button class="secondary-button" disabled>準備中</button></article>
 </div><details class="student-extra"><summary>その他の学習・復習</summary><div class="material-grid student-modes"><article class="material-card student-mode"><span class="material-tag">準備中</span><span class="student-mode-label">REVIEW</span><h3>間隔反復トレーニング</h3><p>忘れる前に復習</p><button class="secondary-button" disabled>準備中</button></article><article class="material-card student-mode"><span class="material-tag">準備中</span><span class="student-mode-label">RETRY</span><h3>今日の解き直し</h3><p>今日の誤答を確認</p><button class="secondary-button" disabled>準備中</button></article><article class="material-card student-mode"><span class="material-tag">準備中</span><span class="student-mode-label">TEST</span><h3>単元確認テスト</h3><p>理解度を確認</p><button class="secondary-button" disabled>準備中</button></article><article class="material-card student-mode"><span class="material-tag">準備中</span><span class="student-mode-label">SEARCH</span><h3>写真から問題検索</h3><p>写真から問題を探す</p><button class="secondary-button" disabled>準備中</button></article><article class="material-card student-mode"><span class="material-tag">準備中</span><span class="student-mode-label">RECORD</span><h3>学習カルテ</h3><p>学習の記録</p><button class="secondary-button" disabled>準備中</button></article></div></details><div hidden><span id="material-count">公開教材 0件</span></div>
         <div id="student-materials" class="material-grid"></div>
-        <div class="section-heading history-heading"><div><span class="eyebrow">RECENT ACTIVITY</span><h2>最近の学習</h2></div></div>
+        <div class="section-heading history-heading"><div><h2>最近の学習（直近10件）</h2></div></div>
         <div id="student-history" class="panel empty-state">まだ学習記録がありません。教材を選んで演習を始めましょう。</div>
       </section>
 
@@ -218,6 +218,6 @@
   <script src="firebase-auth.js?v=20261210-student-preview1"></script>
   <script src="import-check.js?v=100"></script>
 <script src="math-render.js?v=100"></script>
-<script src="app.js?v=20261210-studentclean2"></script>
+<script src="app.js?v=20261210-history10"></script>
 </body>
 </html>
