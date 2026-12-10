@@ -30,6 +30,22 @@
 #teacher-home-view .section-heading{margin-top:22px;margin-bottom:12px}
 #teacher-home-view .section-heading h2{font-size:19px}
 @media(max-width:700px){#teacher-home-view .teacher-dispatch-grid,#teacher-home-view .teacher-analysis-grid{grid-template-columns:1fr}#teacher-home-view .material-card{padding:16px}#teacher-home-view .stats-grid{gap:6px;grid-template-columns:repeat(3,minmax(0,1fr))}#teacher-home-view .stat-card{padding:10px 8px}#teacher-home-view .stat-card span,#teacher-home-view .stat-card small{font-size:11px}}
+</style><style>
+#student-view{max-width:1100px;margin-inline:auto}
+#student-view .stats-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:10px}
+#student-view .stat-card{padding:14px 18px;min-height:0;gap:5px}
+#student-view .stat-card strong{font-size:28px;line-height:1.15}
+#student-view .streak-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;padding:10px 12px;background:white;border:1px solid #dce5ef;border-radius:14px;margin:0 0 18px}
+#student-view .streak-day{display:flex;align-items:center;justify-content:center;min-height:36px;background:#edf2f8;border-radius:8px;color:#405873;font-size:14px;font-weight:700}
+#student-view .streak-day.done{background:#d9f5e8;color:#126b49}
+#student-view .student-modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#student-view .student-mode{padding:16px 18px;min-height:0;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+#student-view .student-mode h3,#student-view .student-display-label{font-size:18px;line-height:1.4;margin:0}
+#student-view .student-mode p{font-size:14px;margin:0 0 4px;line-height:1.5}
+#student-view .student-mode button{margin-top:auto}
+#student-view .student-mode-label{display:none}
+#student-view .section-heading{margin:20px 0 10px}
+@media(max-width:600px){#student-view .stats-grid{gap:6px}#student-view .stat-card{padding:10px 7px}#student-view .stat-card strong{font-size:22px}#student-view .stat-card span,#student-view .stat-card small{font-size:11px}#student-view .streak-week{gap:4px;padding:7px}#student-view .streak-day{font-size:12px;min-height:32px}#student-view .student-modes{gap:8px}#student-view .student-mode{padding:12px 10px}#student-view .student-mode h3,#student-view .student-display-label{font-size:15px}#student-view .student-mode p{font-size:12px}#student-view .student-mode button{width:100%;font-size:12px;padding:8px 5px}}
 </style></head>
 <body>
   <div class="app-shell">
