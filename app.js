@@ -311,12 +311,6 @@
   const reviewCards=[...document.querySelectorAll("#student-view .material-card")];
   const reviewCard=name=>reviewCards.find(c=>c.querySelector("h3")?.textContent===name);
   const reviewPanel=document.createElement("div");reviewPanel.className="panel";reviewPanel.style.padding="16px";bulk.after(reviewPanel);
-  function reviewSettings(){
-    reviewPanel.innerHTML='<h3>間隔反復の設定</h3><label>教材 <select data-review-material>'+data.materials.map(m=>'<option value="'+escapeHTML(m.id)+'">'+escapeHTML(m.title)+'</option>').join("")+'</select></label> <label>復習回数 <select data-review-count><option>1</option><option>2</option><option>3</option></select></label> <button class="secondary-button" data-review-save>保存</button><p>初回から1日後・3日後・6日後。各回は原則2問。</p>';
-    const m=reviewPanel.querySelector("[data-review-material]"),c=reviewPanel.querySelector("[data-review-count]"),b=reviewPanel.querySelector("[data-review-save]");
-    function sync(){c.value=String(data.materials.find(x=>x.id===m.value)?.reviewCount||3);b.disabled=!m.value;}m.onchange=sync;sync();
-    b.onclick=async()=>{if(!["teacher","admin"].includes(cloudRole)||!cloudReady)return;try{await writeCloud("mathPracticeMaterials",m.value,{reviewCount:Number(c.value)});const mat=data.materials.find(x=>x.id===m.value);if(mat)mat.reviewCount=Number(c.value);alert("保存しました");}catch(e){alert(e.message);}};
-  }
   function reviewQueues(){
     const available=data.questions.filter(q=>q.published&&data.materials.some(m=>m.id===q.materialId&&m.published));
     const byId=new Map(available.map(q=>[q.id,q])),family=q=>q.materialId+"|"+(q.originalId||q.id);
@@ -324,15 +318,15 @@
     const first=new Map(),latest=new Map(),done=new Map();
     for(const h of data.history){if(h.uid!==cloudUser?.uid)continue;const q=byId.get(h.questionId);if(!q)continue;const k=family(q);if(!h.practiceMode||h.practiceMode==="normal"){if(!first.has(k)||h.date<first.get(k))first.set(k,h.date);}latest.set(h.questionId,h);if(h.reviewKey&&h.practiceMode==="spaced"){if(!done.has(h.reviewKey))done.set(h.reviewKey,new Set());done.get(h.reviewKey).add(h.questionId);}}
     const spaced=[],tags=new Map(),used=new Set();let pending=0;
-    for(const [k,date] of first){const pool=groups.get(k)||[],mat=data.materials.find(m=>m.id===pool[0]?.materialId);const days=Math.floor((Date.parse(today())-Date.parse(date))/86400000);for(const offset of [1,3,6].slice(0,mat?.reviewCount||3)){if(days<offset)continue;const rk=k+"|"+date+"|"+offset,completed=done.get(rk)||new Set();const preferred=pool.filter(q=>q.kind==="類題"),target=Math.min(2,preferred.length||pool.length);if(completed.size>=target)continue;pending++;const candidates=(preferred.length?preferred:pool).filter(q=>!completed.has(q.id)&&!used.has(q.id));for(const q of candidates.slice(0,target-completed.size)){spaced.push(q);tags.set(q.id,rk);used.add(q.id);}break;}}
+    for(const [k,date] of first){const pool=groups.get(k)||[],mat=data.materials.find(m=>m.id===pool[0]?.materialId);const days=Math.floor((Date.parse(today())-Date.parse(date))/86400000);for(const offset of [1,3,6]){if(days<offset)continue;const rk=k+"|"+date+"|"+offset,completed=done.get(rk)||new Set();const preferred=pool.filter(q=>q.kind==="類題"),target=Math.min(2,preferred.length||pool.length);if(completed.size>=target)continue;pending++;const candidates=(preferred.length?preferred:pool).filter(q=>!completed.has(q.id)&&!used.has(q.id));for(const q of candidates.slice(0,target-completed.size)){spaced.push(q);tags.set(q.id,rk);used.add(q.id);}break;}}
     const retry=[...latest.values()].filter(h=>h.date===today()&&!h.correct).map(h=>byId.get(h.questionId)).filter(Boolean);
     return {spaced,tags,retry,pending};
   }
   function startReview(qs,mode,tags){if(!cloudReady||cloudRole!=="student"||!qs.length)return;reviewMode=mode;reviewTags=tags||new Map();activeQuestions=qs;activeIndex=0;activeMaterial=data.materials.find(m=>m.id===qs[0].materialId);renderQuestion();show("practice-view");}
   function renderReviews(){const q=reviewQueues();for(const [name,rows,mode] of [["間隔反復トレーニング",q.spaced,"spaced"],["今日の解き直し",q.retry,"retry"]]){const card=reviewCard(name);if(!card)continue;card.querySelector(".material-tag").textContent=rows.length?"未実施 "+rows.length+"問":"対象なし";const b=card.querySelector("button");b.disabled=!rows.length;b.textContent=rows.length?"取り組む":"対象なし";b.onclick=()=>startReview(rows,mode,mode==="spaced"?q.tags:null);}}
-  const rt05=renderTeacher,rs05=renderStudent;renderTeacher=function(){rt05();if(["teacher","admin"].includes(cloudRole))reviewSettings();};renderStudent=function(){rs05();if(cloudRole==="student")renderReviews();};
+  const rt05=renderTeacher,rs05=renderStudent;renderTeacher=function(){rt05();};renderStudent=function(){rs05();if(cloudRole==="student")renderReviews();};
   let dailyDeadline=0,dailyTimer=null;
-  const dailyPanel=document.createElement("div");dailyPanel.className="panel";dailyPanel.style.padding="16px";reviewPanel.after(dailyPanel);
+  const dailyPanel=document.createElement("div");dailyPanel.className="panel";dailyPanel.style.padding="16px";reviewPanel.after(dailyPanel);reviewPanel.remove();
   const clock=document.createElement("div");clock.style.cssText="font-weight:700;padding:12px;color:#2358ac";clock.hidden=true;$("practice-progress").after(clock);
   function dailySettings(){
     dailyPanel.innerHTML='<h3>授業前5分チャレンジ設定</h3><label>教材 <select data-d="material">'+data.materials.map(m=>'<option value="'+escapeHTML(m.id)+'">'+escapeHTML(m.title)+'</option>').join("")+'</select></label><div data-d="units" style="display:flex;flex-wrap:wrap;gap:12px;margin:12px 0"></div><label>問題数 <input data-d="count" type="number" min="1" max="30" value="5"></label> <label><input data-d="enabled" type="checkbox"> 配信する</label> <button data-d="save" class="primary-button">設定を保存</button><p>公開済み問題のみ出題。制限時間5分。</p>';
@@ -351,7 +345,7 @@
   show=function(view){if(view!=="practice-view"&&dailyTimer)stopDaily();show06(view);};
   const testPanel=document.createElement("div");testPanel.className="panel";testPanel.style.padding="16px";dailyPanel.after(testPanel);
   const settingsGrid=document.createElement("div");settingsGrid.className="admin-settings-grid";bulk.before(settingsGrid);
-  for(const [panel,title,desc] of [[bulk,"単元の一括公開管理","公開範囲を選択"],[reviewPanel,"間隔反復","復習回数を設定"],[dailyPanel,"5min Review","授業前の復習を配信"],[testPanel,"単元確認テスト","出題範囲と問題数を設定"]]){
+  for(const [panel,title,desc] of [[bulk,"単元の一括公開管理","公開範囲を選択"],[dailyPanel,"5min Review","授業前の復習を配信"],[testPanel,"単元確認テスト","出題範囲と問題数を設定"]]){
     const wrap=document.createElement("details");wrap.className="admin-setting-card";const head=document.createElement("summary");head.innerHTML="<strong>"+title+"</strong><small>"+desc+"</small>";wrap.append(head,panel);settingsGrid.append(wrap);panel.classList.add("admin-setting-body");
   }
 
