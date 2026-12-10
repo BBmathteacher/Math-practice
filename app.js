@@ -364,21 +364,38 @@
     f("save").onclick=async()=>{if(!["teacher","admin"].includes(cloudRole)||!cloudReady)return;const m=data.materials.find(m=>m.id===f("material").value),units=[...f("units").querySelectorAll("input:checked")].map(x=>x.value),count=Number(f("count").value),enabled=f("enabled").checked;if(!m||!Number.isInteger(count)||count<1||count>100||(enabled&&!units.length))return alert("範囲と問題数を確認してください");const cfg={units,count,enabled};try{await writeCloud("mathPracticeMaterials",m.id,{unitTest:cfg});m.unitTest=cfg;alert("保存しました");}catch(e){alert(e.message);}};
   }
   function weakOptions(){
-    const pool=data.questions.filter(q=>q.published&&data.materials.some(m=>m.id===q.materialId&&m.published));
-    const byId=new Map(pool.map(q=>[q.id,q])),groups=new Map(),key=q=>JSON.stringify([q.materialId,q.section||"",q.subunit||"未分類"]);
-    const own=data.history.filter(h=>h.uid===cloudUser?.uid);
-    for(const h of own){const q=byId.get(h.questionId);if(!q)continue;const k=key(q),g=groups.get(k)||{n:0,c:0,name:q.subunit||"未分類"};g.n++;g.c+=h.correct?1:0;groups.set(k,g);}
-    const todayRows=own.filter(h=>h.date===today()&&h.practiceMode==="weak");
-    const priorKey=todayRows[0]&&byId.has(todayRows[0].questionId)?key(byId.get(todayRows[0].questionId)):null;
-    const ranked=[...groups].filter(([k,g])=>g.c<g.n&&pool.some(q=>key(q)===k)).sort((a,b)=>a[1].c/a[1].n-b[1].c/b[1].n||b[1].n-a[1].n);
-    const chosen=priorKey?[priorKey,groups.get(priorKey)]:ranked[0];if(!chosen||!chosen[1])return {rows:[],name:"",done:todayRows.length>=2};
-    const completed=new Set(todayRows.map(h=>h.questionId)),all=pool.filter(q=>key(q)===chosen[0]),variants=all.filter(q=>q.kind==="類題"),target=Math.min(2,all.length);
-    const rows=[...shuffle07(variants.filter(q=>!completed.has(q.id))),...shuffle07(all.filter(q=>q.kind!=="類題"&&!completed.has(q.id)))].slice(0,Math.max(0,target-completed.size));
-    return {rows,name:chosen[1].name,done:completed.size>=target};
+ const pool=data.questions.filter(q=>q.published&&data.materials.some(m=>m.id===q.materialId&&m.published)),byId=new Map(pool.map(q=>[q.id,q]));
+ const family=q=>JSON.stringify([q.materialId,q.originalId||q.problemNumber||q.id]);
+ const cutoff=new Date(today()+"T00:00:00Z");cutoff.setUTCDate(cutoff.getUTCDate()-13);const from=cutoff.toISOString().slice(0,10);
+ const own=data.history.filter(h=>h.uid===cloudUser?.uid&&h.date<=today()),groups=new Map();
+ for(const h of own){const q=byId.get(h.questionId);if(!q)continue;const k=family(q);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(h);}
+ const todayRows=own.filter(h=>h.date===today()&&h.practiceMode==="weak"&&h.reviewKey?.startsWith("weak3:"));
+ const ranked=[];
+ for(const [k,hs] of groups){
+  const tag="weak3:"+k,days=new Map();for(const h of hs){if(!days.has(h.date))days.set(h.date,[]);days.get(h.date).push(h);}
+  let progress=0,active=false,lastWrong="",seed=null;
+  for(const [day,rows] of [...days].sort((a,b)=>a[0].localeCompare(b[0]))){
+   const wrong=rows.filter(h=>!h.correct),practice=rows.filter(h=>h.practiceMode==="weak"&&h.reviewKey===tag);
+   if(wrong.length){active=true;progress=0;lastWrong=day;seed=wrong[wrong.length-1].questionId;}
+   else if(active&&new Set(practice.map(h=>h.questionId)).size>=2){progress++;if(progress>=3)active=false;}
   }
+  if(!active||lastWrong<from&&!hs.some(h=>h.practiceMode==="weak"&&h.reviewKey===tag&&h.date>=from))continue;
+  const all=pool.filter(q=>family(q)===k),variants=all.filter(q=>["類題","variant"].includes(q.kind));
+  if(all.length<2||!variants.length)continue;
+  ranked.push({k,tag,progress,seed,all,variants,lastWrong,name:all[0].subunit||"未分類",wrong:hs.filter(h=>!h.correct&&h.date>=from).length,used:new Set(hs.filter(h=>h.practiceMode==="weak"&&h.reviewKey===tag).map(h=>h.questionId))});
+ }
+ ranked.sort((a,b)=>b.progress-a.progress||b.wrong-a.wrong||b.lastWrong.localeCompare(a.lastWrong));
+ const chosen=todayRows.length?ranked.find(g=>g.tag===todayRows[0].reviewKey):ranked[0];
+ if(todayRows.length>=2)return {rows:[],done:true,name:chosen?.name||"",progress:chosen?.progress||0,ranked};
+ if(!chosen)return {rows:[],done:false,name:"",progress:0,ranked};
+ const completed=new Set(todayRows.map(h=>h.questionId)),fresh=qs=>[...shuffle07(qs.filter(q=>!chosen.used.has(q.id))),...shuffle07(qs.filter(q=>chosen.used.has(q.id)))];
+ const first=chosen.all.find(q=>q.id===chosen.seed),ordered=[...(first?[first]:[]),...fresh(chosen.variants),...fresh(chosen.all)];
+ const rows=[...new Map(ordered.filter(q=>!completed.has(q.id)).map(q=>[q.id,q])).values()].slice(0,2-completed.size);
+ return {rows,done:false,name:chosen.name,progress:chosen.progress,ranked,tags:new Map(rows.map(q=>[q.id,chosen.tag]))};
+}
   function render07(){
     const weak=reviewCard("今日の苦手克服"),test=reviewCard("単元確認テスト"),w=weakOptions();
-    if(weak){const b=weak.querySelector("button");weak.querySelector(".material-tag").textContent=w.done?"取り組み済み":w.rows.length?w.name+" · "+w.rows.length+"問":"対象なし";b.disabled=!w.rows.length;b.textContent=w.rows.length?"取り組む":w.done?"取り組み済み":"対象なし";b.onclick=()=>startReview(w.rows,"weak");}
+    if(weak){const b=weak.querySelector("button");weak.querySelector(".material-tag").textContent=w.done?"取り組み済み":w.rows.length?w.name+" · "+w.progress+"/3日 · "+w.rows.length+"問":"対象なし";b.disabled=!w.rows.length;b.textContent=w.rows.length?"取り組む":w.done?"取り組み済み":"対象なし";b.onclick=()=>startReview(w.rows,"weak",w.tags);}
     if(test){const options=data.materials.filter(m=>m.published&&m.unitTest?.enabled).map(m=>({m,qs:publishedQuestions(m.id).filter(q=>m.unitTest.units.includes(q.subunit||"未分類"))})).filter(x=>x.qs.length);const b=test.querySelector("button");test.querySelector(".material-tag").textContent=options.length?"配信中 "+options.length+"件":"未配信";b.disabled=!options.length;b.textContent=options.length?"確認テスト開始":"未配信";b.onclick=()=>{const x=options.length===1?options[0]:options[Number(prompt(options.map((x,i)=>(i+1)+": "+x.m.title).join("\\n")))-1];if(x)startReview(shuffle07(x.qs).slice(0,x.m.unitTest.count),"unitTest");};}
   }
   const rt07=renderTeacher,rs07=renderStudent;
@@ -474,10 +491,9 @@ function renderWeakOverview(){
  const free=own.filter(h=>!h.practiceMode||h.practiceMode==="normal");
  const week=new Date(today()+"T00:00:00Z");week.setUTCDate(week.getUTCDate()-((week.getUTCDay()+6)%7));const weekStart=week.toISOString().slice(0,10);
  for(const h of recent){const k=JSON.stringify([h.subject,h.chapter,h.section,h.subunit]);const g=groups.get(k)||{n:0,c:0};g.n++;g.c+=h.correct?1:0;groups.set(k,g);}
- weakOverview.replaceChildren();const title=document.createElement("h3");title.textContent="フリー演習・苦手単元";weakOverview.append(title);const counts=document.createElement("p");counts.textContent="今日 "+free.filter(h=>h.date===today()).length+"問 ／ 今週 "+free.filter(h=>h.date>=weekStart&&h.date<=today()).length+"問 ／ 累計 "+free.length+"問";weakOverview.append(counts);
- const ranked=[...groups].filter(([k,g])=>g.n>=10&&g.c/g.n<.5).sort((a,b)=>a[1].c/a[1].n-b[1].c/b[1].n||b[1].n-a[1].n).slice(0,3);
- if(!ranked.length){const p=document.createElement("p");p.textContent="現在、重点演習の対象はありません（直近14日・10問以上・正答率50％未満）。";weakOverview.append(p);}
- for(const [k,g] of ranked){const [subject,chapter,section,unit]=JSON.parse(k),row=document.createElement("div");row.style.cssText="display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 0";const label=document.createElement("span");label.style.flex="1";label.textContent=subject+" / "+unit+"　"+Math.round(g.c/g.n*100)+"%（"+g.n+"問）";const b=document.createElement("button");b.className="secondary-button";b.textContent="重点演習";const qs=data.questions.filter(q=>q.published&&data.materials.some(m=>m.id===q.materialId&&m.published)&&["類題","variant"].includes(q.kind)&&q.subject===subject&&q.chapter===chapter&&q.section===section&&q.subunit===unit);b.disabled=!qs.length;b.onclick=()=>startReview(shuffle07(qs).slice(0,10),"normal");row.append(label,b);weakOverview.append(row);}
+ weakOverview.replaceChildren();const title=document.createElement("h3");title.textContent="フリー演習・苦手演習の進捗";weakOverview.append(title);const counts=document.createElement("p");counts.textContent="今日 "+free.filter(h=>h.date===today()).length+"問 ／ 今週 "+free.filter(h=>h.date>=weekStart&&h.date<=today()).length+"問 ／ 累計 "+free.length+"問";weakOverview.append(counts);
+ const w=weakOptions(),seen=new Set();for(const g of w.ranked){if(seen.has(g.name))continue;seen.add(g.name);const p=document.createElement("p");p.textContent=g.name+"：克服進捗 "+g.progress+"/3日";weakOverview.append(p);if(seen.size===3)break;}
+ if(!seen.size){const p=document.createElement("p");p.textContent="現在、苦手演習の対象はありません。";weakOverview.append(p);}
 }
 const rsWeakOverview=renderStudent;renderStudent=function(){rsWeakOverview();if(cloudRole==="student")renderWeakOverview();};
 })();
