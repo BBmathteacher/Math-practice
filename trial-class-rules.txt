@@ -1,11 +1,18 @@
     match /mpTrialClasses/{code} {
-      allow get: if request.time < resource.data.expiresAt || (signedIn() && resource.data.owner == request.auth.uid);
-      allow list: if false;
-      allow create: if signedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ["teacher", "admin"]
-        && code.matches('^[0-9]{6}$') && request.resource.data.keys().hasOnly(['owner','expiresAt'])
-        && request.resource.data.owner == request.auth.uid
-        && request.resource.data.expiresAt > request.time
-        && request.resource.data.expiresAt <= request.time + duration.value(24, 'h');
-      allow update: if false;
-      allow delete: if signedIn() && resource.data.owner == request.auth.uid;
+      function owner() { return request.auth != null && get(/databases/$(database)/documents/mpTrialClasses/$(code)).data.owner == request.auth.uid; }
+      function active() { return get(/databases/$(database)/documents/mpTrialClasses/$(code)).data.expiresAt > request.time; }
+      allow get: if request.time < resource.data.expiresAt || (request.auth != null && resource.data.owner == request.auth.uid);
+      allow list: if request.auth != null && resource.data.owner == request.auth.uid;
+      allow create: if signedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ["teacher","admin"] && code.matches('^[0-9]{6}$') && request.resource.data.keys().hasOnly(['owner','name','expiresAt']) && request.resource.data.owner == request.auth.uid && request.resource.data.expiresAt > request.time && request.resource.data.expiresAt <= request.time + duration.value(24,'h');
+      allow update: if owner() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name']) && request.resource.data.name is string && request.resource.data.name.size() <= 60;
+      allow delete: if owner();
+      match /members/{uid} {
+        allow get: if owner() || (request.auth != null && request.auth.uid == uid && active());
+        allow list, delete: if owner();
+        allow create: if request.auth != null && request.auth.uid == uid && request.auth.token.firebase.sign_in_provider == 'anonymous' && active() && request.resource.data.keys().hasOnly(['hr','name','joinedAt']) && request.resource.data.hr.matches('^[0-9]{4}$') && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 40 && request.resource.data.joinedAt == request.time;
+      }
+      match /weekly/{id} {
+        allow get: if owner() || (request.auth != null && active() && exists(/databases/$(database)/documents/mpTrialClasses/$(code)/members/$(request.auth.uid)));
+        allow list, write: if owner();
+      }
     }
