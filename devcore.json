@@ -5,7 +5,7 @@
   "version": "1.0.0（開発版）",
   "stage": "開発中",
   "publicUrl": "https://bbmathteacher.github.io/Math-practice/",
-  "updatedAt": "2026-12-11T06:48:47+00:00",
+  "updatedAt": "2026-12-11T07:55:55+00:00",
   "features": [
     {
       "id": "auth-roles",
@@ -117,7 +117,7 @@
       "implemented": true,
       "verified": true,
       "released": false,
-      "evidence": "合成12問・Chromium E2E。ログイン時に問題本体0件、同一単元再演習で追加JSON 0 B。実Firebase未検証"
+      "evidence": "Auth/Firestoreエミュレータで合成演習の取得・採点を検証。ログイン時に問題本体0件、同一単元再演習の追加JSON 0 B"
     },
     {
       "id": "approval-inventory-audit",
@@ -126,6 +126,22 @@
       "verified": true,
       "released": false,
       "evidence": "合成データで科目・種別別集計を確認。本番エクスポート未取得"
+    },
+    {
+      "id": "staff-unit-management",
+      "title": "教員・管理者の小単元指定取得",
+      "implemented": true,
+      "verified": true,
+      "released": false,
+      "evidence": "Auth/Firestoreエミュレータでログイン時の問題0件、指定1単元6件を確認"
+    },
+    {
+      "id": "migration-unit-release",
+      "title": "検証・承認・重複・履歴の照合と単元別出力",
+      "implemented": true,
+      "verified": true,
+      "released": false,
+      "evidence": "合成データで内容相違・重複・原題本文・不合格・未承認を除外。本番照合は未実施"
     }
   ],
   "tasks": [
@@ -146,15 +162,27 @@
       "title": "BB Education 共通名簿・生徒カルテとの連携",
       "status": "未着手",
       "priority": "低"
+    },
+    {
+      "id": "production-migration-inventory",
+      "title": "本番エクスポート取得・照合と計算ドリル公開承認",
+      "status": "権限付き読み取り資料待ち",
+      "priority": "高"
+    },
+    {
+      "id": "report-rule-verification",
+      "title": "問題報告の実環境権限確認",
+      "status": "エミュレータで拒否・管理者確認待ち",
+      "priority": "高"
     }
   ],
   "bugs": [],
   "tests": {
-    "lastRunAt": "2026-12-11T06:48:47+00:00",
-    "passed": 13,
+    "lastRunAt": "2026-12-11T07:55:55+00:00",
+    "passed": 14,
     "failed": 0,
     "skipped": 0,
-    "source": "Node単体13件。別途Playwright/Chromiumの合成データE2E 1シナリオ合格。実FirebaseのE2Eは未実施"
+    "source": "Node単体14件。別途、合成ブラウザE2E・Auth/FirestoreエミュレータE2E・REST負荷試験を実施。エミュレータの問題報告はルール拒否で未合格"
   },
   "deploy": {
     "status": "success",
@@ -186,7 +214,7 @@
   ],
   "resources": {
     "firebaseProject": "bb-education-cf310",
-    "notes": "合成ブラウザE2EのJSON応答本体実測。目録1,935 B、初回単元1,723 B、同一単元再演習0 B、別単元1,741 B。生徒のFirestore問題クエリ0回（テストダブル）。本番通信量と課金対象読み取りは未取得。"
+    "notes": "合成エミュレータ実測のJSON応答本体。目録1,935 B、初回単元1,723 B、再演習0 B、別単元1,741 B。Firestore REST負荷試験 100/1: 203リクエスト・111文書・126,459 B、300/5: 615リクエスト・355文書・407,292 B。本番通信量・課金対象読み取りは未取得。"
   },
   "handover": "HANDOVER.md"
 }

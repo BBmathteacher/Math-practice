@@ -92,3 +92,28 @@ test("inventory compares exact IDs and distinguishes publication, verification a
     publishedVerified: 2, publishedApproved: 1, publishedAbsentFromVerification: 1,
   });
 });
+
+test("migration holds duplicate, changed, failed and original questions and measures old references", () => {
+  const { migration, snapshotHash } = require("../question-bank-audit.cjs");
+  const { buildMigration } = require("../question-bank-build.cjs");
+  const fixtures = [
+    row("approved", "順列", { text: "approved", published: false }),
+    row("pending", "順列", { text: "pending" }),
+    row("duplicate-1", "順列", { text: "Same" }),
+    row("duplicate-2", "順列", { text: " Same ", choices: ["b", "a", "d", "c"], answer: 3 }),
+    row("changed", "順列", { text: "changed" }),
+    row("failed", "順列", { text: "failed" }),
+    row("original", "順列", { text: "private", kind: "原題" }),
+  ];
+  const decisions = fixtures.map(q => ({
+    id: q.id, snapshotHash: q.id === "changed" ? "old" : snapshotHash(q),
+    verification: q.id === "failed" ? "fail" : "pass", approved: q.id !== "pending",
+  }));
+  const plan = migration(fixtures, decisions, [{ questionId: "approved" }, { questionId: "missing" }]);
+  assert.deepEqual(plan.duplicateGroups, [["duplicate-1", "duplicate-2"]]);
+  assert.deepEqual(plan.units[0].candidates.map(q => [q.id, q.approved]), [["approved", true], ["pending", false]]);
+  assert.deepEqual(plan.history, { records: 2, knownQuestion: 1, approvedCandidate: 1, missingById: 1 });
+  const result = buildMigration(fixtures, decisions, [plan.units[0].key]);
+  assert.deepEqual(result.manifest.units[0].items.map(q => q[0]), ["approved"]);
+  assert.throws(() => buildMigration(fixtures, decisions.filter(q => q.id !== "approved"), [plan.units[0].key]), /no eligible approved/);
+});

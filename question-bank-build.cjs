@@ -3,6 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
 const { checkImport } = require("./import-check.js");
+const { migration } = require("./question-bank-audit.cjs");
 
 const publicFields = [
   "id", "materialId", "subject", "chapter", "section", "subunit", "originalId",
@@ -68,20 +69,46 @@ function buildDelivery(packageData, approvedIds) {
   return build(rows.map(row => ({ ...row, published: true })), approvedIds);
 }
 
+function buildMigration(rows, verification, selectedUnits) {
+  if (!Array.isArray(selectedUnits) || !selectedUnits.length ||
+      !selectedUnits.every(key => Array.isArray(key) && key.length === 5 && key.every(value => typeof value === "string"))) {
+    throw Error("Expected selected unit keys");
+  }
+  const plan = migration(rows, verification);
+  const byUnit = new Map(plan.units.map(unit => [JSON.stringify(unit.key), unit]));
+  const approved = new Set();
+  for (const unitKey of selectedUnits) {
+    const unit = byUnit.get(JSON.stringify(unitKey));
+    const ids = (unit?.candidates || []).filter(candidate => candidate.approved).map(candidate => candidate.id);
+    if (!ids.length) throw Error("Selected unit has no eligible approved questions: " + JSON.stringify(unitKey));
+    for (const id of ids) approved.add(id);
+  }
+  return build(rows.map(row => ({ ...row, published: approved.has(row.id) })), [...approved]);
+}
+
 if (require.main === module) {
   const args = process.argv.slice(2);
-  const delivery = args[0] === "--delivery";
-  const [input, approvals, out] = delivery ? args.slice(1) : args;
-  if (!input || !approvals || !out) {
-    throw Error("Usage: node question-bank-build.cjs [--delivery] input.json approved-ids.json new-output-directory");
-  }
+  const mode = args[0];
   const readJson = file => JSON.parse(fs.readFileSync(file, "utf8"));
-  const buildBank = delivery ? buildDelivery : build;
-  const result = buildBank(readJson(input), readJson(approvals));
+  let result, out;
+  if (mode === "--migration" && args.length === 5) {
+    const [, inventory, verification, units, target] = args;
+    result = buildMigration(readJson(inventory), readJson(verification), readJson(units));
+    out = target;
+  } else {
+    const delivery = mode === "--delivery";
+    const [input, approvals, target] = delivery ? args.slice(1) : args;
+    if (!input || !approvals || !target) {
+      throw Error("Usage: node question-bank-build.cjs [--delivery] input.json approved-ids.json new-output-directory" +
+        "\n   or: node question-bank-build.cjs --migration inventory.json verification.json selected-units.json new-output-directory");
+    }
+    result = (delivery ? buildDelivery : build)(readJson(input), readJson(approvals));
+    out = target;
+  }
   fs.mkdirSync(out);
   for (const [name, body] of Object.entries(result.files)) fs.writeFileSync(path.join(out, name), body);
   fs.writeFileSync(path.join(out, "manifest.json"), JSON.stringify(result.manifest, null, 2));
   console.log(result.manifest.count + " approved questions");
 }
 
-module.exports = { build, buildDelivery };
+module.exports = { build, buildDelivery, buildMigration };

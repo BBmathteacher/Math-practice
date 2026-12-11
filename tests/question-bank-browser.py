@@ -32,9 +32,12 @@ const attempt = (date, id) => ({
 });
 const db = { collection(name) {
   const query = {
-    where() { return query; },
+    filters: [],
+    where(key, op, value) { query.filters.push([key, op, value]); return query; },
     async get() {
       window.calls.push(name);
+      window.readQueries ||= [];
+      window.readQueries.push({ name, filters: query.filters });
       const items = {
         mathPracticeMaterials: [["fixture", material]],
         mathPracticeAttempts: [["old", attempt(date(2), "p1")], ["recent", attempt(date(0), "p1")]]
@@ -211,7 +214,16 @@ def run(directory):
             assert page.evaluate("window.calls.slice(2)") == ["mathPracticeMaterials", "mathPracticeAttempts"]
             page.locator('[data-tab="questions"]').click()
             page.locator("#teacher-questions-tab").wait_for()
-            assert page.evaluate("window.calls.at(-1)") == "mathPracticeQuestions"
+            assert page.evaluate("window.calls.length") == 4
+            staff = page.locator("#staff-question-scope")
+            staff.locator("select").select_option("fixture")
+            staff.locator("input").fill("順列")
+            staff.get_by_role("button").click()
+            staff.get_by_role("status").get_by_text("順列 · 0問").wait_for()
+            assert page.evaluate("window.readQueries.at(-1)") == {
+                "name": "mathPracticeQuestions",
+                "filters": [["materialId", "==", "fixture"], ["subunit", "==", "順列"]],
+            }
             assert not errors, errors
             print(json.dumps(dict(login_catalog_bytes=login_bytes, first_unit_bytes=cold_bytes,
                                   repeat_unit_bytes=warm_bytes, other_unit_bytes=other_bytes,
