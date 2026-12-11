@@ -5,7 +5,7 @@
   "version": "1.0.0（開発版）",
   "stage": "開発中",
   "publicUrl": "https://bbmathteacher.github.io/Math-practice/",
-  "updatedAt": "2026-12-09T14:30:00+09:00",
+  "updatedAt": "2026-12-11T06:14:29Z",
   "features": [
     {
       "id": "auth-roles",
@@ -102,6 +102,14 @@
       "verified": false,
       "released": false,
       "evidence": "README「Next milestones」に記載（未実装）"
+    },
+    {
+      "id": "public-unit-bank-builder",
+      "title": "承認済み類題の単元別JSON生成",
+      "implemented": true,
+      "verified": true,
+      "released": false,
+      "evidence": "2026-12-11 開発ブランチ。合成データで出力ID集合、単元分類、SHA-256、数式形式、除外・拒否条件を検証"
     }
   ],
   "tasks": [
@@ -126,11 +134,11 @@
   ],
   "bugs": [],
   "tests": {
-    "lastRunAt": "2026-12-09T14:30:00+09:00",
-    "passed": 7,
+    "lastRunAt": "2026-12-11T06:14:29Z",
+    "passed": 9,
     "failed": 0,
     "skipped": 0,
-    "source": "node --test tests/unit.test.js（Dev Core 側で実行）。エミュレータ E2E は docs/e2e-2026-12-07（58/58）"
+    "source": "tests/unit.test.js 7件、tests/question-bank-build.test.cjs 2件。現行E2E未実施"
   },
   "deploy": {
     "status": "success",
@@ -162,7 +170,7 @@
   ],
   "resources": {
     "firebaseProject": "bb-education-cf310",
-    "notes": "容量・読み書き回数は Dev Core の Resource Monitor で管理。未取得の値は null"
+    "notes": "容量・読み書き回数は Dev Core の Resource Monitor で管理。未取得の値は null。開発ブランチの合成1問では manifest 368 B / gzip 225 B、単元JSON 207 B / gzip 196 B。HTTP転送量・本番データ容量・利用量は未測定。"
   },
   "handover": "HANDOVER.md"
 }

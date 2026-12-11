@@ -1,6 +1,7 @@
 # CHANGELOG — Math Practice
 
 ## Unreleased
+- 承認済み類題に限定した単元別JSON生成、数式形式の保持、問題ID・ハッシュの検証を追加
 - 共通開発管理ファイル（devcore.json・AGENTS.md・CLAUDE.md・HANDOVER.md・ROADMAP.md・CHANGELOG.md）を追加
 
 ## 1.0.0（開発版） まで（コミット履歴から作成、2026-12-09）
