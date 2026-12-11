@@ -3,6 +3,9 @@ on:
   push:
     paths:
       - 'learning-*.js'
+      - 'app.js'
+      - 'index.html'
+      - 'tests/**'
       - 'learning-migration.test.cjs'
       - '.github/workflows/learning-migration-test.yml'
   workflow_dispatch:
@@ -17,3 +20,4 @@ jobs:
         with:
           node-version: '22'
       - run: node learning-migration.test.cjs
+      - run: node --test tests/unit.test.js tests/sync.test.cjs
