@@ -235,17 +235,38 @@ def run(directory):
         thread.join()
 
 
+def build_fixture_bank(target, rows):
+    fixture = target / "inventory.json"
+    verification = target / "verification.json"
+    units = target / "units.json"
+    fixture.write_text(json.dumps(rows), encoding="utf-8")
+    subprocess.run(["node", "-e", """
+        const fs = require("node:fs");
+        const { snapshotHash } = require("./question-bank-audit.cjs");
+        const [inventory, decisions, units] = process.argv.slice(1);
+        const rows = JSON.parse(fs.readFileSync(inventory));
+        const checks = Object.fromEntries(["question", "answer", "transformations", "method", "pedagogy",
+          "clarity", "rendering"].map(key => [key, "pass"]));
+        fs.writeFileSync(decisions, JSON.stringify(rows.map(row => {
+          const hash = snapshotHash(row);
+          const version = {snapshotHash: hash, designVersion: 1, assessmentVersion: 1};
+          return {id: row.id, snapshotHash: hash, verification: "pass", approved: true,
+            quality: {...version, checks, approval: { ...version, decision: "approved" }}};
+        })));
+        fs.writeFileSync(units, "[" + [...new Set(rows.map(q =>
+          JSON.stringify([q.subject,q.materialId,q.chapter,q.section,q.subunit])))].join(",") + "]");
+    """, str(fixture), str(verification), str(units)], cwd=ROOT, check=True)
+    subprocess.run(["node", str(ROOT / "question-bank-build.cjs"), "--migration",
+                    str(fixture), str(verification), str(units), str(target / "question-bank")],
+                   check=True, capture_output=True)
+    for path in (fixture, verification, units):
+        path.unlink()
+
+
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as directory:
         target = Path(directory)
         for file in FILES:
             shutil.copyfile(ROOT / file, target / file)
-        rows = fixture_rows()
-        (target / "export.json").write_text(json.dumps(rows), encoding="utf-8")
-        (target / "approvals.json").write_text(json.dumps([row["id"] for row in rows]), encoding="utf-8")
-        subprocess.run(["node", str(ROOT / "question-bank-build.cjs"),
-                        str(target / "export.json"), str(target / "approvals.json"),
-                        str(target / "question-bank")], check=True, capture_output=True)
-        (target / "export.json").unlink()
-        (target / "approvals.json").unlink()
+        build_fixture_bank(target, fixture_rows())
         run(directory)

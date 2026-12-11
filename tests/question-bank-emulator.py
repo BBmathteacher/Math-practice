@@ -4,7 +4,6 @@ import json
 import os
 from pathlib import Path
 import shutil
-import subprocess
 import tempfile
 import threading
 import urllib.parse
@@ -15,7 +14,9 @@ from playwright.sync_api import sync_playwright
 from runpy import run_path
 
 _support = run_path(str(Path(__file__).with_name("question-bank-browser.py")))
-FILES, Handler, ROOT, fixture_rows = (_support[k] for k in ("FILES", "Handler", "ROOT", "fixture_rows"))
+FILES, Handler, ROOT, fixture_rows, build_fixture_bank = (
+    _support[k] for k in ("FILES", "Handler", "ROOT", "fixture_rows", "build_fixture_bank")
+)
 
 PROJECT = "demo-mathpractice"
 AUTH_PORT = 9199
@@ -220,13 +221,7 @@ if __name__ == "__main__":
             "unit": "数学A", "published": True,
             "dailyChallenge": {"enabled": True, "units": ["順列"], "count": 1},
         })
-        (target / "export.json").write_text(json.dumps(rows), encoding="utf-8")
-        (target / "approvals.json").write_text(json.dumps(ids), encoding="utf-8")
-        subprocess.run(["node", str(ROOT / "question-bank-build.cjs"),
-                        str(target / "export.json"), str(target / "approvals.json"),
-                        str(target / "question-bank")], check=True, capture_output=True)
-        (target / "export.json").unlink()
-        (target / "approvals.json").unlink()
+        build_fixture_bank(target, rows)
         student, teacher = create_account("student"), create_account("teacher")
         for days in (0, 2):
             put("mathPracticeAttempts", uuid.uuid4().hex, {

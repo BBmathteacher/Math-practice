@@ -69,12 +69,26 @@ function buildDelivery(packageData, approvedIds) {
   return build(rows.map(row => ({ ...row, published: true })), approvedIds);
 }
 
+const qualityChecks = ["question", "answer", "transformations", "method", "pedagogy", "clarity", "rendering"];
+
+function releaseApproval(record) {
+  const quality = record?.quality;
+  return record?.approved === true && Boolean(quality?.designVersion) &&
+    quality.approval?.decision === "approved" &&
+    quality.approval.snapshotHash === record.snapshotHash &&
+    quality.snapshotHash === record.snapshotHash &&
+    Boolean(quality.assessmentVersion) &&
+    quality.approval.assessmentVersion === quality.assessmentVersion &&
+    quality.approval.designVersion === quality.designVersion &&
+    qualityChecks.every(key => quality.checks?.[key] === "pass");
+}
+
 function buildMigration(rows, verification, selectedUnits) {
   if (!Array.isArray(selectedUnits) || !selectedUnits.length ||
       !selectedUnits.every(key => Array.isArray(key) && key.length === 5 && key.every(value => typeof value === "string"))) {
     throw Error("Expected selected unit keys");
   }
-  const plan = migration(rows, verification);
+  const plan = migration(rows, verification.map(record => ({ ...record, approved: releaseApproval(record) })));
   const byUnit = new Map(plan.units.map(unit => [JSON.stringify(unit.key), unit]));
   const approved = new Set();
   for (const unitKey of selectedUnits) {
@@ -88,23 +102,12 @@ function buildMigration(rows, verification, selectedUnits) {
 
 if (require.main === module) {
   const args = process.argv.slice(2);
-  const mode = args[0];
-  const readJson = file => JSON.parse(fs.readFileSync(file, "utf8"));
-  let result, out;
-  if (mode === "--migration" && args.length === 5) {
-    const [, inventory, verification, units, target] = args;
-    result = buildMigration(readJson(inventory), readJson(verification), readJson(units));
-    out = target;
-  } else {
-    const delivery = mode === "--delivery";
-    const [input, approvals, target] = delivery ? args.slice(1) : args;
-    if (!input || !approvals || !target) {
-      throw Error("Usage: node question-bank-build.cjs [--delivery] input.json approved-ids.json new-output-directory" +
-        "\n   or: node question-bank-build.cjs --migration inventory.json verification.json selected-units.json new-output-directory");
-    }
-    result = (delivery ? buildDelivery : build)(readJson(input), readJson(approvals));
-    out = target;
+  if (args[0] !== "--migration" || args.length !== 5) {
+    throw Error("Usage: node question-bank-build.cjs --migration inventory.json verification.json selected-units.json new-output-directory");
   }
+  const [, inventory, verification, units, out] = args;
+  const readJson = file => JSON.parse(fs.readFileSync(file, "utf8"));
+  const result = buildMigration(readJson(inventory), readJson(verification), readJson(units));
   fs.mkdirSync(out);
   for (const [name, body] of Object.entries(result.files)) fs.writeFileSync(path.join(out, name), body);
   fs.writeFileSync(path.join(out, "manifest.json"), JSON.stringify(result.manifest, null, 2));

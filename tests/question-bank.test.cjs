@@ -113,7 +113,24 @@ test("migration holds duplicate, changed, failed and original questions and meas
   assert.deepEqual(plan.duplicateGroups, [["duplicate-1", "duplicate-2"]]);
   assert.deepEqual(plan.units[0].candidates.map(q => [q.id, q.approved]), [["approved", true], ["pending", false]]);
   assert.deepEqual(plan.history, { records: 2, knownQuestion: 1, approvedCandidate: 1, missingById: 1 });
-  const result = buildMigration(fixtures, decisions, [plan.units[0].key]);
+  const checked = decisions.map(record => {
+    const snapshotHash = record.snapshotHash;
+    const approval = { decision: "approved", snapshotHash, designVersion: 1, assessmentVersion: 1 };
+    const checks = Object.fromEntries(["question", "answer", "transformations", "method", "pedagogy",
+      "clarity", "rendering"].map(key => [key, "pass"]));
+    return { ...record, quality: { snapshotHash, designVersion: 1, assessmentVersion: 1, approval, checks } };
+  });
+  assert.throws(() => buildMigration(fixtures, decisions, [plan.units[0].key]), /no eligible approved/);
+  for (const field of ["question", "answer", "transformations", "method", "pedagogy", "clarity", "rendering"]) {
+    const deficient = structuredClone(checked);
+    deficient[0].quality.checks[field] = "unverified";
+    assert.throws(() => buildMigration(fixtures, deficient, [plan.units[0].key]), /no eligible approved/);
+  }
+  for (const field of ["snapshotHash", "designVersion", "assessmentVersion"]) {
+    const stale = structuredClone(checked);
+    stale[0].quality.approval[field] = "previous";
+    assert.throws(() => buildMigration(fixtures, stale, [plan.units[0].key]), /no eligible approved/);
+  }
+  const result = buildMigration(fixtures, checked, [plan.units[0].key]);
   assert.deepEqual(result.manifest.units[0].items.map(q => q[0]), ["approved"]);
-  assert.throws(() => buildMigration(fixtures, decisions.filter(q => q.id !== "approved"), [plan.units[0].key]), /no eligible approved/);
 });
