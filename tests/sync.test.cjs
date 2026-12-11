@@ -4,37 +4,29 @@ const test = require("node:test");
 const vm = require("node:vm");
 
 const source = readFileSync(require("node:path").resolve(__dirname, "../app.js"), "utf8");
-const sync = source.slice(source.indexOf("  async function readCatalog"), source.indexOf("  async function loadCloudData"));
-const {readCatalog, readAttempts} = vm.runInNewContext(sync + "\n({readCatalog,readAttempts})", {
-  window:{MATH_PRACTICE_ENABLE_FIRESTORE_CATALOG:true}
+const sync = source.slice(source.indexOf("  function publishedContent"), source.indexOf("  async function loadCloudData"));
+const {publishedContent, readAttempts} = vm.runInNewContext(sync + "\n({publishedContent,readAttempts})");
+const snap = (rows, fromCache = false) => ({
+  metadata:{fromCache}, docs:rows.map(([id,data])=>({id,data:()=>data})),
+});
+const material = ["m",{published:true}];
+const question = ["q",{materialId:"m",published:true,text:"初版"}];
+
+test("publication follows parent and question publish, unpublish, update and delete", () => {
+  const texts = (materials, questions) => Array.from(publishedContent(snap(materials),snap(questions)).questions, q=>q.text);
+  assert.deepEqual(texts([material],[question]), ["初版"]);
+  assert.deepEqual(texts([material],[["q",{...question[1],text:"改訂版"}]]), ["改訂版"]);
+  assert.deepEqual(texts([["m",{published:false}]],[question]), []);
+  assert.deepEqual(texts([material],[["q",{...question[1],published:false}]]), []);
+  assert.deepEqual(texts([],[question]), []);
+  assert.deepEqual(texts([material],[]), []);
+  assert.deepEqual(texts([material],[question]), ["初版"]);
 });
 
-test("catalog reuses only current chunks and removes withdrawn chunks", async () => {
-  const cache = {published:true, hash:"a", count:1, questions:[{id:"one", published:true}]};
-  const session = {chunks:new Map([["a",cache],["gone",cache]])};
-  let reads = 0;
-  const db = {collection:col=>({doc:()=>({get:async()=>{
-    reads++;
-    assert.equal(col, "mathPracticeCatalogIndex");
-    return {exists:true, data:()=>({published:true, count:1, chunks:{a:"a"}})};
-  }})})};
-  const result = await readCatalog(db, session, {get:async()=>{throw Error("unexpected fallback");}});
-  assert.equal(result.docs[0].id, "one");
-  assert.equal(reads, 1);
-  assert.deepEqual([...session.chunks.keys()], ["a"]);
-});
-
-test("catalog rejects internal provenance and falls back to the existing authorized query", async () => {
-  const session = {chunks:new Map()};
-  const db = {collection:col=>({doc:()=>({get:async()=>({
-    exists:true,
-    data:()=>col.endsWith("Index") ? {published:true, count:1, chunks:{a:"a"}} : {
-      published:true, hash:"a", count:1, questions:[{id:"one", published:true, sourceJson:"private"}]
-    }
-  })})})};
-  const marker = {};
-  assert.equal(await readCatalog(db, session, {get:async()=>marker}), marker);
-  assert.equal(session.chunks.size, 0);
+test("either cached snapshot blocks publication regardless of previous content", () => {
+  assert.equal(publishedContent(snap([material],true),snap([question])), null);
+  assert.equal(publishedContent(snap([material]),snap([question],true)), null);
+  assert.equal(publishedContent(null,snap([question])), null);
 });
 
 test("an unavailable history index falls back to a complete history read", async () => {
@@ -47,4 +39,46 @@ test("an unavailable history index falls back to a complete history read", async
   const result = await readAttempts(query, {cursor});
   assert.equal(result.incremental, false);
   assert.equal(result.snapshot, snapshot);
+});
+
+
+test("an open practice loses content on unpublish and on cached snapshots", () => {
+  const callbacks = {};
+  const query = name => ({
+    where: (...args) => {
+      assert.deepEqual(args, ["published", "==", true]);
+      return {onSnapshot: (options, changed) => {
+        assert.equal(options.includeMetadataChanges, true);
+        callbacks[name] = changed;
+        return () => {};
+      }};
+    },
+  });
+  let hidden = false, clears = 0;
+  const scope = {
+    data:{materials:[],questions:[]}, syncSession:{},
+    cloud:()=>({collection:query}), reviewedUnit:(_,v)=>v,
+    $:()=>({replaceChildren:()=>{clears++;},classList:{contains:()=>hidden}}),
+    show:()=>{hidden=true;}, renderStudent:()=>{}, setCloudStatus:()=>{},
+    weeklyDialog:{open:false},
+  };
+  const result = vm.runInNewContext(
+    "let activeMaterial,activeQuestions,activeIndex,selectedChoice,cloudReady;" +
+    sync + "\nwatchPublication(syncSession)", scope);
+  const syncMaterial = callbacks.mathPracticeMaterials, syncQuestion = callbacks.mathPracticeQuestions;
+  syncMaterial(snap([material])); syncQuestion(snap([question]));
+  assert.equal(scope.data.questions.length, 1);
+  hidden = false;
+  syncMaterial(snap([]));
+  assert.equal(scope.data.questions.length, 0);
+  assert.equal(hidden, true);
+  assert.ok(clears >= 3);
+  syncMaterial(snap([material]));
+  hidden = false;
+  syncQuestion(snap([question],true));
+  assert.equal(scope.data.questions.length, 0);
+  assert.equal(hidden,true);
+  result();
+  syncQuestion(snap([question]));
+  assert.equal(scope.data.questions.length, 0);
 });

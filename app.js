@@ -15,40 +15,61 @@
   let reviewMode="normal", reviewTags=new Map();
   let cloudUser = null, cloudRole = "student", cloudReady = false;
   const cloud = () => window.mathPracticeFirebase?.db;
-  let syncSession = {chunks:new Map(), attempts:new Map(), cursor:null};
-  async function readCatalog(db, session, fallback) {
-    // Deployment enables this only when the published index is maintained by the publishing flow.
-    if (window.MATH_PRACTICE_ENABLE_FIRESTORE_CATALOG === true) {
-      try {
-        const snapshot = await db.collection("mathPracticeCatalogIndex").doc("current").get({source:"server"});
-        const index = snapshot.data();
-        if (!snapshot.exists || index?.published !== true || !Number.isInteger(index.count) ||
-            !index.chunks || Array.isArray(index.chunks) || typeof index.chunks !== "object") throw Error("catalog index");
-        const chunks = new Map();
-        const seen = new Set(), docs = [];
-        for (const [id, hash] of Object.entries(index.chunks)) {
-          if (!/^[a-zA-Z0-9_-]{1,120}$/.test(id) || typeof hash !== "string" || !hash) throw Error("catalog reference");
-          const cached = session.chunks.get(id);
-          const chunk = cached?.hash === hash ? cached :
-            (await db.collection("mathPracticeCatalog").doc(id).get({source:"server"})).data();
-          if (chunk?.published !== true || chunk.hash !== hash || !Array.isArray(chunk.questions) ||
-              chunk.count !== chunk.questions.length) throw Error("catalog chunk");
-          for (const q of chunk.questions) {
-            if (q.published !== true || typeof q.id !== "string" || !q.id || seen.has(q.id) ||
-                Object.hasOwn(q, "sourceJson")) throw Error("catalog question");
-            seen.add(q.id);
-            docs.push({id:q.id, data:() => q});
-          }
-          chunks.set(id, chunk);
-        }
-        if (seen.size !== index.count) throw Error("catalog count");
-        session.chunks = chunks;
-        return {docs};
-      } catch (e) {
-        session.chunks.clear();
+  let syncSession = {attempts:new Map(), cursor:null};
+  let stopPublicationWatch = () => {};
+
+  // Use the intersection of the two authoritative collections. A published question
+  // alone does not make its parent material available.
+  function publishedContent(materialsSnap, questionsSnap) {
+    if (!materialsSnap || !questionsSnap || materialsSnap.metadata?.fromCache || questionsSnap.metadata?.fromCache) return null;
+    const materials = materialsSnap.docs.flatMap(d => {
+      const m = d.data();
+      return m.published === true ? [{...m, id:d.id}] : [];
+    });
+    const ids = new Set(materials.map(m => m.id));
+    const questions = questionsSnap.docs.flatMap(d => {
+      const q = d.data();
+      return q.published === true && ids.has(q.materialId) ? [{...q, id:d.id}] : [];
+    });
+    return {materials, questions};
+  }
+
+  function clearPractice() {
+    activeMaterial=null; activeQuestions=[]; activeIndex=0; selectedChoice=null;
+    for (const id of ["question-text","question-choices","answer-feedback"]) $(id).replaceChildren();
+  }
+
+  function watchPublication(session) {
+    const snapshots = {materials:null, questions:null};
+    const unsubscribes = [];
+    let stopped = false;
+    const update = () => {
+      if (stopped || session !== syncSession) return;
+      const content = publishedContent(snapshots.materials, snapshots.questions);
+      const previousMaterials = data.materials, previousQuestions = data.questions;
+      data.materials = content?.materials || [];
+      data.questions = (content?.questions || []).map(q => ({...q, subunit:reviewedUnit(q,q.subunit)}));
+      const changed = JSON.stringify(previousMaterials) !== JSON.stringify(data.materials) ||
+        JSON.stringify(previousQuestions) !== JSON.stringify(data.questions);
+      if ((!content || changed) && !$("practice-view").classList.contains("hidden")) {
+        clearPractice();
+        show("student-view");
+        setCloudStatus("公開状態が変わったため、教材を選び直してください");
       }
+      if ((!content || changed) && weeklyDialog.open) {
+        weeklyClose();
+        weeklyDialog.replaceChildren();
+      }
+      cloudReady = !!content;
+      renderStudent();
+    };
+    for (const [key, collection] of [["materials","mathPracticeMaterials"],["questions","mathPracticeQuestions"]]) {
+      unsubscribes.push(cloud().collection(collection).where("published","==",true).onSnapshot(
+        {includeMetadataChanges:true}, snap => { snapshots[key] = snap; update(); },
+        () => { snapshots[key] = null; update(); }
+      ));
     }
-    return fallback.get({source:"server"});
+    return () => { stopped = true; unsubscribes.forEach(unsubscribe => unsubscribe()); };
   }
 
   async function readAttempts(query, session) {
@@ -70,8 +91,8 @@
       const session = syncSession, student = cloudRole === "student";
       const attemptQuery = db.collection("mathPracticeAttempts");
       const [materialsSnap, questionsSnap, attemptResult] = await Promise.all([
-        materialQuery.get(),
-        student ? readCatalog(db, session, questionQuery) : questionQuery.get(),
+        student ? Promise.resolve(null) : materialQuery.get(),
+        student ? Promise.resolve(null) : questionQuery.get(),
         readAttempts(student ? attemptQuery.where("uid", "==", cloudUser.uid) : attemptQuery, session),
       ]);
       if (session !== syncSession) return;
@@ -87,13 +108,12 @@
       session.attempts = attemptRows;
       session.cursor = cursor;
       const attemptsSnap = {docs:[...attemptRows.values()]};
-      {
+      if (!student) {
         data.materials = materialsSnap.docs.map(d => {const m={id:d.id,...d.data()};for(const k of ["dailyChallenge","unitTest"]){if(Array.isArray(m[k]?.units))m[k]={...m[k],units:[...new Set(m[k].units.map(textbookUnit))]};}return m;});
         data.questions = questionsSnap.docs.map(d => {const q={id:d.id,...d.data()};return {...q,subunit:reviewedUnit(q,q.subunit)};});
-        if (!data.materials.length && !data.questions.length && cloudRole === "student") { data.materials=structuredClone(initial.materials); data.questions=structuredClone(initial.questions); }
       }
       data.history = attemptsSnap.docs.map(d => { const a=d.data(); return { ...a, subunit:reviewedUnit(a,a.subunit), id:d.id, questionText:a.questionText || (q=>q&&plainText(q,q.text))(data.questions.find(q=>q.id===a.questionId)) || a.questionId || "" }; });
-      data.history.sort((a,b)=>(a.createdAt?.toMillis?.()||0)-(b.createdAt?.toMillis?.()||0)); cloudReady = true; renderStudent(); renderTeacher();
+      data.history.sort((a,b)=>(a.createdAt?.toMillis?.()||0)-(b.createdAt?.toMillis?.()||0)); cloudReady = !student; renderStudent(); renderTeacher();
       if (["teacher","admin"].includes(cloudRole)) setCloudStatus("ログイン中 · "+(cloudRole==="admin"?"管理者":"教員"));
       else setCloudStatus("生徒としてログイン中");
     } catch (e) { console.error("Firestore load failed",e); setCloudStatus("Firebase接続済み・データ権限を確認"); }
@@ -155,6 +175,7 @@
     $("question-material").innerHTML = data.materials.map(m => '<option value="' + escapeHTML(m.id) + '">' + escapeHTML(m.title) + '</option>').join("");
   }
   function startPractice(materialId) {
+    if (!cloudReady) return;
     reviewMode="normal";reviewTags.clear();
     activeMaterial = data.materials.find(m => m.id === materialId);
     activeQuestions = publishedQuestions(materialId);
@@ -176,10 +197,35 @@
     $("check-answer").classList.remove("hidden"); $("check-answer").disabled = true;
     $("next-question").classList.add("hidden");
   }
+  async function confirmPublishedQuestion(q) {
+    try {
+      const db = cloud();
+      const [material, question] = await Promise.all([
+        db.collection("mathPracticeMaterials").doc(q.materialId).get({source:"server"}),
+        db.collection("mathPracticeQuestions").doc(q.id).get({source:"server"}),
+      ]);
+      const fresh = question.data();
+      return material.data()?.published === true && fresh?.published === true &&
+        ["materialId","text","choices","answer","explanation","mathFormat"].every(
+          key => JSON.stringify(fresh[key]) === JSON.stringify(q[key]));
+    } catch {
+      return false;
+    }
+  }
   async function checkAnswer() {
-    if (selectedChoice === null || answered || (reviewMode==="daily5" && Date.now()>=dailyDeadline)) return;
+    if (!cloudReady || selectedChoice === null || answered || (reviewMode==="daily5" && Date.now()>=dailyDeadline)) return;
     answered = true;
-    const q = activeQuestions[activeIndex], correct = selectedChoice === Number(q.answer);
+    const q = activeQuestions[activeIndex], session = syncSession;
+    const available = await confirmPublishedQuestion(q);
+    if (session !== syncSession || activeQuestions[activeIndex] !== q ||
+        $("practice-view").classList.contains("hidden")) return;
+    if (!available) {
+      clearPractice();
+      show("student-view");
+      setCloudStatus("最新の公開状態を確認できません。教材を選び直してください");
+      return;
+    }
+    const correct = selectedChoice === Number(q.answer);
     const feedback = $("answer-feedback");
     feedback.className = "feedback " + (correct ? "correct" : "incorrect");
     feedback.innerHTML = '<strong>' + (correct ? "正解！" : "もう一歩！ 正解は " + "ABCD"[q.answer] + " です") + '</strong>' + richHTML(q, q.explanation || "解説はまだ登録されていません。");
@@ -194,7 +240,36 @@
     $("next-question").classList.remove("hidden");
   }
 
-  window.addEventListener("mathpractice-authenticated", async e=>{ cloudUser=e.detail.user; cloudRole=e.detail.viewRole==="student"?"student":e.detail.viewRole==="teacher"?"teacher":e.detail.profile.role; cloudReady=false; syncSession={chunks:new Map(),attempts:new Map(),cursor:null}; data={materials:[],questions:[],history:[]}; await loadCloudData(); if(cloudReady) show(cloudRole==="admin"?"teacher-view":cloudRole==="teacher"?"teacher-home-view":"student-view"); });
+  window.addEventListener("mathpractice-authenticated", async e=>{
+    stopPublicationWatch();
+    cloudUser=e.detail.user;
+    cloudRole=e.detail.viewRole==="student"?"student":e.detail.viewRole==="teacher"?"teacher":e.detail.profile.role;
+    cloudReady=false;
+    const session = syncSession={attempts:new Map(),cursor:null};
+    data={materials:[],questions:[],history:[]};
+    await loadCloudData();
+    if (session !== syncSession) return;
+    if (cloudRole === "student") {
+      show("student-view");
+      stopPublicationWatch = watchPublication(session);
+    } else if (cloudReady) show(cloudRole==="admin"?"teacher-view":"teacher-home-view");
+  });
+  window.addEventListener("offline", () => {
+    if (cloudRole !== "student" || !cloudUser) return;
+    stopPublicationWatch();
+    cloudReady=false;
+    data.materials=[]; data.questions=[];
+    clearPractice();
+    if (weeklyDialog.open) { weeklyClose(); weeklyDialog.replaceChildren(); }
+    if (!$("practice-view").classList.contains("hidden")) show("student-view");
+    renderStudent();
+  });
+  window.addEventListener("online", () => {
+    if (cloudRole === "student" && cloudUser) {
+      stopPublicationWatch();
+      stopPublicationWatch=watchPublication(syncSession);
+    }
+  });
   $("teacher-management-legacy")?.addEventListener("click",()=>{if(["teacher","admin"].includes(cloudRole)&&cloudReady){renderTeacher();show("teacher-view");}});
   $("teacher-preview")?.addEventListener("click",()=>{if(["teacher","admin"].includes(cloudRole)&&cloudReady){alert("生徒用としてトップから入り直すと演習を確認できます。");show("welcome-view");}});
   document.querySelectorAll("[data-back]").forEach(button => button.addEventListener("click", () => show("welcome-view")));
