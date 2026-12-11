@@ -4,6 +4,7 @@ on:
     paths:
       - 'learning-*.js'
       - 'app.js'
+      - 'index.html'
       - 'tests/**'
       - 'learning-migration.test.cjs'
       - '.github/workflows/learning-migration-test.yml'
