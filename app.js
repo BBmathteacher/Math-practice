@@ -15,22 +15,81 @@
   let reviewMode="normal", reviewTags=new Map();
   let cloudUser = null, cloudRole = "student", cloudReady = false;
   const cloud = () => window.mathPracticeFirebase?.db;
+  let questionBank = null, legacyQuestionsReady = false, legacyQuestionRequest = null;
+  let session = 0, practiceRequest = null;
+
   async function loadCloudData() {
-    const db = cloud(); if (!db || !cloudUser) return;
+    const db = cloud();
+    if (!db || !cloudUser) return;
+    const current = session;
+    const staff = ["teacher", "admin"].includes(cloudRole);
+    const bank = questionBank;
     try {
-      const materialQuery = ["teacher","admin"].includes(cloudRole) ? db.collection("mathPracticeMaterials") : db.collection("mathPracticeMaterials").where("published", "==", true);
-      const questionQuery = ["teacher","admin"].includes(cloudRole) ? db.collection("mathPracticeQuestions") : db.collection("mathPracticeQuestions").where("published", "==", true);
-      const [materialsSnap, questionsSnap, attemptsSnap] = await Promise.all([materialQuery.get(), questionQuery.get(), (["teacher","admin"].includes(cloudRole) ? db.collection("mathPracticeAttempts") : db.collection("mathPracticeAttempts").where("uid", "==", cloudUser.uid)).get()]);
-      {
-        data.materials = materialsSnap.docs.map(d => {const m={id:d.id,...d.data()};for(const k of ["dailyChallenge","unitTest"]){if(Array.isArray(m[k]?.units))m[k]={...m[k],units:[...new Set(m[k].units.map(textbookUnit))]};}return m;});
-        data.questions = questionsSnap.docs.map(d => {const q={id:d.id,...d.data()};return {...q,subunit:reviewedUnit(q,q.subunit)};});
-        if (!data.materials.length && !data.questions.length && cloudRole === "student") { data.materials=structuredClone(initial.materials); data.questions=structuredClone(initial.questions); }
+      const materials = db.collection("mathPracticeMaterials");
+      const attempts = db.collection("mathPracticeAttempts");
+      const [materialsSnap, attemptsSnap, index] = await Promise.all([
+        (staff ? materials : materials.where("published", "==", true)).get(),
+        (staff ? attempts : attempts.where("uid", "==", cloudUser.uid)).get(),
+        staff ? [] : bank.open().catch(() => null),
+      ]);
+      if (current !== session) return;
+      data.materials = materialsSnap.docs.map(d => {
+        const m = { id: d.id, ...d.data() };
+        for (const k of ["dailyChallenge", "unitTest"]) {
+          if (Array.isArray(m[k]?.units)) m[k] = { ...m[k], units: [...new Set(m[k].units.map(textbookUnit))] };
+        }
+        return m;
+      });
+      if (!staff) {
+        const visible = new Set(data.materials.map(m => m.id));
+        data.questions = (index || []).filter(q => visible.has(q.materialId)).map(q => ({ ...q, subunit: reviewedUnit(q, q.subunit) }));
       }
-      data.history = attemptsSnap.docs.map(d => { const a=d.data(); return { ...a, subunit:reviewedUnit(a,a.subunit), id:d.id, questionText:a.questionText || (q=>q&&plainText(q,q.text))(data.questions.find(q=>q.id===a.questionId)) || a.questionId || "" }; });
-      data.history.sort((a,b)=>(a.createdAt?.toMillis?.()||0)-(b.createdAt?.toMillis?.()||0)); cloudReady = true; renderStudent(); renderTeacher();
-      if (["teacher","admin"].includes(cloudRole)) setCloudStatus("ログイン中 · "+(cloudRole==="admin"?"管理者":"教員"));
-      else setCloudStatus("生徒としてログイン中");
-    } catch (e) { console.error("Firestore load failed",e); setCloudStatus("Firebase接続済み・データ権限を確認"); }
+      data.history = attemptsSnap.docs.map(d => {
+        const a = d.data();
+        return { ...a, subunit: reviewedUnit(a, a.subunit), id: d.id, questionText: String(a.questionText || a.problemNumber || a.questionId || "") };
+      });
+      data.history.sort((a,b)=>(a.createdAt?.toMillis?.()||0)-(b.createdAt?.toMillis?.()||0));
+      cloudReady = true;
+      renderStudent();
+      renderTeacher();
+      const status = staff ? "ログイン中 · " + (cloudRole === "admin" ? "管理者" : "教員") : "生徒としてログイン中";
+      setCloudStatus(index === null ? "問題目録を取得できません。再ログインしてお試しください。" : status);
+    } catch (e) {
+      if (current !== session) return;
+      console.error("Firestore load failed", e);
+      setCloudStatus("Firebase接続済み・データ権限を確認");
+    }
+  }
+
+  async function loadLegacyQuestions(refresh = false) {
+    if (!cloudReady || !["teacher", "admin"].includes(cloudRole)) return false;
+    if (legacyQuestionsReady && !refresh) return true;
+    if (legacyQuestionRequest) return legacyQuestionRequest;
+    const current = session;
+    const pending = cloud().collection("mathPracticeQuestions").get().then(snapshot => {
+      if (current !== session) return false;
+      data.questions = snapshot.docs.map(d => {
+        const q = { ...d.data(), id: d.id };
+        return { ...q, subunit: reviewedUnit(q, q.subunit) };
+      });
+      legacyQuestionsReady = true;
+      renderTeacher();
+      return true;
+    }).catch(() => {
+      if (current === session) alert("教材管理の問題一覧を取得できませんでした。");
+      return false;
+    }).finally(() => {
+      if (legacyQuestionRequest === pending) legacyQuestionRequest = null;
+    });
+    legacyQuestionRequest = pending;
+    return pending;
+  }
+
+  async function loadExerciseQuestions(rows) {
+    const current = session;
+    const questions = await questionBank.questions(rows.map(q => q.id));
+    if (current !== session || $("student-view").classList.contains("hidden")) return null;
+    return questions.map(q => ({ ...q, subunit: reviewedUnit(q, q.subunit) }));
   }
   function setCloudStatus(message) { const el=$("save-status"); if(el){el.textContent=message;el.dataset.state="connected";} }
   async function writeCloud(collection,id,payload) { const db=cloud(); if(!db||!cloudUser||!cloudReady)throw new Error("未接続"); await db.collection(collection).doc(id).set(payload,{merge:true}); setCloudStatus("Firebase保存済み"); }
@@ -89,12 +148,7 @@
     $("question-material").innerHTML = data.materials.map(m => '<option value="' + escapeHTML(m.id) + '">' + escapeHTML(m.title) + '</option>').join("");
   }
   function startPractice(materialId) {
-    reviewMode="normal";reviewTags.clear();
-    activeMaterial = data.materials.find(m => m.id === materialId);
-    activeQuestions = publishedQuestions(materialId);
-    activeIndex = 0; selectedChoice = null; answered = false;
-    if (!activeQuestions.length) return;
-    renderQuestion(); show("practice-view");
+    return startReview(shuffle07(publishedQuestions(materialId)), "normal");
   }
   function renderQuestion() {
     const q = activeQuestions[activeIndex];
@@ -128,8 +182,23 @@
     $("next-question").classList.remove("hidden");
   }
 
-  window.addEventListener("mathpractice-authenticated", async e=>{ cloudUser=e.detail.user; cloudRole=e.detail.viewRole==="student"?"student":e.detail.viewRole==="teacher"?"teacher":e.detail.profile.role; cloudReady=false; data={materials:[],questions:[],history:[]}; await loadCloudData(); if(cloudReady) show(cloudRole==="admin"?"teacher-view":cloudRole==="teacher"?"teacher-home-view":"student-view"); });
-  $("teacher-management-legacy")?.addEventListener("click",()=>{if(["teacher","admin"].includes(cloudRole)&&cloudReady){renderTeacher();show("teacher-view");}});
+  window.addEventListener("mathpractice-authenticated", async e => {
+    const current = ++session;
+    cloudUser = e.detail.user;
+    cloudRole = e.detail.viewRole === "student" ? "student" : e.detail.viewRole === "teacher" ? "teacher" : e.detail.profile.role;
+    cloudReady = false;
+    legacyQuestionsReady = false;
+    legacyQuestionRequest = null;
+    practiceRequest = null;
+    activeQuestions = [];
+    questionBank = cloudRole === "student" ? window.MathPracticeQuestionBank.create(new URL("question-bank/", document.baseURI)) : null;
+    data = { materials: [], questions: [], history: [] };
+    await loadCloudData();
+    if (current === session && cloudReady) show(cloudRole === "admin" ? "teacher-view" : cloudRole === "teacher" ? "teacher-home-view" : "student-view");
+  });
+  $("teacher-management-legacy")?.addEventListener("click", async () => {
+    if (await loadLegacyQuestions()) show("teacher-view");
+  });
   $("teacher-preview")?.addEventListener("click",()=>{if(["teacher","admin"].includes(cloudRole)&&cloudReady){alert("生徒用としてトップから入り直すと演習を確認できます。");show("welcome-view");}});
   document.querySelectorAll("[data-back]").forEach(button => button.addEventListener("click", () => show("welcome-view")));
   $("back-to-student").addEventListener("click", () => { renderStudent(); show("student-view"); });
@@ -146,7 +215,8 @@
     if (activeIndex + 1 < activeQuestions.length) { activeIndex++; renderQuestion(); }
     else { renderStudent(); show("student-view"); }
   });
-  document.querySelectorAll("[data-tab]").forEach(button => button.addEventListener("click", () => {
+  document.querySelectorAll("[data-tab]").forEach(button => button.addEventListener("click", async () => {
+    if (["materials", "questions", "reports"].includes(button.dataset.tab) && !await loadLegacyQuestions()) return;
     document.querySelectorAll("[data-tab]").forEach(b => b.classList.toggle("active", b === button));
     document.querySelectorAll(".teacher-tab").forEach(tab => tab.classList.add("hidden"));
     $("teacher-" + button.dataset.tab + "-tab").classList.remove("hidden");
@@ -208,7 +278,7 @@
       await writeCloud("mathPracticeMaterials",m.id,{published:value});
       alert("完了："+done+"問");
     }catch(e){alert("中断："+done+"問更新済み／"+e.message);}
-    finally{await loadCloudData();bulkOn.disabled=bulkOff.disabled=bulkMaterial.disabled=false;}
+    finally{await loadLegacyQuestions(true);bulkOn.disabled=bulkOff.disabled=bulkMaterial.disabled=false;}
   }
   bulkOn.onclick=()=>bulkPublish(true);bulkOff.onclick=()=>bulkPublish(false);
   const importButton=document.createElement("button");
@@ -231,8 +301,8 @@
         const batch=db.batch(); for(const q of pending.slice(i,i+100))batch.set(db.collection("mathPracticeQuestions").doc(q.id),firestoreSafe(q));
         await batch.commit(); saved+=pending.slice(i,i+100).length; importButton.textContent="登録中 "+saved+"/"+pending.length;
       }
-      await loadCloudData(); alert("登録完了: "+saved+"問／既存スキップ: "+(rows.length-pending.length)+"問");
-    }catch(e){alert("登録中断: "+e.message+"（今回登録済み "+saved+"問）");await loadCloudData();}
+      await loadLegacyQuestions(true); alert("登録完了: "+saved+"問／既存スキップ: "+(rows.length-pending.length)+"問");
+    }catch(e){alert("登録中断: "+e.message+"（今回登録済み "+saved+"問）");await loadLegacyQuestions(true);}
     finally{picker.value="";importButton.disabled=false;importButton.textContent="問題データ一括登録（JSON）";}
   };
   const curriculum={"数学Ⅰ":["数と式","集合と命題","二次関数","図形と計量","データの分析"],"数学Ⅱ":["式と証明","複素数と方程式","図形と方程式","三角関数","指数関数・対数関数","微分法と積分法"],"数学Ⅲ":["極限","微分法","積分法"],"数学A":["場合の数と確率","図形の性質","数学と人間の活動"],"数学B":["数列","統計的な推測","数学と社会生活"],"数学C":["ベクトル","平面上の曲線と複素数平面","数学的な表現の工夫"]};
@@ -284,7 +354,7 @@
     const base=()=>data.questions.filter(q=>mats().some(m=>m.id===q.materialId)&&(teacher||q.published));
     const key=q=>JSON.stringify([q.section||"未分類",q.subunit||"未分類"]);
     function selected(){const keys=new Set([...f("units").querySelectorAll("input:checked")].map(x=>x.value));return base().filter(q=>keys.has(key(q)));}
-    function candidates(){const qs=selected();return teacher?qs:qs.filter(q=>["類題","variant"].includes(q.kind));}
+    function candidates(){const qs=selected();return teacher?qs:qs.filter(q=>["類題","variant","演習"].includes(q.kind));}
     function status(){f("status").textContent="対象 "+candidates().length+"問";}
     function units(){const keys=[...new Set(base().map(key))];f("units").innerHTML=keys.map(k=>{const [sec,u]=JSON.parse(k);return '<label><input type="checkbox" checked value="'+escapeHTML(k)+'"> '+escapeHTML(sec+" / "+u)+'</label>';}).join("")||"登録済みの対象問題がありません";status();}
     function chapters(){f("chapter").innerHTML=opts([...new Set([...curriculum[f("subject").value],...data.materials.filter(m=>normalizeSubject(m.subject||m.unit)===f("subject").value).map(chapterOf)])]);units();}
@@ -300,9 +370,17 @@
     root.addEventListener("input",status);
     f("all").onclick=()=>{const boxes=[...f("units").querySelectorAll("input")],check=!boxes.every(b=>b.checked);boxes.forEach(b=>b.checked=check);status();remember();};
     if(teacher){
-      async function publish(value){if(!["teacher","admin"].includes(cloudRole)||!cloudReady)return;const qs=selected();if(!qs.length||!confirm(qs.length+"問を"+(value?"公開":"非公開")+"にしますか？"))return;let done=0;f("publish").disabled=f("unpublish").disabled=true;try{const db=cloud();for(let i=0;i<qs.length;i+=100){const batch=db.batch();for(const q of qs.slice(i,i+100))batch.update(db.collection("mathPracticeQuestions").doc(q.id),{published:value});await batch.commit();done+=qs.slice(i,i+100).length;f("status").textContent=done+"/"+qs.length;}for(const m of mats()){const ids=new Set(qs.map(q=>q.id));const any=data.questions.some(q=>q.materialId===m.id&&(ids.has(q.id)?value:q.published));await writeCloud("mathPracticeMaterials",m.id,{published:any});}alert("更新完了 "+done+"問");}catch(e){alert("中断: "+done+"問更新済み / "+e.message);}finally{await loadCloudData();}}
+      async function publish(value){if(!["teacher","admin"].includes(cloudRole)||!cloudReady)return;const qs=selected();if(!qs.length||!confirm(qs.length+"問を"+(value?"公開":"非公開")+"にしますか？"))return;let done=0;f("publish").disabled=f("unpublish").disabled=true;try{const db=cloud();for(let i=0;i<qs.length;i+=100){const batch=db.batch();for(const q of qs.slice(i,i+100))batch.update(db.collection("mathPracticeQuestions").doc(q.id),{published:value});await batch.commit();done+=qs.slice(i,i+100).length;f("status").textContent=done+"/"+qs.length;}for(const m of mats()){const ids=new Set(qs.map(q=>q.id));const any=data.questions.some(q=>q.materialId===m.id&&(ids.has(q.id)?value:q.published));await writeCloud("mathPracticeMaterials",m.id,{published:any});}alert("更新完了 "+done+"問");}catch(e){alert("中断: "+done+"問更新済み / "+e.message);}finally{await loadLegacyQuestions(true);}}
       f("publish").onclick=()=>publish(true);f("unpublish").onclick=()=>publish(false);
-    }else f("start").onclick=()=>{if(!cloudReady||cloudRole!=="student")return;let qs=candidates();if(!qs.length)return alert("対象問題がありません");for(let i=qs.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[qs[i],qs[j]]=[qs[j],qs[i]];}if(f("count").value!=="全問")qs=qs.slice(0,Number(f("count").value));reviewMode="normal";reviewTags.clear();activeQuestions=qs;activeIndex=0;activeMaterial=data.materials.find(m=>m.id===qs[0].materialId);renderQuestion();show("practice-view");};
+    } else f("start").onclick = async () => {
+      const rows = shuffle07(candidates());
+      if (!rows.length) return alert("対象問題がありません");
+      const count = f("count").value;
+      const button = f("start");
+      button.disabled = true;
+      try { await startReview(count === "全問" ? rows : rows.slice(0, Number(count)), "normal"); }
+      finally { button.disabled = false; }
+    };
   }
   const renderTeacher04=renderTeacher,renderStudent04=renderStudent;
   renderTeacher=function(){renderTeacher04();if(["teacher","admin"].includes(cloudRole))setupRange(bulk,true);};
@@ -322,7 +400,29 @@
     const retry=[...latest.values()].filter(h=>h.date===today()&&!h.correct).map(h=>byId.get(h.questionId)).filter(Boolean);
     return {spaced,tags,retry,pending};
   }
-  function startReview(qs,mode,tags){if(!cloudReady||cloudRole!=="student"||!qs.length)return;reviewMode=mode;reviewTags=tags||new Map();activeQuestions=qs;activeIndex=0;activeMaterial=data.materials.find(m=>m.id===qs[0].materialId);renderQuestion();show("practice-view");}
+  async function startReview(rows, mode, tags) {
+    if (!cloudReady || cloudRole !== "student" || !rows.length || practiceRequest) return false;
+    const current = session;
+    const request = loadExerciseQuestions(rows);
+    practiceRequest = request;
+    try {
+      const questions = await request;
+      if (!questions) return false;
+      reviewMode = mode;
+      reviewTags = tags || new Map();
+      activeQuestions = questions;
+      activeIndex = 0;
+      activeMaterial = data.materials.find(m => m.id === questions[0].materialId);
+      renderQuestion();
+      show("practice-view");
+      return true;
+    } catch {
+      if (current === session) alert("問題を取得できませんでした。接続を確認してもう一度お試しください。");
+      return false;
+    } finally {
+      if (practiceRequest === request) practiceRequest = null;
+    }
+  }
   function renderReviews(){const q=reviewQueues();for(const [name,rows,mode] of [["間隔反復トレーニング",q.spaced,"spaced"],["今日の解き直し",q.retry,"retry"]]){const card=reviewCard(name);if(!card)continue;card.querySelector(".material-tag").textContent=rows.length?"未実施 "+rows.length+"問":"対象なし";const b=card.querySelector("button");b.disabled=!rows.length;b.textContent=rows.length?"取り組む":"対象なし";b.onclick=()=>startReview(rows,mode,mode==="spaced"?q.tags:null);}}
   const rt05=renderTeacher,rs05=renderStudent;renderTeacher=function(){rt05();};renderStudent=function(){rs05();if(cloudRole==="student")renderReviews();};
   let dailyDeadline=0,dailyTimer=null;
@@ -338,7 +438,7 @@
   function dailyOptions(){return data.materials.filter(m=>m.published&&m.dailyChallenge?.enabled).map(m=>({m,qs:publishedQuestions(m.id).filter(q=>m.dailyChallenge.units.includes(q.subunit||"未分類"))})).filter(x=>x.qs.length);}
   function stopDaily(){clearInterval(dailyTimer);dailyTimer=null;clock.hidden=true;dailyDeadline=0;}
   function tickDaily(){if(reviewMode!=="daily5"||$("practice-view").classList.contains("hidden")){stopDaily();return;}const left=Math.max(0,Math.ceil((dailyDeadline-Date.now())/1000));clock.textContent="残り "+Math.floor(left/60)+":"+String(left%60).padStart(2,"0");if(!left){stopDaily();reviewMode="normal";show("student-view");renderStudent();alert("5分経過！ 保存済みの回答は学習履歴に残ります。");}}
-  function renderDaily(){const card=reviewCard("授業前5分チャレンジ");if(!card)return;const options=dailyOptions(),done=new Set(data.history.filter(h=>h.uid===cloudUser?.uid&&h.date===today()&&h.practiceMode==="daily5").map(h=>h.materialId));const available=options.filter(x=>!done.has(x.m.id));const b=card.querySelector("button");card.querySelector(".material-tag").textContent=available.length?"最大5分":options.length?"取り組み済み":"未配信";b.disabled=!available.length;b.textContent=available.length?"チャレンジ開始":options.length?"取り組み済み":"未配信";b.onclick=()=>{if(!cloudReady||cloudRole!=="student")return;const x=available.length===1?available[0]:available[Number(prompt(available.map((x,i)=>(i+1)+": "+x.m.title).join("\\n")))-1];if(!x)return;const qs=x.qs.slice();for(let i=qs.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[qs[i],qs[j]]=[qs[j],qs[i]];}stopDaily();dailyDeadline=Date.now()+300000;startReview(qs.slice(0,x.m.dailyChallenge.count),"daily5");clock.hidden=false;tickDaily();dailyTimer=setInterval(tickDaily,250);};}
+  function renderDaily(){const card=reviewCard("授業前5分チャレンジ");if(!card)return;const options=dailyOptions(),done=new Set(data.history.filter(h=>h.uid===cloudUser?.uid&&h.date===today()&&h.practiceMode==="daily5").map(h=>h.materialId));const available=options.filter(x=>!done.has(x.m.id));const b=card.querySelector("button");card.querySelector(".material-tag").textContent=available.length?"最大5分":options.length?"取り組み済み":"未配信";b.disabled=!available.length;b.textContent=available.length?"チャレンジ開始":options.length?"取り組み済み":"未配信";b.onclick=async()=>{if(!cloudReady||cloudRole!=="student")return;const x=available.length===1?available[0]:available[Number(prompt(available.map((x,i)=>(i+1)+": "+x.m.title).join("\\n")))-1];if(!x)return;const qs=x.qs.slice();for(let i=qs.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[qs[i],qs[j]]=[qs[j],qs[i]];}if(!await startReview(qs.slice(0,x.m.dailyChallenge.count),"daily5"))return;stopDaily();dailyDeadline=Date.now()+300000;clock.hidden=false;tickDaily();dailyTimer=setInterval(tickDaily,250);};}
   const rt06=renderTeacher,rs06=renderStudent,show06=show;
   renderTeacher=function(){rt06();if(["teacher","admin"].includes(cloudRole))dailySettings();};
   renderStudent=function(){rs06();if(cloudRole==="student")renderDaily();};
@@ -424,9 +524,10 @@
   weeklyDialog.addEventListener("cancel",()=>clearInterval(weeklyTimer));
   const weeklyRead=()=>{try{return JSON.parse(localStorage.getItem(weeklyKey)||"null");}catch{return null;}};
   const weeklyShuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
-  const weeklyOpen=()=>{
+  const weeklyOpen=async()=>{
     if(!cloudReady)return alert("データ読み込み後に開いてください");
     const teacher=cloudRole!=="student";
+    if(teacher&&!await loadLegacyQuestions())return;
     weeklyDialog.innerHTML='<h2>Weekly Challenge</h2><p>教員設定・お試しクラス配信（生徒側受信は準備中）</p><button data-close>閉じる</button><div data-body></div>';
     weeklyDialog.querySelector("[data-close]").onclick=weeklyClose;
     const body=weeklyDialog.querySelector("[data-body]");
@@ -455,12 +556,19 @@
         const rank=body.querySelector("[data-rank]");
         const renderRank=hr=>{rank.replaceChildren();for(const mode of ["クラスランキング","配信ランキング"]){const h=document.createElement("h3");h.textContent=mode;rank.append(h);const rows=cfg.records.filter(x=>mode==="配信ランキング"||x.hr.slice(0,2)===hr.slice(0,2)).sort((a,b)=>b.score-a.score||a.ms-b.ms).slice(0,10);rows.forEach((x,i)=>{const p=document.createElement("p");p.textContent=(i+1)+"位 "+x.hr+" "+x.nick+" "+x.score+"問 / "+(x.ms/1000).toFixed(2)+"秒";rank.append(p);});}};
         const no=body.querySelector("[data-no]");no.oninput=()=>renderRank(no.value);renderRank("");
-        body.querySelector("[data-go]").onclick=()=>{
+        body.querySelector("[data-go]").onclick=async event=>{
           const hr=no.value.trim(),day=today()+"_"+hr;
           if(!/^\d{4}$/.test(hr)||!cfg.hrs.includes(hr.slice(0,2)))return alert("配信対象の4桁HRNOを入力してください");
           if(cfg.days.includes(day))return alert("本日は挑戦済みです");
-          const qs=weeklyShuffle(cfg.families.map(ids=>weeklyShuffle(ids).map(id=>data.questions.find(q=>q.id===id&&q.published)).find(Boolean)));
-          if(qs.some(q=>!q))return alert("公開問題が不足しています");
+          const rows=weeklyShuffle(cfg.families.map(ids=>weeklyShuffle(ids).map(id=>data.questions.find(q=>q.id===id&&q.published)).find(Boolean)));
+          if(!rows.length||rows.some(q=>!q))return alert("公開問題が不足しています");
+          const button=event.currentTarget;
+          button.disabled=true;
+          let qs;
+          try { qs=await loadExerciseQuestions(rows); }
+          catch { alert("問題を取得できませんでした。"); }
+          finally { button.disabled=false; }
+          if(!qs||!weeklyDialog.open||!body.contains(button))return;
           cfg.days.push(day);localStorage.setItem(weeklyKey,JSON.stringify(cfg));
           let i=0,score=0,ms=0,shown=0,done=false,deadline=Date.now()+cfg.min*60000;
           const finish=()=>{if(done)return;done=true;clearInterval(weeklyTimer);body.replaceChildren();const h=document.createElement("h2");h.textContent=score+" / "+cfg.n+"問正解";body.append(h);const p=document.createElement("p");p.textContent="正答所要時間 "+(ms/1000).toFixed(2)+"秒";body.append(p);const old=cfg.records.find(x=>x.hr===hr);if(!old||score>old.score||(score===old.score&&ms<old.ms)){const row={hr,score,ms,nick:old?.nick||""};cfg.records=cfg.records.filter(x=>x.hr!==hr);cfg.records.push(row);const top=xs=>[...xs].sort((a,b)=>b.score-a.score||a.ms-b.ms).slice(0,10).includes(row);if(top(cfg.records)||top(cfg.records.filter(x=>x.hr.slice(0,2)===hr.slice(0,2))))row.nick=(prompt("ランクイン！ ニックネーム",row.nick)||"").trim().slice(0,24);localStorage.setItem(weeklyKey,JSON.stringify(cfg));}body.append(rank);renderRank(hr);};

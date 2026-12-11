@@ -1,6 +1,9 @@
 # CHANGELOG — Math Practice
 
 ## Unreleased
+- ログイン時は問題目録のみを取得し、演習開始時に必要な単元JSONを取得。内容ハッシュで端末キャッシュを再利用
+- 合成データで既存演習・問題報告・学習カルテのブラウザE2Eを検証し、通信量を記録
+- 既存教材の公開・検証・承認をID照合する集計器と、承認済み配信パッケージの単元別出力を追加
 - 承認済み類題に限定した単元別JSON生成、数式形式の保持、問題ID・ハッシュの検証を追加
 - 共通開発管理ファイル（devcore.json・AGENTS.md・CLAUDE.md・HANDOVER.md・ROADMAP.md・CHANGELOG.md）を追加
 

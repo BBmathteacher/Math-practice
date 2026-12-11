@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict");
 const crypto = require("node:crypto");
 const test = require("node:test");
-const { build } = require("../question-bank-build.cjs");
+const { build, buildDelivery } = require("../question-bank-build.cjs");
 
 const variant = (id, extra = {}) => ({
   id, materialId: "drill", subject: "数学Ⅱ", chapter: "式と証明", section: "式と計算",
@@ -41,4 +41,23 @@ test("missing, duplicated, unpublished, original, and malformed approvals fail t
   assert.throws(() => build([variant("v1", { published: false })], ["v1"]), /Ineligible/);
   assert.throws(() => build([variant("v1", { kind: "原題" })], ["v1"]), /Ineligible/);
   assert.throws(() => build([variant("v1", { choices: [{ private: true }, "a", "b", "c"] })], ["v1"]), /Invalid/);
+});
+
+test("approved delivery packages can release selected variants and standalone exercises", () => {
+  const classification = { subject: "数学Ⅱ", chapter: "式と証明", section: "式と計算", subunit: "整式の除法" };
+  const delivery = {
+    schemaVersion: 2,
+    materials: [{ id: "drill", title: "Drill", subject: "数学Ⅱ" }],
+    originals: [{ id: "1", materialId: "drill" }],
+    questions: [
+      { ...variant("v1"), classification },
+      { ...variant("e1", { kind: "演習", originalId: null }), classification },
+      { ...variant("held"), classification },
+    ],
+  };
+  const output = Object.values(buildDelivery(delivery, ["e1", "v1"]).files).flatMap(JSON.parse);
+  assert.deepEqual(output.map(q => q.id).sort(), ["e1", "v1"]);
+  assert.deepEqual(output.map(q => q.kind).sort(), ["演習", "類題"]);
+  assert.equal(output.find(q => q.id === "v1").originalId, "1");
+  assert.ok(output.every(q => !Object.hasOwn(q, "sourceJson")));
 });

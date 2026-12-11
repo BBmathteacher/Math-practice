@@ -2,6 +2,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
+const { checkImport } = require("./import-check.js");
 
 const publicFields = [
   "id", "materialId", "subject", "chapter", "section", "subunit", "originalId",
@@ -9,6 +10,7 @@ const publicFields = [
 ];
 const requiredStrings = ["subject", "materialId", "subunit", "text"];
 const optionalStrings = ["chapter", "section", "originalId", "problemNumber", "explanation"];
+const variantKinds = new Set(["類題", "variant"]);
 const nonempty = value => typeof value === "string" && Boolean(value.trim());
 const byId = (a, b) => (a.id < b.id ? -1 : Number(a.id > b.id));
 
@@ -24,7 +26,8 @@ function build(rows, approvedIds) {
   for (const q of rows) {
     if (!approved.has(q?.id)) continue;
     if (seen.has(q.id)) throw Error("Duplicate exported question ID: " + q.id);
-    if (q.published !== true || q.kind !== "類題") throw Error("Ineligible approved question: " + q.id);
+    const eligibleKind = variantKinds.has(q.kind) || (q.kind === "演習" && q.originalId == null);
+    if (q.published !== true || !eligibleKind) throw Error("Ineligible approved question: " + q.id);
     if (!requiredStrings.every(key => nonempty(q[key])) ||
         !optionalStrings.every(key => q[key] == null || typeof q[key] === "string") ||
         ![undefined, null, "texlite1"].includes(q.mathFormat) ||
@@ -51,22 +54,34 @@ function build(rows, approvedIds) {
     const sha256 = crypto.createHash("sha256").update(body).digest("hex");
     const file = sha256 + ".json";
     files[file] = body;
-    units.push({ key: JSON.parse(key), file, count: questions.length, sha256 });
+    units.push({
+      key: JSON.parse(key), file, count: questions.length, sha256,
+      items: questions.map(q => [q.id, q.originalId ?? null, q.problemNumber ?? null, q.kind]),
+    });
   }
-  return { manifest: { schemaVersion: 1, count: seen.size, units }, files };
+  return { manifest: { schemaVersion: 2, count: seen.size, units }, files };
+}
+
+// Input comes from the private, approved-only delivery export. Public release still needs its own ID list.
+function buildDelivery(packageData, approvedIds) {
+  const { rows } = checkImport(packageData);
+  return build(rows.map(row => ({ ...row, published: true })), approvedIds);
 }
 
 if (require.main === module) {
-  const [input, approvals, out] = process.argv.slice(2);
+  const args = process.argv.slice(2);
+  const delivery = args[0] === "--delivery";
+  const [input, approvals, out] = delivery ? args.slice(1) : args;
   if (!input || !approvals || !out) {
-    throw Error("Usage: node question-bank-build.cjs export.json approved-ids.json new-output-directory");
+    throw Error("Usage: node question-bank-build.cjs [--delivery] input.json approved-ids.json new-output-directory");
   }
   const readJson = file => JSON.parse(fs.readFileSync(file, "utf8"));
-  const result = build(readJson(input), readJson(approvals));
+  const buildBank = delivery ? buildDelivery : build;
+  const result = buildBank(readJson(input), readJson(approvals));
   fs.mkdirSync(out);
   for (const [name, body] of Object.entries(result.files)) fs.writeFileSync(path.join(out, name), body);
   fs.writeFileSync(path.join(out, "manifest.json"), JSON.stringify(result.manifest, null, 2));
-  console.log(result.manifest.count + " approved variants");
+  console.log(result.manifest.count + " approved questions");
 }
 
-module.exports = { build };
+module.exports = { build, buildDelivery };
