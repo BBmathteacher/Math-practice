@@ -1,5 +1,10 @@
 # CHANGELOG — Math Practice
 
+## 共用環境の移行準備（2026-12-11）
+
+- 現行UIを保った学習履歴のセッション内増分同期と公開カタログ差分取得。
+- カタログ取得はオプトインです。最新の公開・非公開操作と候補カタログの更新を揃えてから有効化してください。
+
 ## Unreleased
 - 共通開発管理ファイル（devcore.json・AGENTS.md・CLAUDE.md・HANDOVER.md・ROADMAP.md・CHANGELOG.md）を追加
 

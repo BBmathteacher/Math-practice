@@ -10,7 +10,7 @@ function build(rows){
   if(!Array.isArray(q.choices)||q.choices.length!==4||!Number.isInteger(q.answer)||q.answer<0||q.answer>3||!q.subject||!q.materialId||!q.subunit)throw Error("Invalid published question: "+q.id);
   const key=JSON.stringify([q.subject,q.materialId,q.chapter||"",q.section||"",q.subunit]);
   if(!groups.has(key))groups.set(key,[]);
-  const clean={};for(const k of ["id","materialId","subject","chapter","section","subunit","originalId","problemNumber","kind","text","choices","answer","explanation","published","sourceJson"])if(q[k]!==undefined)clean[k]=q[k];
+  const clean={};for(const k of ["id","materialId","subject","chapter","section","subunit","originalId","problemNumber","kind","text","choices","answer","explanation","published","mathFormat"])if(q[k]!==undefined)clean[k]=q[k];
   groups.get(key).push(clean);
  }
  const files={},units=[];

@@ -15,12 +15,78 @@
   let reviewMode="normal", reviewTags=new Map();
   let cloudUser = null, cloudRole = "student", cloudReady = false;
   const cloud = () => window.mathPracticeFirebase?.db;
+  let syncSession = {chunks:new Map(), attempts:new Map(), cursor:null};
+  async function readCatalog(db, session, fallback) {
+    // Deployment enables this only when the published index is maintained by the publishing flow.
+    if (window.MATH_PRACTICE_ENABLE_FIRESTORE_CATALOG === true) {
+      try {
+        const snapshot = await db.collection("mathPracticeCatalogIndex").doc("current").get({source:"server"});
+        const index = snapshot.data();
+        if (!snapshot.exists || index?.published !== true || !Number.isInteger(index.count) ||
+            !index.chunks || Array.isArray(index.chunks) || typeof index.chunks !== "object") throw Error("catalog index");
+        const chunks = new Map();
+        const seen = new Set(), docs = [];
+        for (const [id, hash] of Object.entries(index.chunks)) {
+          if (!/^[a-zA-Z0-9_-]{1,120}$/.test(id) || typeof hash !== "string" || !hash) throw Error("catalog reference");
+          const cached = session.chunks.get(id);
+          const chunk = cached?.hash === hash ? cached :
+            (await db.collection("mathPracticeCatalog").doc(id).get({source:"server"})).data();
+          if (chunk?.published !== true || chunk.hash !== hash || !Array.isArray(chunk.questions) ||
+              chunk.count !== chunk.questions.length) throw Error("catalog chunk");
+          for (const q of chunk.questions) {
+            if (q.published !== true || typeof q.id !== "string" || !q.id || seen.has(q.id) ||
+                Object.hasOwn(q, "sourceJson")) throw Error("catalog question");
+            seen.add(q.id);
+            docs.push({id:q.id, data:() => q});
+          }
+          chunks.set(id, chunk);
+        }
+        if (seen.size !== index.count) throw Error("catalog count");
+        session.chunks = chunks;
+        return {docs};
+      } catch (e) {
+        session.chunks.clear();
+      }
+    }
+    return fallback.get({source:"server"});
+  }
+
+  async function readAttempts(query, session) {
+    if (session.cursor) {
+      try {
+        return {snapshot:await query.where("createdAt", ">=", session.cursor).get({source:"server"}), incremental:true};
+      } catch (e) {
+        // The composite index may still be deploying.
+      }
+    }
+    return {snapshot:await query.get({source:"server"}), incremental:false};
+  }
+
   async function loadCloudData() {
     const db = cloud(); if (!db || !cloudUser) return;
     try {
       const materialQuery = ["teacher","admin"].includes(cloudRole) ? db.collection("mathPracticeMaterials") : db.collection("mathPracticeMaterials").where("published", "==", true);
       const questionQuery = ["teacher","admin"].includes(cloudRole) ? db.collection("mathPracticeQuestions") : db.collection("mathPracticeQuestions").where("published", "==", true);
-      const [materialsSnap, questionsSnap, attemptsSnap] = await Promise.all([materialQuery.get(), questionQuery.get(), (["teacher","admin"].includes(cloudRole) ? db.collection("mathPracticeAttempts") : db.collection("mathPracticeAttempts").where("uid", "==", cloudUser.uid)).get()]);
+      const session = syncSession, student = cloudRole === "student";
+      const attemptQuery = db.collection("mathPracticeAttempts");
+      const [materialsSnap, questionsSnap, attemptResult] = await Promise.all([
+        materialQuery.get(),
+        student ? readCatalog(db, session, questionQuery) : questionQuery.get(),
+        readAttempts(student ? attemptQuery.where("uid", "==", cloudUser.uid) : attemptQuery, session),
+      ]);
+      if (session !== syncSession) return;
+      const attemptRows = attemptResult.incremental ? new Map(session.attempts) : new Map();
+      let cursor = attemptResult.incremental ? session.cursor : null;
+      for (const doc of attemptResult.snapshot.docs) {
+        const attempt = doc.data();
+        attemptRows.set(doc.id, {id:doc.id, data:() => attempt});
+        const stamp = attempt.createdAt;
+        if (stamp && typeof stamp.toMillis === "function" &&
+            (!cursor || stamp.seconds > cursor.seconds || (stamp.seconds === cursor.seconds && stamp.nanoseconds > cursor.nanoseconds))) cursor = stamp;
+      }
+      session.attempts = attemptRows;
+      session.cursor = cursor;
+      const attemptsSnap = {docs:[...attemptRows.values()]};
       {
         data.materials = materialsSnap.docs.map(d => {const m={id:d.id,...d.data()};for(const k of ["dailyChallenge","unitTest"]){if(Array.isArray(m[k]?.units))m[k]={...m[k],units:[...new Set(m[k].units.map(textbookUnit))]};}return m;});
         data.questions = questionsSnap.docs.map(d => {const q={id:d.id,...d.data()};return {...q,subunit:reviewedUnit(q,q.subunit)};});
@@ -128,7 +194,7 @@
     $("next-question").classList.remove("hidden");
   }
 
-  window.addEventListener("mathpractice-authenticated", async e=>{ cloudUser=e.detail.user; cloudRole=e.detail.viewRole==="student"?"student":e.detail.viewRole==="teacher"?"teacher":e.detail.profile.role; cloudReady=false; data={materials:[],questions:[],history:[]}; await loadCloudData(); if(cloudReady) show(cloudRole==="admin"?"teacher-view":cloudRole==="teacher"?"teacher-home-view":"student-view"); });
+  window.addEventListener("mathpractice-authenticated", async e=>{ cloudUser=e.detail.user; cloudRole=e.detail.viewRole==="student"?"student":e.detail.viewRole==="teacher"?"teacher":e.detail.profile.role; cloudReady=false; syncSession={chunks:new Map(),attempts:new Map(),cursor:null}; data={materials:[],questions:[],history:[]}; await loadCloudData(); if(cloudReady) show(cloudRole==="admin"?"teacher-view":cloudRole==="teacher"?"teacher-home-view":"student-view"); });
   $("teacher-management-legacy")?.addEventListener("click",()=>{if(["teacher","admin"].includes(cloudRole)&&cloudReady){renderTeacher();show("teacher-view");}});
   $("teacher-preview")?.addEventListener("click",()=>{if(["teacher","admin"].includes(cloudRole)&&cloudReady){alert("生徒用としてトップから入り直すと演習を確認できます。");show("welcome-view");}});
   document.querySelectorAll("[data-back]").forEach(button => button.addEventListener("click", () => show("welcome-view")));
