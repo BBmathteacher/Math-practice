@@ -25,7 +25,7 @@ const payload = {schemaVersion: 2, generatedBy: "bb-quantum",
   questions: [{id: "fixture-question", materialId: "fixture-material", originalId: "fixture", kind: "原題",
     text: "1 + 1", choices: ["1","2","3","4"], answer: 1, explanation: "synthetic",
     classification: {subject: "数学Ⅱ", chapter: "検証", section: "検証", subunit: "検証"},
-    source: {system: "bb-quantum", verification: "pass", approvalId: "approval-1", contentHash: "a".repeat(64)}}]};
+    source: {system: "bb-quantum", verification: "pass", approvalId: 1, contentHash: "a".repeat(64)}}]};
 const draft = db.collection("mathPracticeQuestions").doc("fixture-question");
 const material = db.collection("mathPracticeMaterials").doc("fixture-material");
 const trust = db.collection("publicationTrust").doc("key-1");
@@ -64,7 +64,7 @@ before(async () => {
   [token, student] = await Promise.all([account("teacher@example.invalid","teacher"), account("student@example.invalid","student")]);
   await trust.set({status:"active", publicKey: keys.publicKey.export({type:"spki",format:"pem"})});
   await stageApproval(db, signed, {
-    digest, issuedAt: new Date().toISOString(), questions: [{id:"fixture-question", approvalId:"approval-1", contentHash:"a".repeat(64)}]
+    digest, issuedAt: new Date().toISOString(), questions: [{id:"fixture-question", approvalId:1, contentHash:"a".repeat(64)}]
   });
   await Promise.all([draft.set(checkImport(payload).rows[0]), material.set({
     title:"Synthetic", unit:"数学Ⅱ", subject:"数学Ⅱ", chapter:"検証", published:false

@@ -5,6 +5,8 @@ const ID = /^[A-Za-z0-9_()-]{1,100}$/;
 const HEX = /^[a-f0-9]{64}$/;
 const MAX_BYTES = 512 * 1024;
 const MAX_ROWS = 50;
+const validApprovalId = value => (Number.isSafeInteger(value) && value > 0)
+  || (typeof value === "string" && ID.test(value));
 
 class PublicationError extends Error {
   constructor(code) { super(code); this.code = code; }
@@ -47,7 +49,7 @@ function verifyPackage(envelope, keys) {
     && Array.isArray(payload.materials) && payload.materials.length <= MAX_ROWS, "bad_payload");
   requireCondition(payload.questions.every(row => row && ID.test(row.id)
     && row.source?.system === "bb-quantum" && row.source.verification === "pass"
-    && typeof row.source.approvalId === "string" && ID.test(row.source.approvalId)
+    && validApprovalId(row.source.approvalId)
     && typeof row.source.contentHash === "string" && HEX.test(row.source.contentHash)), "unapproved");
 
   let checked;
