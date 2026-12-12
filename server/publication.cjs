@@ -76,7 +76,13 @@ function canonical(value) {
 }
 
 function equivalent(left, right) {
-  const content = ({published, ...rest}) => JSON.stringify(canonical(rest));
+  const content = ({published, ...rest}) => {
+    if (typeof rest.sourceJson === "string") {
+      try { rest.sourceJson = JSON.parse(rest.sourceJson); }
+      catch { throw new PublicationError("content_changed"); }
+    }
+    return JSON.stringify(canonical(rest));
+  };
   return content(left) === content(right);
 }
 

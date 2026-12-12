@@ -124,6 +124,9 @@ test("client flags and direct writes cannot publish or create trust", async () =
   assert.equal((await request(signed,null)).status,401);
 });
 test("signed approved package publishes once", async () => {
+  // The original draft importer and canonical signing can order source keys differently.
+  const source = payload.questions[0].source;
+  await draft.update({sourceJson:JSON.stringify(Object.fromEntries(Object.entries(source).reverse()))});
   const results = await Promise.all([request(signed),request(signed)]);
   assert.deepEqual(results.map(x=>x.status),[200,200]);
   assert.equal(results.reduce((n,x)=>n+x.published,0),1);
