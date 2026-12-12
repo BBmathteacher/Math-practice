@@ -1,0 +1,29 @@
+name: Trusted publication emulator
+on:
+  pull_request:
+    paths:
+      - 'server/**'
+      - 'tests/publication-emulator.test.cjs'
+      - 'firebase.publication-emulator.json'
+      - 'firestore.rules'
+      - 'import-check.js'
+      - '.github/workflows/publication-emulator.yml'
+permissions:
+  contents: read
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm install --no-audit --no-fund --prefix "$RUNNER_TEMP/publication" firebase-tools@14.27.0 firebase-admin@13.6.0
+      - run: |
+          export NODE_PATH="$RUNNER_TEMP/publication/node_modules"
+          "$NODE_PATH/.bin/firebase" emulators:exec --config firebase.publication-emulator.json --project demo-bb-publication --only auth,firestore "node --test $(pwd)/tests/publication-emulator.test.cjs"

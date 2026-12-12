@@ -221,6 +221,18 @@
     importButton.disabled=true; let saved=0;
     try{
       const payload=JSON.parse(await picker.files[0].text());
+      if(payload?.format==="bb-quantum-signed-v1"){
+        if(!confirm("署名済み教材を公開します。サーバーで署名と承認を確認します。続けますか？"))return;
+        const idToken=await cloudUser.getIdToken();
+        const response=await fetch("/api/publication",{method:"POST",
+          headers:{"Content-Type":"application/json",Authorization:"Bearer "+idToken},
+          body:JSON.stringify(payload)});
+        const result=await response.json();
+        if(!response.ok)throw Error("公開条件を満たしていません（"+(result.error||"publication_failed")+"）");
+        await loadCloudData();
+        alert("公開完了: "+result.published+"問");
+        return;
+      }
       const checked=window.MathPracticeImport.checkImport(payload,{questions:data.questions,materials:data.materials});
       const rows=checked.rows.map(q=>q.materialId==="qs035-probability"?{...q,subunit:reviewedUnit(q,q.subunit)}:q);
       if(!confirm(rows.length+"問を非公開で登録します。既存IDは上書きせずスキップします。続行しますか？"))return;

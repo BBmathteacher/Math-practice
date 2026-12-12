@@ -12,6 +12,31 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "teacher";
     }
 
+    // The trusted publication service writes through Admin SDK. Client writes
+    // may save drafts or hide a published record without changing its content.
+    function maySaveDraft() {
+      return isTeacher() && request.resource.data.published == false;
+    }
+
+    function mayUpdateDraft() {
+      return maySaveDraft() && (
+        resource.data.get('published', false) == false ||
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['published'])
+      );
+    }
+
+    match /publicationCurrent/{path=**} {
+      allow read, write: if false;
+    }
+
+    match /publicationTrust/{path=**} {
+      allow read, write: if false;
+    }
+
+    match /publicationApprovals/{path=**} {
+      allow read, write: if false;
+    }
+
     match /users/{userId} {
       allow read: if signedIn() && request.auth.uid == userId;
 
@@ -31,14 +56,18 @@ service cloud.firestore {
       allow read: if isTeacher()
         || (signedIn() && resource.data.published == true);
 
-      allow create, update, delete: if isTeacher();
+      allow create: if maySaveDraft();
+      allow update: if mayUpdateDraft();
+      allow delete: if isTeacher() && resource.data.get('published', false) == false;
     }
 
     match /mathPracticeQuestions/{questionId} {
       allow read: if isTeacher()
         || (signedIn() && resource.data.published == true);
 
-      allow create, update, delete: if isTeacher();
+      allow create: if maySaveDraft();
+      allow update: if mayUpdateDraft();
+      allow delete: if isTeacher() && resource.data.get('published', false) == false;
     }
 
     match /mathPracticeAttempts/{attemptId} {
