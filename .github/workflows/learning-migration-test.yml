@@ -1,10 +1,11 @@
-name: Learning migration tests
+name: Math Practice offline checks
 on:
   push:
     paths:
       - 'learning-*.js'
       - 'learning-migration.test.cjs'
       - '.github/workflows/learning-migration-test.yml'
+  pull_request:
   workflow_dispatch:
 permissions:
   contents: read
@@ -16,4 +17,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node learning-migration.test.cjs
+      - run: node --test tests/unit.test.js learning-migration.test.cjs tests/import-transaction.test.cjs

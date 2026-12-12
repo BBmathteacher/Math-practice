@@ -42,6 +42,22 @@
     });
     return { rows, materials: [...materials].map(([id, m]) => ({ id, ...m })) };
   }
-  root.MathPracticeImport = { checkImport };
-  if (typeof module !== "undefined") module.exports = { checkImport };
+  // The cache is only a display hint. Concurrent imports must read the actual
+  // documents inside the same transaction that creates them.
+  async function registerPrivateChunk(db, collection, rows, encode = value => value) {
+    const refs = rows.map(row => db.collection(collection).doc(row.id));
+    return db.runTransaction(async transaction => {
+      const snapshots = await Promise.all(refs.map(ref => transaction.get(ref)));
+      let created = 0;
+      rows.forEach((row, index) => {
+        if (snapshots[index].exists) return;
+        transaction.set(refs[index], encode({...row, published: false}));
+        created++;
+      });
+      return created;
+    });
+  }
+  const api = { checkImport, registerPrivateChunk };
+  root.MathPracticeImport = api;
+  if (typeof module !== "undefined") module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);
