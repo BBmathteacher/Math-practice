@@ -224,14 +224,17 @@
       const checked=window.MathPracticeImport.checkImport(payload,{questions:data.questions,materials:data.materials});
       const rows=checked.rows.map(q=>q.materialId==="qs035-probability"?{...q,subunit:reviewedUnit(q,q.subunit)}:q);
       if(!confirm(rows.length+"問を非公開で登録します。既存IDは上書きせずスキップします。続行しますか？"))return;
-      const db=cloud(), existing=new Set(data.questions.map(q=>q.id)), pending=rows.filter(q=>!existing.has(q.id));
-      if(payload.schemaVersion===1&&!data.materials.some(m=>m.id==="qs035-probability"))await writeCloud("mathPracticeMaterials","qs035-probability",{title:"場合の数と確率（QS）",unit:"数学A",published:false});
-      for(const m of checked.materials){if(!data.materials.some(x=>x.id===m.id)){const {id,...fields}=m;await writeCloud("mathPracticeMaterials",id,{...fields,published:false});}}
-      for(let i=0;i<pending.length;i+=100){
-        const batch=db.batch(); for(const q of pending.slice(i,i+100))batch.set(db.collection("mathPracticeQuestions").doc(q.id),firestoreSafe(q));
-        await batch.commit(); saved+=pending.slice(i,i+100).length; importButton.textContent="登録中 "+saved+"/"+pending.length;
+      const db=cloud(), register=window.MathPracticeImport.registerPrivateChunk;
+      const materials=payload.schemaVersion===1
+        ? [{id:"qs035-probability",title:"場合の数と確率（QS）",unit:"数学A"}] : checked.materials;
+      for(let i=0;i<materials.length;i+=50){
+        await register(db,"mathPracticeMaterials",materials.slice(i,i+50), ({id,...fields})=>fields);
       }
-      await loadCloudData(); alert("登録完了: "+saved+"問／既存スキップ: "+(rows.length-pending.length)+"問");
+      for(let i=0;i<rows.length;i+=50){
+        saved+=await register(db,"mathPracticeQuestions",rows.slice(i,i+50),firestoreSafe);
+        importButton.textContent="登録中 "+Math.min(i+50,rows.length)+"/"+rows.length;
+      }
+      await loadCloudData(); alert("登録完了: "+saved+"問／既存スキップ: "+(rows.length-saved)+"問");
     }catch(e){alert("登録中断: "+e.message+"（今回登録済み "+saved+"問）");await loadCloudData();}
     finally{picker.value="";importButton.disabled=false;importButton.textContent="問題データ一括登録（JSON）";}
   };

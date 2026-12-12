@@ -105,3 +105,5 @@
 - Persist login and wait for Firebase session restoration before prompting
 - Publish v0.37 account navigation scripts
 - Separate student preview data scope from authenticated teacher permissions
+
+- 教員のJSON一括登録にトランザクションを使用し、並行操作・再試行でも既存の問題や教材を上書きしないようにしました。

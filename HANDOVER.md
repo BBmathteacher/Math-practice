@@ -22,3 +22,5 @@
 
 ## 状態の根拠
 `devcore.json` の各機能の `evidence` を参照。確認できなかったことは「未確認」と書いています。
+
+- 取込試験は `node --test tests/unit.test.js learning-migration.test.cjs tests/import-transaction.test.cjs` で実行。既存IDの保持と部分失敗後の再試行を確認できます。
