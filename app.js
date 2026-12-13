@@ -206,21 +206,19 @@
     };
     const {id, record} = attempt;
     try {
-      const saved = retry
-        ? await cloud().collection("mathPracticeAttempts").doc(id).get({source: "server"})
-        : null;
-      if (current !== session) return;
-      if (!saved?.exists) await writeCloud("mathPracticeAttempts", id, record);
-      else {
-        const existing = saved.data();
-        if (existing.uid !== record.uid || existing.questionId !== record.questionId || existing.selected !== record.selected) {
-          throw Error("回答内容が一致しません");
+      const confirmed = await window.MathPracticeAnswerSave.save(
+        cloud().collection("mathPracticeAttempts").doc(id), record, {
+          retry,
+          isCurrent: () => current === session,
         }
-      }
+      );
       if (current !== session) return;
-      const savedRow = {...record, id, questionText: plainText(q, q.text)};
+      const savedRow = {...confirmed, id, questionText: plainText(q, q.text)};
       studentHistory.set(id, savedRow);
-      data.history.push(savedRow);
+      data.history = [...studentHistory.values()].sort((a,b) =>
+        (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0));
+      setCloudStatus("Firebase保存済み");
+      if (pendingAnswer !== attempt && !$("student-view").classList.contains("hidden")) renderStudent();
     } catch {
       if (current !== session || pendingAnswer !== attempt) return;
       answered = false;
