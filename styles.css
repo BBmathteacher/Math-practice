@@ -178,3 +178,18 @@ body:has(#auth-logout[hidden]) .topbar:has(#auth-logout){display:none!important}
 @media (prefers-reduced-motion: reduce) {
   #practice-view *, #practice-view *::before, #practice-view *::after { transition: none; animation: none; }
 }
+
+/* Management and range selection share visible focus and touch targets. */
+#student-free-settings, .admin-setting-body { line-height: 1.6; }
+#student-free-settings label, .admin-setting-body label { overflow-wrap: anywhere; }
+#student-free-settings select, .admin-setting-body select, .admin-setting-body input[type="number"] {
+  min-height: 42px;
+  max-width: 100%;
+}
+#student-free-settings button, .admin-setting-card > summary, #load-staff-questions { min-height: 44px; }
+#load-staff-questions { margin-bottom: .65rem; }
+#student-free-settings :focus-visible, .admin-setting-card :focus-visible { outline: 3px solid #245cc2; outline-offset: 2px; }
+@media (max-width: 600px) {
+  #student-free-settings select, .admin-setting-body select { font-size: 1rem; }
+  #student-free-settings label, .admin-setting-body label { display: inline-flex; align-items: center; gap: .35rem; }
+}

@@ -13,5 +13,5 @@ jobs:
         with:
           node-version: "22"
       - run: node --check app.js && node --check firebase-auth.js
-      - run: node --test tests/unit.test.js
+      - run: node --test tests/unit.test.js tests/question-bank.test.cjs
       - run: node learning-migration.test.cjs
