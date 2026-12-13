@@ -110,7 +110,7 @@
       if (!profile || profile.status !== "approved") {
         throw new Error(profile?.status === "suspended" ? "利用停止中です。" : "利用承認をお待ちください。");
       }
-      const canEnter = role === "student" ? profile.passwordSession
+      const canEnter = role === "student" ? profile.role === "student" && passwordSession
         : role === "teacher" ? ["admin","teacher"].includes(profile.role) : profile.role === "admin";
       if (!canEnter) throw new Error("選択した画面の利用権限がありません。");
       window.mathPracticeProfile = profile;
