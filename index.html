@@ -174,13 +174,13 @@
         </div>
         <div id="teacher-reports-tab" class="teacher-tab hidden"><div id="admin-reports"></div></div><div id="teacher-insights-tab" class="teacher-tab hidden">
           <div class="section-heading"><div><span class="eyebrow">LEARNING INSIGHTS</span><h2>学習状況</h2></div></div>
-          <form id="staff-attempt-page" class="panel staff-page">
+          <form id="staff-attempt-page" data-admin-only class="panel staff-page">
             <label>生徒UID <input name="scope" autocomplete="off" required></label>
             <button type="submit" class="secondary-button">検索</button>
             <button type="button" class="secondary-button" data-next disabled>次の25件</button>
             <p role="status"></p><ul></ul>
           </form>
-          <button type="button" class="secondary-button" id="load-staff-history">全体の学習集計を取得</button>
+          <button type="button" class="secondary-button" id="load-staff-history" data-admin-only>全体の学習集計を取得</button>
           <div id="teacher-insights" class="panel"></div>
         </div>
       </section>
@@ -232,13 +232,13 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="firebase-config.js"></script>
-  <script src="firebase-auth.js?v=20261210-student-preview1"></script>
+  <script src="firebase-auth.js?v=approved-accounts1"></script>
   <script src="import-check.js?v=100"></script>
 <script src="math-render.js?v=practice-quality1"></script>
 <script src="learning-aggregate.js?v=1"></script>
 <script src="question-bank.js?v=practice-quality4-retry"></script>
 <script src="question-catalog.js?v=practice-quality4-retry"></script>
 <script src="answer-save.js?v=1"></script>
-<script src="app.js?v=practice-quality4-staff"></script>
+<script src="app.js?v=approved-accounts1"></script>
 </body>
 </html>
