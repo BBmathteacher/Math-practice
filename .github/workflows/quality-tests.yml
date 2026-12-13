@@ -1,0 +1,17 @@
+name: Quality tests
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regressions:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node --check app.js && node --check firebase-auth.js
+      - run: node --test tests/unit.test.js
+      - run: node learning-migration.test.cjs
