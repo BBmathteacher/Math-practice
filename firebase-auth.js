@@ -68,9 +68,9 @@
       resolveReady();
       document.getElementById("auth-logout").hidden=!user;
       window.mathPracticeUser = user;
+      window.mathPracticeProfile = null;
       document.getElementById("admin-mode-card").hidden=false;
       if (!user) { setStatus("ログインしていません"); return; }
-      window.mathPracticeProfile = null;
       setStatus("ログイン済み・利用モードを選択してください", true);
     });
   } catch (e) {
@@ -96,8 +96,8 @@
     try {
       const access = db.collection("mpAccess").doc(user.uid);
       let snap = await access.get({source:"server"});
-      const emailAccount = user.providerData.some(p=>p.providerId==="password");
-      if (!snap.exists && role === "student" && emailAccount) {
+      const passwordSession = role === "student" && (await user.getIdTokenResult()).signInProvider === "password";
+      if (!snap.exists && passwordSession) {
         await db.runTransaction(async transaction => {
           if (!(await transaction.get(access)).exists) {
             transaction.set(access,{role:"student",status:"pending",createdAt:firebase.firestore.FieldValue.serverTimestamp()});
@@ -110,7 +110,7 @@
       if (!profile || profile.status !== "approved") {
         throw new Error(profile?.status === "suspended" ? "利用停止中です。" : "利用承認をお待ちください。");
       }
-      const canEnter = role === "student" ? profile.role === "student" && emailAccount
+      const canEnter = role === "student" ? profile.passwordSession
         : role === "teacher" ? ["admin","teacher"].includes(profile.role) : profile.role === "admin";
       if (!canEnter) throw new Error("選択した画面の利用権限がありません。");
       window.mathPracticeProfile = profile;
