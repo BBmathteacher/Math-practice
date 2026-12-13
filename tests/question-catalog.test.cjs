@@ -38,7 +38,7 @@ test("root, selected subject, selected material and one unit are fetched separat
   assert.equal(f.requests.length,3);
   await Promise.all([bank.questions(["q"]),bank.questions(["q"])]);
   assert.equal(f.requests.length,4);
-  await assert.rejects(catalog.material("数学A","restricted"));
+  await assert.rejects(catalog.material("数学A","restricted"),{code:"missing-catalog-scope"});
   assert.equal(f.requests.length,4);
 });
 test("legacy version 2 is a supported adapter and corrupt pages do not trigger unscoped fallback",async()=>{
@@ -49,8 +49,64 @@ test("legacy version 2 is a supported adapter and corrupt pages do not trigger u
   assert.equal((await adapter.bank.questions(["q"]))[0].originalId,"o");
   f.files.set(f.flatPath,JSON.stringify({...f.flat,count:0}));
   const catalog=await open(base,f.options);
-  await assert.rejects(catalog.material("数学A","m"),/hash mismatch/);
+  await assert.rejects(catalog.material("数学A","m"),error=>error.code !== "missing-catalog-scope" && /hash mismatch/.test(error.message));
   assert.equal(f.requests.length,3);
   f.files.set(f.flatPath,JSON.stringify(f.flat));
   assert.equal((await catalog.material("数学A","m")).questions.length,1);
+});
+
+test("live adapter lazily loads scopes, coalesces retries and preserves ID order",async()=>{
+  const f=fixture();
+  const reader=require("../question-catalog.js").create(base,f.options);
+  const manifest=f.files.get("/manifest.json");
+  f.files.delete("/manifest.json");
+  await assert.rejects(reader.open(),/unavailable/);
+  f.files.set("/manifest.json",manifest);
+  assert.deepEqual(await reader.open(),[]);
+  assert.equal(reader.hierarchical,true);
+  await assert.rejects(reader.questions(["q"]),/unavailable/);
+  const material=f.files.get(f.flatPath);
+  f.files.delete(f.flatPath);
+  await assert.rejects(reader.load("数学A","m"),/unavailable/);
+  f.files.set(f.flatPath,material);
+  const [first,second]=await Promise.all([reader.load("数学A","m"),reader.load("数学A","m")]);
+  assert.deepEqual(first,second);
+  const rows=await reader.questions(["q","q"]);
+  assert.deepEqual(rows.map(q=>[q.id,q.originalId]),[["q","o"],["q","o"]]);
+  assert.equal(f.requests.filter(path=>path===f.flatPath).length,2);
+  const previousFiles=f.requests.length;
+  await reader.questions(["q"]);
+  assert.equal(f.requests.length,previousFiles);
+});
+
+test("a new root removes withdrawn metadata even if a previous immutable shard is available",async()=>{
+  const f=fixture();
+  const create=require("../question-catalog.js").create;
+  const old=create(base,f.options);
+  await old.load("数学A","m");
+  await old.questions(["q"]);
+  f.files.set("/manifest.json",JSON.stringify({schemaVersion:3,subjects:[]}));
+  const current=create(base,f.options);
+  await assert.rejects(current.load("数学A","m"),/Subject unavailable/);
+  await assert.rejects(current.questions(["q"]),/Question unavailable/);
+  assert.equal(f.requests.at(-1),"/manifest.json");
+});
+
+test("retries bypass browser-cached errors for both metadata and the question unit",async()=>{
+  const f=fixture();
+  const failing = new Set([f.flatPath,"/"+f.flat.units[0].file]);
+  const cache = new Map();
+  const reader=require("../question-catalog.js").create(base,{subtle:webcrypto.subtle,fetcher:async (url,{cache:mode})=>{
+    const name=url.pathname;
+    if (mode==="force-cache" && cache.has(name)) return cache.get(name).clone();
+    const res=failing.delete(name)
+      ? new Response("Temporary failure",{status:503})
+      : await f.options.fetcher(url);
+    if (mode!=="no-cache") cache.set(name,res.clone());
+    return res;
+  }});
+  await assert.rejects(reader.load("数学A","m"),/Catalog page unavailable/);
+  await reader.load("数学A","m");
+  await assert.rejects(reader.questions(["q"]),/Question unit unavailable/);
+  assert.equal((await reader.questions(["q"]))[0].id,"q");
 });

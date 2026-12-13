@@ -1,6 +1,8 @@
 # CHANGELOG — Math Practice
 
 ## Unreleased
+- 階層型の教材目録に対応。科目・教材別の目録と単元別の問題本文を必要になった時点で取得する。既定では従来の目録を利用する。
+- 教材・単元別の問題照会と生徒別の履歴照会を25件単位で表示。教員用の全体集計は表示を選んだ時点で取得する。
 - 共通開発管理ファイル（devcore.json・AGENTS.md・CLAUDE.md・HANDOVER.md・ROADMAP.md・CHANGELOG.md）を追加
 
 ## 1.0.0（開発版） まで（コミット履歴から作成、2026-12-09）

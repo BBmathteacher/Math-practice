@@ -14,13 +14,13 @@
   let activeMaterial = null, activeQuestions = [], activeIndex = 0, selectedChoice = null, answered = false;
   let reviewMode="normal", reviewTags=new Map();
   let session = 0, loadVersion = 0, pendingAnswer = null;
-  let bank, practiceVersion = 0, staffInventoryLoaded = false, staffQuestionRequest;
+  let bank, practiceVersion = 0, staffInventoryLoaded = false, staffQuestionRequest, staffHistoryLoaded = false;
   const studentHistory = new Map();
   let historyCursor = null, historyInitialized = false, historyIndexAvailable = true;
 
   async function historySnapshot(db, staff) {
     const attempts = db.collection("mathPracticeAttempts");
-    if (staff) return (await attempts.get()).docs;
+    if (staff) return [];
     const owned = attempts.where("uid", "==", cloudUser.uid);
     if (historyInitialized && historyCursor && historyIndexAvailable) {
       // Inclusive boundary avoids losing records sharing the last server timestamp.
@@ -50,7 +50,7 @@
       data.materials = materialsSnap.docs.map(d => {const m={id:d.id,...d.data()};for(const k of ["dailyChallenge","unitTest"]){if(Array.isArray(m[k]?.units))m[k]={...m[k],units:[...new Set(m[k].units.map(textbookUnit))]};}return m;});
       if (!staff) {
         const visible = new Set(data.materials.map(m => m.id));
-        data.questions = (catalog || []).filter(q => visible.has(q.materialId)).map(q => ({...q, subunit:reviewedUnit(q,q.subunit)}));
+        data.questions = (bank.hierarchical ? data.questions : catalog || []).filter(q => visible.has(q.materialId)).map(q => ({...q, subunit:reviewedUnit(q,q.subunit)}));
       }
       const byId = new Map(data.questions.map(q => [q.id, q]));
       const previews = new Map();
@@ -75,7 +75,9 @@
       if (cloudRole === "student") renderStudent();
       else renderTeacher();
       if (["teacher","admin"].includes(cloudRole)) setCloudStatus("ログイン中 · "+(cloudRole==="admin"?"管理者":"教員"));
-      else setCloudStatus(catalog === null ? "教材目録を取得できません。再ログインしてお試しください。" : "生徒としてログイン中");
+      if (!staff) $("retry-catalog").hidden = catalog !== null;
+      else $("retry-catalog").hidden = true;
+      if (!staff) setCloudStatus(catalog === null ? "教材目録を取得できません。「教材目録を再取得」をお試しください。" : "生徒としてログイン中");
     } catch (e) { if (current !== loadVersion) return; console.error("Firestore load failed",e); setCloudStatus("Firebase接続済み・データ権限を確認"); }
   }
   function setCloudStatus(message) { const el=$("save-status"); if(el){el.textContent=message;el.dataset.state="connected";} }
@@ -131,9 +133,13 @@
     refreshBulkMaterials();
     $("teacher-materials").innerHTML = data.materials.length ? data.materials.map(m => '<div class="admin-row"><div><strong>' + escapeHTML(m.title) + '</strong><small>' + escapeHTML(m.unit) + ' · 問題 ' + data.questions.filter(q => q.materialId === m.id).length + '問</small></div><label class="check-label"><input type="checkbox" data-publish-material="' + escapeHTML(m.id) + '" ' + (m.published ? "checked" : "") + '> 公開</label></div>').join("") : '<div class="empty-state">教材がありません。「教材を追加」から登録してください。</div>';
     const families=new Map();for(const q of data.questions){const key=JSON.stringify([q.materialId,q.subject,q.chapter,q.section,q.subunit,q.originalId||q.problemNumber||q.id]);if(!families.has(key))families.set(key,[]);families.get(key).push(q);}
-    $("teacher-questions").innerHTML = families.size ? [...families.values()].map(rows=>{const q=rows[0],published=rows.filter(x=>x.published).length;return '<details class="panel" style="margin:0 0 8px;padding:12px"><summary style="cursor:pointer"><strong>'+escapeHTML([q.subject,q.subunit,q.problemNumber||q.originalId||q.id].filter(Boolean).join(" ／ "))+'</strong> <small> · '+rows.filter(x=>x.kind==="類題").length+'類題 · 公開 '+published+'/'+rows.length+'問</small></summary><div>'+rows.map(x=>'<div class="admin-row"><div>'+escapeHTML(plainText(x,x.text))+'</div><label class="check-label"><input type="checkbox" data-publish-question="'+escapeHTML(x.id)+'" '+(x.published?"checked":"")+'> 公開</label></div>').join("")+'</div></details>';}).join("") : '<div class="empty-state">問題がありません。</div>';
+    $("teacher-questions").innerHTML = families.size ? [...families.values()].map(rows=>{const q=rows[0],published=rows.filter(x=>x.published).length;return '<details class="panel" style="margin:0 0 8px;padding:12px"><summary style="cursor:pointer"><strong>'+escapeHTML([q.subject,q.subunit,q.problemNumber||q.originalId||q.id].filter(Boolean).join(" ／ "))+'</strong> <small> · '+rows.filter(x=>x.kind==="類題").length+'類題 · 公開 '+published+'/'+rows.length+'問</small></summary><div>'+rows.map(x=>'<div class="admin-row"><div>'+escapeHTML(plainText(x,x.text))+'</div><label class="check-label"><input type="checkbox" data-publish-question="'+escapeHTML(x.id)+'" '+(x.published?"checked":"")+'> 公開</label></div>').join("")+'</div></details>';}).join("") : '<div class="empty-state">' + (staffInventoryLoaded ? "問題がありません。" : "全件一覧は未取得です。") + '</div>';
     const groups=new Map(); for(const h of data.history){if(!groups.has(h.uid))groups.set(h.uid,[]);groups.get(h.uid).push(h);}
-    $("teacher-insights").innerHTML = '<p>学習人数 '+groups.size+'人 · 総演習 '+data.history.length+'問</p>'+[...groups.values()].map(rows=>'<details class="panel"><summary>'+escapeHTML(rows[0].studentEmail||rows[0].uid)+' · '+rows.length+'問 · 正答率 '+Math.round(rows.filter(h=>h.correct).length/rows.length*100)+'% · 最終 '+escapeHTML(rows.at(-1).date)+'</summary>'+rows.map(h=>'<div class="history-row">'+escapeHTML(h.materialTitle)+' · '+escapeHTML(h.questionText)+' · '+(h.correct?'正解':'不正解')+'</div>').join('')+'</details>').join('');
+    $("teacher-insights").innerHTML = !staffHistoryLoaded ? "全体集計は未取得です。" : '<p>学習人数 '+groups.size+'人 · 総演習 '+data.history.length+'問</p>'+[...groups.values()].map(rows=>'<details class="panel"><summary>'+escapeHTML(rows[0].studentEmail||rows[0].uid)+' · '+rows.length+'問 · 正答率 '+Math.round(rows.filter(h=>h.correct).length/rows.length*100)+'% · 最終 '+escapeHTML(rows.at(-1).date)+'</summary>'+rows.map(h=>'<div class="history-row">'+escapeHTML(h.materialTitle)+' · '+escapeHTML(h.questionText)+' · '+(h.correct?'正解':'不正解')+'</div>').join('')+'</details>').join('');
+    const staffMaterial = $("staff-question-page").elements.scope, selectedMaterial = staffMaterial.value;
+    staffMaterial.replaceChildren(new Option("教材を選択",""),...data.materials.map(m=>new Option(
+      [m.subject||m.unit,m.title].filter(Boolean).join(" · "),m.id)));
+    staffMaterial.value = data.materials.some(m=>m.id===selectedMaterial) ? selectedMaterial : "";
     $("question-material").innerHTML = data.materials.map(m => '<option value="' + escapeHTML(m.id) + '">' + escapeHTML(m.title) + '</option>').join("");
   }
   function startPractice(materialId) {
@@ -248,6 +254,8 @@
     const current = ++session;
     pendingAnswer = null;
     staffInventoryLoaded = false;
+    staffHistoryLoaded = false;
+    resetStaffPages();
     staffQuestionRequest = null;
     const role = e.detail.viewRole === "student" ? "student" : e.detail.viewRole === "teacher" ? "teacher" : e.detail.profile.role;
     if (cloudUser?.uid !== e.detail.user.uid || cloudRole !== role) {
@@ -259,12 +267,108 @@
     }
     cloudUser = e.detail.user;
     cloudRole = role;
-    bank ??= window.MathPracticeQuestionBank.create(new URL("question-bank/", document.baseURI));
+    const bankPath = document.querySelector('meta[name="math-practice-catalog"]')?.content === "hierarchy"
+      ? "question-catalog/" : "question-bank/";
+    bank = window.MathPracticeQuestionCatalog.create(new URL(bankPath, document.baseURI));
     cloudReady = false;
+    appliedCatalogs.clear();
     data = {materials:[],questions:[],history:[]};
     await loadCloudData();
     if (current === session && cloudReady) show(cloudRole === "admin" ? "teacher-view" : cloudRole === "teacher" ? "teacher-home-view" : "student-view");
   });
+  $("retry-catalog").onclick = () => loadCloudData();
+
+  function staffPage(form, field, collection, draw) {
+    const status = form.querySelector("[role=status]");
+    const next = form.querySelector("[data-next]");
+    const list = form.querySelector("ul");
+    const submit = form.querySelector('button[type="submit"]');
+    let after, criteria, revision = 0;
+    function reset() {
+      revision++;
+      after = criteria = undefined;
+      status.textContent = "";
+      list.replaceChildren();
+      submit.disabled = false;
+      next.disabled = true;
+    }
+    async function request(value, cursor) {
+      if (!cloudReady || !["teacher","admin"].includes(cloudRole) || !value) return;
+      const current = session, token = ++revision;
+      submit.disabled = next.disabled = true;
+      status.textContent = "読み込み中…";
+      try {
+        const order = window.firebase.firestore.FieldPath.documentId();
+        let query = cloud().collection(collection).where(field,"==",value);
+        const subunit = field === "materialId" ? form.elements.subunit.value.trim() : "";
+        if (subunit) query = query.where("subunit","==",subunit);
+        query = query.orderBy(order).limit(25);
+        if (cursor) query = query.startAfter(cursor);
+        const snapshot = await query.get({source:"server"});
+        if (current !== session || token !== revision) return;
+        const rows = snapshot.docs.map(doc => {
+          const item = document.createElement("li");
+          item.append(draw(doc.id,doc.data()));
+          return item;
+        });
+        if (rows.length || !cursor) list.replaceChildren(...rows);
+        after = snapshot.docs.length === 25 ? snapshot.docs.at(-1) : undefined;
+        status.textContent = rows.length ? rows.length+"件を表示" : cursor ? "次のページはありません" : "対象データがありません";
+      } catch {
+        if (current === session && token === revision) status.textContent = "取得できませんでした。権限と接続を確認してください。";
+      } finally {
+        if (current === session && token === revision) {
+          submit.disabled = false;
+          next.disabled = !after;
+        }
+      }
+    }
+    form.onsubmit = event => {
+      event.preventDefault();
+      reset();
+      criteria = form.elements.scope.value.trim();
+      request(criteria);
+    };
+    form.oninput = reset;
+    next.onclick = () => request(criteria,after);
+    return reset;
+  }
+  const staffQuestionPage = staffPage($("staff-question-page"),"materialId","mathPracticeQuestions",
+    (id,q) => {
+      const row = document.createDocumentFragment();
+      const details = document.createElement("span");
+      details.innerHTML = richHTML(q,q.text);
+      row.append([id,q.subject,q.subunit].filter(Boolean).join(" · ") + " · ",details);
+      return row;
+    });
+  const staffAttemptPage = staffPage($("staff-attempt-page"),"uid","mathPracticeAttempts",
+    (id,a) => [a.date,a.materialTitle,a.correct?"正解":"不正解"].filter(Boolean).join(" · "));
+  function resetStaffPages() {
+    staffQuestionPage();
+    staffAttemptPage();
+    $("staff-attempt-page").reset();
+    $("staff-question-page").reset();
+  }
+  $("load-staff-history").onclick = async event => {
+    if (!cloudReady || !["teacher","admin"].includes(cloudRole)) return;
+    const current = session, button = event.currentTarget;
+    button.disabled = true;
+    try {
+      const snapshot = await cloud().collection("mathPracticeAttempts").get({source:"server"});
+      if (current !== session) return;
+      data.history = snapshot.docs.map(doc => {
+        const row = doc.data(), q = data.questions.find(q=>q.id===row.questionId);
+        return {...row,id:doc.id,subunit:reviewedUnit(row,row.subunit),
+          questionText:row.questionText || (q ? plainText(q,q.text) : row.questionId || "")};
+      }).sort((a,b)=>(a.createdAt?.toMillis?.()||0)-(b.createdAt?.toMillis?.()||0));
+      staffHistoryLoaded = true;
+      renderTeacher();
+    } catch {
+      if (current === session) setCloudStatus("全体の学習集計を取得できませんでした。");
+    } finally {
+      button.disabled = false;
+    }
+  };
   $("teacher-management-legacy")?.addEventListener("click", () => {
     if (["teacher","admin"].includes(cloudRole) && cloudReady) show("teacher-view");
   });
@@ -278,7 +382,26 @@
   $("teacher-preview")?.addEventListener("click",()=>{if(["teacher","admin"].includes(cloudRole)&&cloudReady){alert("生徒用としてトップから入り直すと演習を確認できます。");show("welcome-view");}});
   document.querySelectorAll("[data-back]").forEach(button => button.addEventListener("click", () => show("welcome-view")));
   $("back-to-student").addEventListener("click", () => { renderStudent(); show("student-view"); });
-  $("student-materials").addEventListener("click", e => { const button = e.target.closest("[data-start]"); if (button) startPractice(button.dataset.start); });
+  $("student-materials").addEventListener("click", async e => {
+    const button = e.target.closest("[data-start]");
+    if (!button || !cloudReady || cloudRole !== "student") return;
+    const material = data.materials.find(m=>m.id===button.dataset.start && m.published);
+    if (!material) return;
+    if (missingCatalog([material]).length) {
+      const chapter = button.closest("details");
+      if (await prepareCatalog(button,[material])) {
+        const index = [...$("student-materials").children].indexOf(chapter);
+        renderStudent();
+        const replacement = $("student-materials").children[index];
+        if (replacement instanceof HTMLDetailsElement) {
+          replacement.open = true;
+          replacement.querySelector("[data-start]")?.focus();
+        }
+      }
+      return;
+    }
+    startPractice(material.id);
+  });
   $("question-choices").addEventListener("click", e => {
     const button = e.target.closest("[data-choice]");
     if (!button || answered) return;
@@ -387,6 +510,37 @@
   };
   const curriculum={"数学Ⅰ":["数と式","集合と命題","二次関数","図形と計量","データの分析"],"数学Ⅱ":["式と証明","複素数と方程式","図形と方程式","三角関数","指数関数・対数関数","微分法と積分法"],"数学Ⅲ":["極限","微分法","積分法"],"数学A":["場合の数と確率","図形の性質","数学と人間の活動"],"数学B":["数列","統計的な推測","数学と社会生活"],"数学C":["ベクトル","平面上の曲線と複素数平面","数学的な表現の工夫"]};
   const normalizeSubject=s=>String(s||"").replace(/数学[1１I]/g,"数学Ⅰ").replace(/数学[2２]/g,"数学Ⅱ").replace(/数学[3３]/g,"数学Ⅲ").replace(/数学Ａ/g,"数学A").replace(/数学Ｂ/g,"数学B").replace(/数学Ｃ/g,"数学C");
+  async function prepareCatalog(button, materials) {
+    const current = session, reader = bank;
+    button.disabled = true;
+    setCloudStatus("教材目録を読み込み中…");
+    try {
+      const rows = await Promise.all(materials.map(async m=>{
+        try {
+          return await reader.load(normalizeSubject(m.subject||m.unit),m.id);
+        } catch (error) {
+          if (error.code === "missing-catalog-scope") return [];
+          throw error;
+        }
+      }));
+      if (current !== session || reader !== bank || !button.isConnected || $("student-view").classList.contains("hidden")) return false;
+      const byId = new Map(data.questions.map(q=>[q.id,q]));
+      for (const material of materials) appliedCatalogs.add(material.id);
+      for (const q of rows.flat()) byId.set(q.id,{...q,subunit:reviewedUnit(q,q.subunit)});
+      data.questions = [...byId.values()];
+      setCloudStatus("教材目録を読み込みました");
+      return true;
+    } catch {
+      if (current === session && reader === bank) setCloudStatus("教材目録を取得できませんでした。同じ操作で再試行できます。");
+      return false;
+    } finally {
+      button.disabled = false;
+    }
+  }
+  function missingCatalog(materials) {
+    return bank?.hierarchical ? materials.filter(m=>!appliedCatalogs.has(m.id)) : [];
+  }
+  const appliedCatalogs = new Set();
   const scope={teacher:"数学A",student:"数学A"};
   const chapterOf=m=>m.chapter||m.title.replace(/（QS）$/,"");
   const sections={"場合の数":["集合の要素の個数","場合の数","順列","組合せ"],"確率":["事象と確率","確率の基本性質","独立な試行と確率","条件付き確率","期待値"]};
@@ -395,6 +549,7 @@
     const teacher=role==="teacher", subject=scope[role], target=$(teacher?"teacher-materials":"student-materials");
     const mats=data.materials.filter(m=>(teacher||m.published)&&normalizeSubject(m.subject||m.unit)===subject);
     const chapters=[...new Set([...curriculum[subject],...mats.map(chapterOf)])];
+    const needsCatalog = m => !teacher && bank?.hierarchical && missingCatalog([m]).length > 0;
     const qsFor=ms=>data.questions.filter(q=>ms.some(m=>m.id===q.materialId)&&(teacher||q.published));
     const buttons=Object.keys(curriculum).map(k=>'<button type="button" data-subject="'+k+'" style="padding:18px 8px;border:1px solid #c9d6e8;border-radius:12px;font:inherit;font-weight:700;background:'+(k===subject?'#2358ac;color:white':'white;color:#2358ac')+'">'+k+'</button>').join("");
     const summary=(name,qs)=>'<summary style="cursor:pointer;padding:12px;font-weight:700">'+escapeHTML(name)+' <small style="font-weight:400;color:#65758b">'+escapeHTML(counts(qs))+'</small></summary>';
@@ -402,7 +557,7 @@
     target.innerHTML='<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:20px">'+buttons+'</div><h3>'+subject+' — 単元一覧</h3>'+chapters.map(ch=>{
       const ms=mats.filter(m=>chapterOf(m)===ch), qs=qsFor(ms);
       const secNames=[...new Set([...(subject==="数学A"&&ch==="場合の数と確率"?Object.keys(sections):[]),...qs.map(q=>q.section||"未分類")])];
-      const materialRows=ms.map(m=>'<div class="admin-row"><div>'+escapeHTML(m.title)+'</div>'+(teacher?'<label><input type="checkbox" data-publish-material="'+escapeHTML(m.id)+'" '+(m.published?'checked':'')+'> 公開</label>':'<button class="primary-button" data-start="'+escapeHTML(m.id)+'" '+(publishedQuestions(m.id).length?'':'disabled')+'>演習を始める</button>')+'</div>').join("");
+      const materialRows=ms.map(m=>'<div class="admin-row"><div>'+escapeHTML(m.title)+'</div>'+(teacher?'<label><input type="checkbox" data-publish-material="'+escapeHTML(m.id)+'" '+(m.published?'checked':'')+'> 公開</label>':'<button class="primary-button" data-start="'+escapeHTML(m.id)+'" '+(publishedQuestions(m.id).length||needsCatalog(m)?'':'disabled')+'>'+ (needsCatalog(m)?'教材の単元を読み込む':'演習を始める')+'</button>')+'</div>').join("");
       return '<details class="panel" style="margin:10px 0">'+summary(ch,qs)+materialRows+(!ms.length?'<p style="padding:12px">教材未登録</p>':'')+secNames.map(sec=>{
         const sq=qs.filter(q=>(q.section||"未分類")===sec);
         const units=[...new Set([...(subject==="数学A"&&ch==="場合の数と確率"?sections[sec]||[]:[]),...sq.map(q=>q.subunit||"未分類")])];
@@ -435,7 +590,11 @@
     const key=q=>JSON.stringify([q.section||"未分類",q.subunit||"未分類"]);
     function selected(){const keys=new Set([...f("units").querySelectorAll("input:checked")].map(x=>x.value));return base().filter(q=>keys.has(key(q)));}
     function candidates(){const qs=selected();return teacher?qs:qs.filter(q=>["類題","variant"].includes(q.kind));}
-    function status(){f("status").textContent="対象 "+candidates().length+"問";}
+    function status(){
+      const needs = !teacher && missingCatalog(mats()).length;
+      f("status").textContent=needs ? "科目・章を選んで単元目録を取得してください" : "対象 "+candidates().length+"問";
+      if (!teacher) f("start").textContent=needs ? "単元目録を取得" : "演習開始";
+    }
     function units(){const keys=[...new Set(base().map(key))];f("units").innerHTML=keys.map(k=>{const [sec,u]=JSON.parse(k);return '<label><input type="checkbox" checked value="'+escapeHTML(k)+'"> '+escapeHTML(sec+" / "+u)+'</label>';}).join("")||"登録済みの対象問題がありません";status();}
     function chapters(){f("chapter").innerHTML=opts([...new Set([...curriculum[f("subject").value],...data.materials.filter(m=>normalizeSubject(m.subject||m.unit)===f("subject").value).map(chapterOf)])]);units();}
     // Keep the subject, chapter and unit selection across re-renders (e.g. the reload after a bulk publish).
@@ -452,7 +611,13 @@
     if(teacher){
       async function publish(value){if(!["teacher","admin"].includes(cloudRole)||!cloudReady)return;const qs=selected();if(!qs.length||!confirm(qs.length+"問を"+(value?"公開":"非公開")+"にしますか？"))return;let done=0;f("publish").disabled=f("unpublish").disabled=true;try{const db=cloud();for(let i=0;i<qs.length;i+=100){const batch=db.batch();for(const q of qs.slice(i,i+100))batch.update(db.collection("mathPracticeQuestions").doc(q.id),{published:value});await batch.commit();done+=qs.slice(i,i+100).length;f("status").textContent=done+"/"+qs.length;}for(const m of mats()){const ids=new Set(qs.map(q=>q.id));const any=data.questions.some(q=>q.materialId===m.id&&(ids.has(q.id)?value:q.published));await writeCloud("mathPracticeMaterials",m.id,{published:any});}alert("更新完了 "+done+"問");}catch(e){alert("中断: "+done+"問更新済み / "+e.message);}finally{await loadStaffQuestions();}}
       f("publish").onclick=()=>publish(true);f("unpublish").onclick=()=>publish(false);
-    }else f("start").onclick=()=>{if(!cloudReady||cloudRole!=="student")return;let qs=candidates();if(!qs.length)return alert("対象問題がありません");for(let i=qs.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[qs[i],qs[j]]=[qs[j],qs[i]];}if(f("count").value!=="全問")qs=qs.slice(0,Number(f("count").value));startReview(qs,"normal");};
+    }else f("start").onclick=async()=>{if(!cloudReady||cloudRole!=="student")return;
+      const missing = missingCatalog(mats());
+      if (missing.length) {
+        if (await prepareCatalog(f("start"),missing) && root.contains(f("start"))) units();
+        return;
+      }
+      let qs=candidates();if(!qs.length)return alert("対象問題がありません");for(let i=qs.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[qs[i],qs[j]]=[qs[j],qs[i]];}if(f("count").value!=="全問")qs=qs.slice(0,Number(f("count").value));startReview(qs,"normal");};
   }
   const renderTeacher04=renderTeacher,renderStudent04=renderStudent;
   renderTeacher=function(){renderTeacher04();if(["teacher","admin"].includes(cloudRole))setupRange(bulk,true);};
@@ -635,6 +800,12 @@
           const hr=no.value.trim(),day=today()+"_"+hr;
           if(!/^\d{4}$/.test(hr)||!cfg.hrs.includes(hr.slice(0,2)))return alert("配信対象の4桁HRNOを入力してください");
           if(cfg.days.includes(day))return alert("本日は挑戦済みです");
+          const weeklyButton = body.querySelector("[data-go]");
+          const needed = new Set(cfg.families.flat());
+          const missing = missingCatalog(data.materials.filter(m=>m.published));
+          if ([...needed].some(id=>!data.questions.some(q=>q.id===id)) && missing.length &&
+              !await prepareCatalog(weeklyButton,missing)) return;
+          if (!weeklyDialog.open) return;
           const selected=weeklyShuffle(cfg.families.map(ids=>weeklyShuffle(ids).map(id=>data.questions.find(q=>q.id===id&&q.published)).find(Boolean)));
           if(selected.some(q=>!q))return alert("公開問題が不足しています");
           const weeklySession = session;
@@ -672,5 +843,25 @@ function renderWeakOverview(){
  const w=weakOptions(),seen=new Set();for(const g of w.ranked){if(seen.has(g.name))continue;seen.add(g.name);const p=document.createElement("p");p.textContent=g.name+"：克服進捗 "+g.progress+"/3日";weakOverview.append(p);if(seen.size===3)break;}
  if(!seen.size){const p=document.createElement("p");p.textContent="現在、苦手演習の対象はありません。";weakOverview.append(p);}
 }
-const rsWeakOverview=renderStudent;renderStudent=function(){rsWeakOverview();if(cloudRole==="student")renderWeakOverview();};
+const rsWeakOverview=renderStudent;
+renderStudent=function(){
+  rsWeakOverview();
+  if (cloudRole !== "student") return;
+  renderWeakOverview();
+  const visible = data.materials.filter(m=>m.published);
+  const historyMaterials = new Set(data.history.filter(h=>h.uid===cloudUser?.uid).map(h=>h.materialId || null));
+  const historyScope = visible.filter(m=>historyMaterials.has(m.id) || historyMaterials.has(null));
+  const modeScopes = [
+    ["間隔反復トレーニング",historyScope],["今日の解き直し",historyScope],["今日の苦手克服",historyScope],
+    ["授業前5分チャレンジ",visible.filter(m=>m.dailyChallenge?.enabled)],
+    ["単元確認テスト",visible.filter(m=>m.unitTest?.enabled)]
+  ];
+  for (const [name,scope] of modeScopes) {
+    const button = reviewCard(name)?.querySelector("button"), missing = missingCatalog(scope);
+    if (!button || !missing.length) continue;
+    button.disabled = false;
+    button.textContent = "対象教材を読み込む";
+    button.onclick = async () => { if (await prepareCatalog(button,missing)) renderStudent(); };
+  }
+};
 })();
