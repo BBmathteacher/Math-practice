@@ -38,7 +38,7 @@ test("root, selected subject, selected material and one unit are fetched separat
   assert.equal(f.requests.length,3);
   await Promise.all([bank.questions(["q"]),bank.questions(["q"])]);
   assert.equal(f.requests.length,4);
-  await assert.rejects(catalog.material("数学A","restricted"));
+  await assert.rejects(catalog.material("数学A","restricted"),{code:"missing-catalog-scope"});
   assert.equal(f.requests.length,4);
 });
 test("legacy version 2 is a supported adapter and corrupt pages do not trigger unscoped fallback",async()=>{
@@ -49,7 +49,7 @@ test("legacy version 2 is a supported adapter and corrupt pages do not trigger u
   assert.equal((await adapter.bank.questions(["q"]))[0].originalId,"o");
   f.files.set(f.flatPath,JSON.stringify({...f.flat,count:0}));
   const catalog=await open(base,f.options);
-  await assert.rejects(catalog.material("数学A","m"),/hash mismatch/);
+  await assert.rejects(catalog.material("数学A","m"),error=>error.code !== "missing-catalog-scope" && /hash mismatch/.test(error.message));
   assert.equal(f.requests.length,3);
   f.files.set(f.flatPath,JSON.stringify(f.flat));
   assert.equal((await catalog.material("数学A","m")).questions.length,1);

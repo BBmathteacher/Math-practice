@@ -509,7 +509,14 @@
     button.disabled = true;
     setCloudStatus("教材目録を読み込み中…");
     try {
-      const rows = await Promise.all(materials.map(m=>reader.load(normalizeSubject(m.subject||m.unit),m.id)));
+      const rows = await Promise.all(materials.map(async m=>{
+        try {
+          return await reader.load(normalizeSubject(m.subject||m.unit),m.id);
+        } catch (error) {
+          if (error.code === "missing-catalog-scope") return [];
+          throw error;
+        }
+      }));
       if (current !== session || reader !== bank || !button.isConnected || $("student-view").classList.contains("hidden")) return false;
       const byId = new Map(data.questions.map(q=>[q.id,q]));
       for (const material of materials) appliedCatalogs.add(material.id);
@@ -836,9 +843,8 @@ renderStudent=function(){
   if (cloudRole !== "student") return;
   renderWeakOverview();
   const visible = data.materials.filter(m=>m.published);
-  const historyMaterials = new Set(data.history.filter(h=>h.uid===cloudUser?.uid).map(h=>h.materialId));
-  const historyScope = visible.filter(m=>historyMaterials.has(m.id) ||
-    data.history.some(h=>!h.materialId && h.uid===cloudUser?.uid));
+  const historyMaterials = new Set(data.history.filter(h=>h.uid===cloudUser?.uid).map(h=>h.materialId || null));
+  const historyScope = visible.filter(m=>historyMaterials.has(m.id) || historyMaterials.has(null));
   const modeScopes = [
     ["間隔反復トレーニング",historyScope],["今日の解き直し",historyScope],["今日の苦手克服",historyScope],
     ["授業前5分チャレンジ",visible.filter(m=>m.dailyChallenge?.enabled)],

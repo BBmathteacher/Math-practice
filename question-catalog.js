@@ -1,4 +1,7 @@
 (function (root) {
+  function missingScope(message) {
+    return Object.assign(new Error(message),{code:"missing-catalog-scope"});
+  }
   const shaPattern = /^[a-f0-9]{64}$/;
   function descriptors(rows) {
     if (!Array.isArray(rows)) throw new Error("Invalid catalog directory");
@@ -19,12 +22,12 @@
     const response = await fetcher(rootURL, {cache:"no-cache"});
     if (!response.ok) throw new Error("Catalog unavailable");
     const manifest = await response.json();
-    if (manifest.schemaVersion === 2) {
+    if (manifest?.schemaVersion === 2) {
       const bank = bankApi.create(base, {subtle, fetcher: (url, options) =>
         url.href === rootURL.href ? Promise.resolve(Response.json(manifest)) : fetcher(url, options)});
       return {version:2, questions:await bank.open(), bank};
     }
-    if (manifest.schemaVersion !== 3) throw new Error("Invalid catalog format");
+    if (manifest?.schemaVersion !== 3) throw new Error("Invalid catalog format");
 
     const subjects = descriptors(manifest.subjects);
     const pages = new Map(), pending = new Map(), decodedUnits = new Map();
@@ -54,7 +57,7 @@
     }
     async function subjectDirectory(subject) {
       const descriptor = subjects.get(subject);
-      if (!descriptor) throw new Error("Subject unavailable");
+      if (!descriptor) throw missingScope("Subject unavailable");
       const page = await readPage(descriptor.sha256);
       if (page.subject !== subject) throw new Error("Catalog subject mismatch");
       return descriptors(page.materials);
@@ -66,7 +69,7 @@
     async function material(subject, id) {
       const directory = await subjectDirectory(subject);
       const entry = directory.get(id);
-      if (!entry) throw new Error("Material unavailable");
+      if (!entry) throw missingScope("Material unavailable");
       const page = await readPage(entry.sha256);
       if (page.schemaVersion !== 2 || !Array.isArray(page.units) ||
           page.units.some(unit=>unit.key?.[0] !== subject || unit.key?.[1] !== id)) {
