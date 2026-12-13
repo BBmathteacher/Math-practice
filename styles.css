@@ -133,3 +133,48 @@ body:has(#auth-logout[hidden]) .topbar:has(#auth-logout){display:none!important}
 
 /* Full-width slim header: preserve complete artwork, use matching background to fill sides. */
 #title-banner.title-banner{width:100%;max-width:960px;height:clamp(100px,14vw,160px);max-height:none;aspect-ratio:auto;margin:8px auto 4px;border-radius:12px;background:linear-gradient(180deg,#d7efff,#fff);overflow:hidden}#title-banner.title-banner img{width:100%;height:100%;max-height:none;object-fit:contain;background:transparent}#welcome-view .role-card strong{font-size:clamp(17px,2vw,23px)}@media(max-width:720px){#title-banner.title-banner{height:clamp(85px,26vw,130px)}}
+
+/* Shared exercise typography and spacing. Keep the existing brand colors. */
+:root {
+  --practice-text: clamp(1rem, .95rem + .25vw, 1.125rem);
+  --practice-leading: 1.75;
+  --practice-gap: clamp(.65rem, .5rem + .55vw, 1rem);
+}
+#practice-view .question-card { min-width: 0; }
+#practice-view #question-text {
+  font-size: var(--practice-text);
+  line-height: var(--practice-leading);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+#practice-view .choice-list { gap: var(--practice-gap); }
+#practice-view .choice-button {
+  min-height: 48px;
+  font-size: var(--practice-text);
+  line-height: 1.55;
+  gap: .75rem;
+}
+#practice-view .choice-button > :last-child { min-width: 0; overflow-wrap: anywhere; }
+#practice-view .choice-button:focus-visible, #practice-view button:focus-visible { outline: 3px solid #245cc2; outline-offset: 2px; }
+#practice-view .mp-math { font-size: 1.08em; white-space: normal; overflow-wrap: anywhere; }
+#practice-view .mp-frac, #practice-view .mp-sqrt { max-width: 100%; }
+#practice-view .choice-button:disabled { opacity: 1; }
+#practice-view .choice-button[data-result="correct"] { border-color: #16704a; background: #e7f6ed; }
+#practice-view .choice-button[data-result="incorrect"] { border-color: #9d3038; }
+#practice-view .answer-status { margin: var(--practice-gap) 0 .4rem; font-weight: 650; }
+#practice-view .answer-status:empty { margin: 0; }
+#practice-view .explanation-line { margin: .35rem 0; overflow-wrap: anywhere; }
+#practice-view .explanation-break { height: .55rem; }
+#practice-view .feedback { font-size: var(--practice-text); line-height: var(--practice-leading); }
+#practice-view .feedback > strong { display: block; margin-bottom: .4rem; }
+#practice-view .practice-header { flex-wrap: wrap; gap: .35rem var(--practice-gap); }
+#practice-view #check-answer, #practice-view #next-question { min-height: 44px; }
+@media (max-width: 600px), (max-height: 500px) and (orientation: landscape) {
+  #practice-view .question-card { padding: 1rem; }
+  #practice-view .practice-header { margin-bottom: .45rem; }
+  #practice-view .choice-button { padding-block: .55rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #practice-view *, #practice-view *::before, #practice-view *::after { transition: none; animation: none; }
+}

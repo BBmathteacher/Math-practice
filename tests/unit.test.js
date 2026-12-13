@@ -54,3 +54,12 @@ test("v2 variant may cite its 原題 by reference only", () => {
   assert.throws(() => checkImport({ ...payload, originals: [{ id: "m2clrA-1-12(1)", materialId: "unknown" }] }));
   assert.throws(() => checkImport({ ...payload, originals: "x" }));
 });
+
+test("explanation preserves line order, emphasis, safe text and nested equations", () => {
+  const html = require("../math-render.js").explanation("方針：展開\n\n途中式：$\\frac{x^2}{\\sqrt{3}}$\n答え：<script>不可</script>", "texlite1");
+  assert.match(html, /<b>方針：<\/b>展開/);
+  assert.match(html, /explanation-break/);
+  assert.match(html, /<b>途中式：<\/b>.*mp-frac.*<sup>2<\/sup>.*mp-sqrt/);
+  assert.match(html, /&lt;script&gt;不可&lt;\/script&gt;/);
+  assert.doesNotMatch(html, /<script>/);
+});
