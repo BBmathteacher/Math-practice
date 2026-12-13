@@ -30,7 +30,7 @@
     if (manifest?.schemaVersion !== 3) throw new Error("Invalid catalog format");
 
     const subjects = descriptors(manifest.subjects);
-    const pages = new Map(), pending = new Map(), decodedUnits = new Map();
+    const pages = new Map(), pending = new Map(), failed = new Set(), decodedUnits = new Map();
     function readPage(hash) {
       if (pages.has(hash)) {
         const cached = pages.get(hash);
@@ -41,17 +41,21 @@
       if (!pending.has(hash)) {
         const url = new URL("index/" + hash + ".json",base);
         pending.set(hash, (async () => {
-          const res = await fetcher(url, {cache:"force-cache"});
+          const res = await fetcher(url, {cache:failed.has(hash) ? "reload" : "force-cache"});
           if (!res.ok) throw new Error("Catalog page unavailable");
           const bytes = await res.arrayBuffer();
           const digest = [...new Uint8Array(await subtle.digest("SHA-256",bytes))]
             .map(byte=>byte.toString(16).padStart(2,"0")).join("");
           if (digest !== hash) throw new Error("Catalog page hash mismatch");
           const page = JSON.parse(new TextDecoder().decode(bytes));
+          failed.delete(hash);
           pages.set(hash,page);
           if (pages.size > 8) pages.delete(pages.keys().next().value);
           return page;
-        })().finally(()=>pending.delete(hash)));
+        })().catch(error=>{
+          failed.add(hash);
+          throw error;
+        }).finally(()=>pending.delete(hash)));
       }
       return pending.get(hash);
     }

@@ -91,3 +91,22 @@ test("a new root removes withdrawn metadata even if a previous immutable shard i
   await assert.rejects(current.questions(["q"]),/Question unavailable/);
   assert.equal(f.requests.at(-1),"/manifest.json");
 });
+
+test("retries bypass browser-cached errors for both metadata and the question unit",async()=>{
+  const f=fixture();
+  const failing = new Set([f.flatPath,"/"+f.flat.units[0].file]);
+  const cache = new Map();
+  const reader=require("../question-catalog.js").create(base,{subtle:webcrypto.subtle,fetcher:async (url,{cache:mode})=>{
+    const name=url.pathname;
+    if (mode==="force-cache" && cache.has(name)) return cache.get(name).clone();
+    const res=failing.delete(name)
+      ? new Response("Temporary failure",{status:503})
+      : await f.options.fetcher(url);
+    if (mode!=="no-cache") cache.set(name,res.clone());
+    return res;
+  }});
+  await assert.rejects(reader.load("数学A","m"),/Catalog page unavailable/);
+  await reader.load("数学A","m");
+  await assert.rejects(reader.questions(["q"]),/Question unit unavailable/);
+  assert.equal((await reader.questions(["q"]))[0].id,"q");
+});

@@ -34,6 +34,7 @@
   function create(base, { fetcher = root.fetch.bind(root), subtle = root.crypto.subtle, decodedUnits = new Map(), cacheScope = "" } = {}) {
     const loaded = decodedUnits;
     const pending = new Map();
+    const failed = new Set();
     const maxUnits = 16;
 
     let byId = new Map(), openVersion = 0;
@@ -46,6 +47,7 @@
       if (version === openVersion) {
         const currentFiles = new Set([...next.values()].map(entry => entry.unit.file));
         byId = next;
+        for (const file of failed) if (!currentFiles.has(file)) failed.delete(file);
         for (const entry of loaded.keys()) {
           if (entry.startsWith(cacheScope+"|") && !currentFiles.has(entry.slice(cacheScope.length+1))) loaded.delete(entry);
         }
@@ -80,7 +82,7 @@
 
     async function readUnit(unit) {
       const url = new URL(unit.file, base);
-      const response = await fetcher(url, {cache: "force-cache"});
+      const response = await fetcher(url, {cache: failed.has(unit.file) ? "reload" : "force-cache"});
       if (!response.ok) throw Error("Question unit unavailable");
       return decode(response, unit);
     }
@@ -95,9 +97,13 @@
       }
       if (!pending.has(unit.file)) {
         pending.set(unit.file, readUnit(unit).then(rows => {
+          failed.delete(unit.file);
           loaded.set(cacheKey, rows);
           if (loaded.size > maxUnits) loaded.delete(loaded.keys().next().value);
           return rows;
+        }).catch(error => {
+          failed.add(unit.file);
+          throw error;
         }).finally(() => pending.delete(unit.file)));
       }
       return pending.get(unit.file);
