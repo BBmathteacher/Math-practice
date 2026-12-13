@@ -133,7 +133,7 @@
     refreshBulkMaterials();
     $("teacher-materials").innerHTML = data.materials.length ? data.materials.map(m => '<div class="admin-row"><div><strong>' + escapeHTML(m.title) + '</strong><small>' + escapeHTML(m.unit) + ' · 問題 ' + data.questions.filter(q => q.materialId === m.id).length + '問</small></div><label class="check-label"><input type="checkbox" data-publish-material="' + escapeHTML(m.id) + '" ' + (m.published ? "checked" : "") + '> 公開</label></div>').join("") : '<div class="empty-state">教材がありません。「教材を追加」から登録してください。</div>';
     const families=new Map();for(const q of data.questions){const key=JSON.stringify([q.materialId,q.subject,q.chapter,q.section,q.subunit,q.originalId||q.problemNumber||q.id]);if(!families.has(key))families.set(key,[]);families.get(key).push(q);}
-    $("teacher-questions").innerHTML = families.size ? [...families.values()].map(rows=>{const q=rows[0],published=rows.filter(x=>x.published).length;return '<details class="panel" style="margin:0 0 8px;padding:12px"><summary style="cursor:pointer"><strong>'+escapeHTML([q.subject,q.subunit,q.problemNumber||q.originalId||q.id].filter(Boolean).join(" ／ "))+'</strong> <small> · '+rows.filter(x=>x.kind==="類題").length+'類題 · 公開 '+published+'/'+rows.length+'問</small></summary><div>'+rows.map(x=>'<div class="admin-row"><div>'+escapeHTML(plainText(x,x.text))+'</div><label class="check-label"><input type="checkbox" data-publish-question="'+escapeHTML(x.id)+'" '+(x.published?"checked":"")+'> 公開</label></div>').join("")+'</div></details>';}).join("") : '<div class="empty-state">問題がありません。</div>';
+    $("teacher-questions").innerHTML = families.size ? [...families.values()].map(rows=>{const q=rows[0],published=rows.filter(x=>x.published).length;return '<details class="panel" style="margin:0 0 8px;padding:12px"><summary style="cursor:pointer"><strong>'+escapeHTML([q.subject,q.subunit,q.problemNumber||q.originalId||q.id].filter(Boolean).join(" ／ "))+'</strong> <small> · '+rows.filter(x=>x.kind==="類題").length+'類題 · 公開 '+published+'/'+rows.length+'問</small></summary><div>'+rows.map(x=>'<div class="admin-row"><div>'+escapeHTML(plainText(x,x.text))+'</div><label class="check-label"><input type="checkbox" data-publish-question="'+escapeHTML(x.id)+'" '+(x.published?"checked":"")+'> 公開</label></div>').join("")+'</div></details>';}).join("") : '<div class="empty-state">' + (staffInventoryLoaded ? "問題がありません。" : "全件一覧は未取得です。") + '</div>';
     const groups=new Map(); for(const h of data.history){if(!groups.has(h.uid))groups.set(h.uid,[]);groups.get(h.uid).push(h);}
     $("teacher-insights").innerHTML = !staffHistoryLoaded ? "全体集計は未取得です。" : '<p>学習人数 '+groups.size+'人 · 総演習 '+data.history.length+'問</p>'+[...groups.values()].map(rows=>'<details class="panel"><summary>'+escapeHTML(rows[0].studentEmail||rows[0].uid)+' · '+rows.length+'問 · 正答率 '+Math.round(rows.filter(h=>h.correct).length/rows.length*100)+'% · 最終 '+escapeHTML(rows.at(-1).date)+'</summary>'+rows.map(h=>'<div class="history-row">'+escapeHTML(h.materialTitle)+' · '+escapeHTML(h.questionText)+' · '+(h.correct?'正解':'不正解')+'</div>').join('')+'</details>').join('');
     const staffMaterial = $("staff-question-page").elements.scope, selectedMaterial = staffMaterial.value;
@@ -308,7 +308,7 @@
         if (current !== session || token !== revision) return;
         const rows = snapshot.docs.map(doc => {
           const item = document.createElement("li");
-          item.textContent = draw(doc.id,doc.data());
+          item.append(draw(doc.id,doc.data()));
           return item;
         });
         if (rows.length || !cursor) list.replaceChildren(...rows);
@@ -334,7 +334,13 @@
     return reset;
   }
   const staffQuestionPage = staffPage($("staff-question-page"),"materialId","mathPracticeQuestions",
-    (id,q) => [id,q.subject,q.subunit,plainText(q,q.text)].filter(Boolean).join(" · "));
+    (id,q) => {
+      const row = document.createDocumentFragment();
+      const details = document.createElement("span");
+      details.innerHTML = richHTML(q,q.text);
+      row.append([id,q.subject,q.subunit].filter(Boolean).join(" · ") + " · ",details);
+      return row;
+    });
   const staffAttemptPage = staffPage($("staff-attempt-page"),"uid","mathPracticeAttempts",
     (id,a) => [a.date,a.materialTitle,a.correct?"正解":"不正解"].filter(Boolean).join(" · "));
   function resetStaffPages() {
