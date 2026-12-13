@@ -31,8 +31,8 @@
     return byId;
   }
 
-  function create(base, { fetcher = root.fetch.bind(root), subtle = root.crypto.subtle } = {}) {
-    const loaded = new Map();
+  function create(base, { fetcher = root.fetch.bind(root), subtle = root.crypto.subtle, decodedUnits = new Map(), cacheScope = "" } = {}) {
+    const loaded = decodedUnits;
     const pending = new Map();
     const maxUnits = 16;
 
@@ -46,7 +46,9 @@
       if (version === openVersion) {
         const currentFiles = new Set([...next.values()].map(entry => entry.unit.file));
         byId = next;
-        for (const file of loaded.keys()) if (!currentFiles.has(file)) loaded.delete(file);
+        for (const entry of loaded.keys()) {
+          if (entry.startsWith(cacheScope+"|") && !currentFiles.has(entry.slice(cacheScope.length+1))) loaded.delete(entry);
+        }
       }
       return [...next.values()].map(entry => entry.meta);
     }
@@ -84,15 +86,16 @@
     }
 
     function loadUnit(unit) {
-      if (loaded.has(unit.file)) {
-        const hit = loaded.get(unit.file);
-        loaded.delete(unit.file);
-        loaded.set(unit.file, hit);
+      const cacheKey = cacheScope+"|"+unit.file;
+      if (loaded.has(cacheKey)) {
+        const hit = loaded.get(cacheKey);
+        loaded.delete(cacheKey);
+        loaded.set(cacheKey, hit);
         return Promise.resolve(hit);
       }
       if (!pending.has(unit.file)) {
         pending.set(unit.file, readUnit(unit).then(rows => {
-          loaded.set(unit.file, rows);
+          loaded.set(cacheKey, rows);
           if (loaded.size > maxUnits) loaded.delete(loaded.keys().next().value);
           return rows;
         }).finally(() => pending.delete(unit.file)));

@@ -193,3 +193,17 @@ body:has(#auth-logout[hidden]) .topbar:has(#auth-logout){display:none!important}
   #student-free-settings select, .admin-setting-body select { font-size: 1rem; }
   #student-free-settings label, .admin-setting-body label { display: inline-flex; align-items: center; gap: .35rem; }
 }
+
+.staff-page {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: .75rem;
+  padding: 1rem;
+  margin-block: 1rem;
+}
+
+.staff-page label { display: grid; gap: .35rem; min-width: 0; }
+.staff-page :is(input, select) { max-width: 100%; }
+.staff-page :is(ul, [role="status"]) { flex-basis: 100%; margin: 0; overflow-wrap: anywhere; }
+.staff-page ul:empty, .staff-page [role="status"]:empty { display: none; }

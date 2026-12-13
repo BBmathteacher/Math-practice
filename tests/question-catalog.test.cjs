@@ -54,3 +54,40 @@ test("legacy version 2 is a supported adapter and corrupt pages do not trigger u
   f.files.set(f.flatPath,JSON.stringify(f.flat));
   assert.equal((await catalog.material("数学A","m")).questions.length,1);
 });
+
+test("live adapter lazily loads scopes, coalesces retries and preserves ID order",async()=>{
+  const f=fixture();
+  const reader=require("../question-catalog.js").create(base,f.options);
+  const manifest=f.files.get("/manifest.json");
+  f.files.delete("/manifest.json");
+  await assert.rejects(reader.open(),/unavailable/);
+  f.files.set("/manifest.json",manifest);
+  assert.deepEqual(await reader.open(),[]);
+  assert.equal(reader.hierarchical,true);
+  await assert.rejects(reader.questions(["q"]),/unavailable/);
+  const material=f.files.get(f.flatPath);
+  f.files.delete(f.flatPath);
+  await assert.rejects(reader.load("数学A","m"),/unavailable/);
+  f.files.set(f.flatPath,material);
+  const [first,second]=await Promise.all([reader.load("数学A","m"),reader.load("数学A","m")]);
+  assert.deepEqual(first,second);
+  const rows=await reader.questions(["q","q"]);
+  assert.deepEqual(rows.map(q=>[q.id,q.originalId]),[["q","o"],["q","o"]]);
+  assert.equal(f.requests.filter(path=>path===f.flatPath).length,2);
+  const previousFiles=f.requests.length;
+  await reader.questions(["q"]);
+  assert.equal(f.requests.length,previousFiles);
+});
+
+test("a new root removes withdrawn metadata even if a previous immutable shard is available",async()=>{
+  const f=fixture();
+  const create=require("../question-catalog.js").create;
+  const old=create(base,f.options);
+  await old.load("数学A","m");
+  await old.questions(["q"]);
+  f.files.set("/manifest.json",JSON.stringify({schemaVersion:3,subjects:[]}));
+  const current=create(base,f.options);
+  await assert.rejects(current.load("数学A","m"),/Subject unavailable/);
+  await assert.rejects(current.questions(["q"]),/Question unavailable/);
+  assert.equal(f.requests.at(-1),"/manifest.json");
+});

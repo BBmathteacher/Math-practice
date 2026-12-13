@@ -13,7 +13,6 @@
     return directory;
   }
 
-  // This reader is opt-in. Existing cross-unit exercises still use the flat adapter.
   async function open(base, {fetcher = root.fetch.bind(root), subtle = root.crypto.subtle} = {}) {
     const bankApi = typeof module !== "undefined" ? require("./question-bank.js") : root.MathPracticeQuestionBank;
     const rootURL = new URL("manifest.json", base);
@@ -28,7 +27,7 @@
     if (manifest.schemaVersion !== 3) throw new Error("Invalid catalog format");
 
     const subjects = descriptors(manifest.subjects);
-    const pages = new Map(), pending = new Map();
+    const pages = new Map(), pending = new Map(), decodedUnits = new Map();
     function readPage(hash) {
       if (pages.has(hash)) {
         const cached = pages.get(hash);
@@ -73,13 +72,68 @@
           page.units.some(unit=>unit.key?.[0] !== subject || unit.key?.[1] !== id)) {
         throw new Error("Catalog material mismatch");
       }
-      const bank = bankApi.create(base, {subtle, fetcher: (url, options) =>
-        url.href === rootURL.href ? Promise.resolve(Response.json(page)) : fetcher(url, options)});
+      const bank = bankApi.create(base, {
+        subtle, decodedUnits, cacheScope:entry.sha256,
+        fetcher: (url, options) => url.href === rootURL.href
+          ? Promise.resolve(Response.json(page)) : fetcher(url, options)
+      });
       return {questions:await bank.open(), bank};
     }
     return {version:3,subjects:[...subjects.keys()],materials,material};
   }
 
-  root.MathPracticeQuestionCatalog = {open};
-  if (typeof module !== "undefined") module.exports = {open};
+  function create(base, options) {
+    let catalog, opening;
+    const loaded = new Map(), pending = new Map(), owners = new Map();
+    const key = (subject, id) => JSON.stringify([subject,id]);
+
+    async function initialize() {
+      if (!opening) opening = open(base,options).then(value => {
+        catalog = value;
+        return value.questions || [];
+      }).catch(error => {
+        opening = undefined;
+        throw error;
+      });
+      return opening;
+    }
+
+    async function load(subject, id) {
+      await initialize();
+      if (catalog.version !== 3) return [];
+      const scope = key(subject,id);
+      if (loaded.has(scope)) return loaded.get(scope).questions;
+      if (!pending.has(scope)) {
+        pending.set(scope,catalog.material(subject,id).then(material => {
+          for (const q of material.questions) {
+            if (owners.has(q.id) && owners.get(q.id) !== scope) throw new Error("Duplicate question ID across materials");
+          }
+          loaded.set(scope,material);
+          for (const q of material.questions) owners.set(q.id,scope);
+          return material.questions;
+        }).finally(() => pending.delete(scope)));
+      }
+      return pending.get(scope);
+    }
+    async function questions(ids) {
+      await initialize();
+      if (catalog.version === 2) return catalog.bank.questions(ids);
+      const batches = new Map(), rows = new Map();
+      for (const id of ids) {
+        const scope = owners.get(id);
+        if (!scope) throw new Error("Question unavailable");
+        if (!batches.has(scope)) batches.set(scope,new Set());
+        batches.get(scope).add(id);
+      }
+      await Promise.all([...batches].map(async ([scope, batch]) => {
+        for (const row of await loaded.get(scope).bank.questions([...batch])) rows.set(row.id,row);
+      }));
+      return ids.map(id => rows.get(id));
+    }
+    return {open:initialize,load,questions,
+      get hierarchical() { return catalog?.version === 3; }};
+  }
+
+  root.MathPracticeQuestionCatalog = {open,create};
+  if (typeof module !== "undefined") module.exports = {open,create};
 })(typeof window !== "undefined" ? window : globalThis);
