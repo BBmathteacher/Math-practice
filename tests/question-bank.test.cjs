@@ -63,3 +63,22 @@ test("legacy catalogs, original questions, private fields and corrupt bodies are
   const legacy = create("https://fixture.invalid/", {subtle:webcrypto.subtle,fetcher:async()=>Response.json({schemaVersion:1,units:[]})});
   await assert.rejects(legacy.open(), /Invalid question catalog/);
 });
+test("an earlier catalog response cannot replace an already refreshed catalog", async () => {
+  const old = fixture("古い問題"), current = fixture("新しい問題");
+  let resolveOld;
+  let request = 0;
+  const manifest = data => Response.json({schemaVersion:2,count:1,units:[data.entry]});
+  const bank = create("https://fixture.invalid/", {subtle:webcrypto.subtle, fetcher:async url => {
+    if (url.pathname !== "/manifest.json") {
+      assert.equal(url.pathname,"/"+current.entry.file);
+      return new Response(current.body);
+    }
+    if (++request === 1) return new Promise(resolve => { resolveOld = resolve; });
+    return manifest(current);
+  }});
+  const stale = bank.open();
+  await bank.open();
+  resolveOld(manifest(old));
+  await stale;
+  assert.equal((await bank.questions(["q"]))[0].text,"新しい問題");
+});

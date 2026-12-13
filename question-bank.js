@@ -36,16 +36,19 @@
     const pending = new Map();
     const maxUnits = 16;
 
-    let byId = new Map();
+    let byId = new Map(), openVersion = 0;
 
     async function open() {
+      const version = ++openVersion;
       const response = await fetcher(new URL("manifest.json", base), { cache: "no-cache" });
       if (!response.ok) throw Error("Question catalog unavailable");
       const next = catalog(await response.json());
-      const currentFiles = new Set([...next.values()].map(entry => entry.unit.file));
-      byId = next;
-      for (const file of loaded.keys()) if (!currentFiles.has(file)) loaded.delete(file);
-      return [...byId.values()].map(entry => entry.meta);
+      if (version === openVersion) {
+        const currentFiles = new Set([...next.values()].map(entry => entry.unit.file));
+        byId = next;
+        for (const file of loaded.keys()) if (!currentFiles.has(file)) loaded.delete(file);
+      }
+      return [...next.values()].map(entry => entry.meta);
     }
 
     async function decode(response, unit) {
