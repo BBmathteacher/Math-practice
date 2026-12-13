@@ -68,17 +68,10 @@
       resolveReady();
       document.getElementById("auth-logout").hidden=!user;
       window.mathPracticeUser = user;
+      window.mathPracticeProfile = null;
       document.getElementById("admin-mode-card").hidden=false;
       if (!user) { setStatus("ログインしていません"); return; }
-      try {
-        const profile = await db.collection("users").doc(user.uid).get();
-        const role = profile.exists ? profile.data().role : "student";
-        window.mathPracticeProfile = profile.exists ? profile.data() : { role: "student" };
-        document.getElementById("admin-mode-card").hidden=false;
-        setStatus((role === "admin" ? "管理者" : role === "teacher" ? "教員" : "生徒") + "としてログイン中", true);
-      } catch (e) {
-        setStatus("ログイン済み・プロフィール取得待ち");
-      }
+      setStatus("ログイン済み・利用モードを選択してください", true);
     });
   } catch (e) {
     setStatus("接続できません（お試しモード）");
@@ -98,23 +91,35 @@
   }, true);
 
   async function verifyRoleAndEnter(role) {
+    const user = auth.currentUser;
+    if (!user) return;
     try {
-      const snap = await db.collection("users").doc(currentUser.uid).get();
-      const actualRole = snap.exists ? snap.data().role : "student";
-      if(role==="student"&&!["teacher","admin"].includes(actualRole)&&currentUser.providerData.some(p=>p.providerId==="google.com")){await auth.signOut();if(!dialog.open)openAuth(role);showError(new Error("生徒はメール認証でログインしてください。"));return;}
-      if(role==="admin" && actualRole!=="admin"){alert("管理者権限が必要です。");return;}
-      if (role === "teacher" && !["teacher","admin"].includes(actualRole)) {
-        errorBox.textContent = role === "teacher"
-          ? "このアカウントには教員権限がありません。管理者に教員登録を依頼してください。"
-          : "教員アカウントでは生徒画面を利用できません。";
-        errorBox.classList.remove("hidden");
-        if (!dialog.open) { const message=errorBox.textContent; openAuth(role); errorBox.textContent=message; errorBox.classList.remove("hidden"); }
-        return;
+      const access = db.collection("mpAccess").doc(user.uid);
+      let snap = await access.get({source:"server"});
+      const passwordSession = role === "student" && (await user.getIdTokenResult()).signInProvider === "password";
+      if (!snap.exists && passwordSession) {
+        await db.runTransaction(async transaction => {
+          if (!(await transaction.get(access)).exists) {
+            transaction.set(access,{role:"student",status:"pending",createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+          }
+        });
+        snap = await access.get({source:"server"});
       }
-      window.dispatchEvent(new CustomEvent("mathpractice-authenticated", { detail: { user: currentUser, profile: snap.data() || { role: actualRole }, viewRole: role } }));
+      if (auth.currentUser?.uid !== user.uid) return;
+      const profile = snap.exists ? snap.data() : null;
+      if (!profile || profile.status !== "approved") {
+        throw new Error(profile?.status === "suspended" ? "利用停止中です。" : "利用承認をお待ちください。");
+      }
+      const canEnter = role === "student" ? profile.role === "student" && passwordSession
+        : role === "teacher" ? ["admin","teacher"].includes(profile.role) : profile.role === "admin";
+      if (!canEnter) throw new Error("選択した画面の利用権限がありません。");
+      window.mathPracticeProfile = profile;
+      window.dispatchEvent(new CustomEvent("mathpractice-authenticated", {detail:{user,profile,viewRole:role}}));
       dialog.close();
-
-    } catch (e) { showError(e); }
+    } catch (error) {
+      if (!dialog.open) openAuth(role);
+      showError(error);
+    }
   }
 
   googleButton.addEventListener("click",async()=>{
@@ -123,8 +128,6 @@
     try{
       const credential=await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());
       currentUser=credential.user;
-      const snap=await db.collection("users").doc(currentUser.uid).get({source:"server"});
-      if(!snap.exists||!["teacher","admin"].includes(snap.data().role)){await auth.signOut();throw new Error("教員権限がありません。管理者に登録を依頼してください。");}
       await verifyRoleAndEnter(requestedRole);
     }catch(e){showError(e);}finally{googleButton.disabled=submit.disabled=false;}
   });
@@ -141,11 +144,6 @@
       if (mode === "signup") {
         if (requestedRole !== "student") throw new Error("教員アカウントは管理者が登録してください。");
         credential = await auth.createUserWithEmailAndPassword(email, password);
-        await db.collection("users").doc(credential.user.uid).set({
-          uid: credential.user.uid, email, role: "student",
-          createdAt: firebase.firestore.FieldValue.serverTimestamp(),
-          app: "math-practice"
-        });
       } else {
         credential = await auth.signInWithEmailAndPassword(email, password);
       }
