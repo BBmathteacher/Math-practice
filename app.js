@@ -988,6 +988,22 @@
     weeklyDialog.querySelector("[data-close]").onclick=weeklyClose;
     const body=weeklyDialog.querySelector("[data-body]");
     weeklyDialog.showModal();
+    const weekly=window.MathPracticeWeekly;
+    const user=cloudUser;
+    const live=()=>current===session && body.isConnected && weeklyDialog.open;
+    const request=weekly && ((action,input)=>weekly.request(user,action,input));
+    if (weekly && !teacher) {
+      try {await weekly.student(body,request,window.MathPracticeMath,live);}
+      catch (error) {if(live()) body.textContent=error.message;}
+      return;
+    }
+    if (weekly && teacher) {
+      try {
+        const [pool,classes]=await Promise.all([request("pool",{}),weeklyClasses()]);
+        if(live()) configureWeekly(body,pool,classes,current,reader,request);
+      } catch(error) {if(live()) body.textContent=error.message;}
+      return;
+    }
     if (!teacher) {
       body.textContent="正式クラスでの受験は準備中です。";
       return;
@@ -1007,8 +1023,8 @@
       if (current===session && body.isConnected) body.textContent="目録を取得できません。閉じてから再試行してください。";
     }
   }
-  function configureWeekly(body,pool,classes,current,reader) {
-    body.innerHTML='<p>担当クラスに向けた確認用です。受験・採点・配信は準備中です。</p>'+
+  function configureWeekly(body,pool,classes,current,reader,request) {
+    body.innerHTML=(request?'':'<p>担当クラスに向けた確認用です。受験・採点・配信は準備中です。</p>')+
       '<div class="weekly-fields"><label>科目 <select data-subject></select></label><label>章 <select data-chapter></select></label>'+
       '<label>節・単元 <select data-unit></select></label><label>正式クラス <select data-class></select></label>'+
       '<label>出題数 <select data-count><option>10</option><option>30</option><option>50</option></select></label>'+
@@ -1017,6 +1033,7 @@
       '<label>開始日 <input type="date" data-start></label><label>終了日 <input type="date" data-end></label></div>'+
       '<div class="weekly-actions"><button type="button" class="secondary-button" data-add>範囲に追加</button>'+
       '<button type="button" class="primary-button" data-preview>出題を確認する</button></div>'+
+      (request ? '<button type="button" class="secondary-button" data-attendance>本日の参加状況</button><ol data-attendees></ol>' : '')+
       '<ul data-ranges aria-label="選択した出題範囲"></ul><p role="status"></p><div data-preview-output></div>';
     const find=name=>body.querySelector("[data-"+name+"]");
     const status=body.querySelector("[role=status]"), ranges=new Set();
@@ -1054,6 +1071,18 @@
       status.textContent=pool.length ? "選択範囲の承認済み類題 "+selected().length+"問" : "配信済みの承認教材がありません。";
     }
     find("add").onclick=()=>{if (unit.value) ranges.add(unit.value);showRanges();};
+    if (request) find("attendance").onclick=async()=>{
+      try {
+        const entries=await request("attendance",{classId:find("class").value});
+        if (current!==session || !body.isConnected) return;
+        find("attendees").replaceChildren(...entries.map(entry=>{
+          const li=document.createElement("li");
+          li.textContent=entry.seat+"番 · "+entry.answered+"問回答 · "+(entry.finished ? "終了" : "受験中");
+          return li;
+        }));
+        status.textContent=entries.length+"人が受験を開始しました。";
+      } catch(error) {if(current===session) status.textContent=error.message;}
+    };
     find("preview").onclick=async()=>{
       const count=Number(find("count").value), minutes=Number(find("min").value), lock=Number(find("lock").value);
       const start=find("start").value,end=find("end").value;
@@ -1069,7 +1098,8 @@
       find("preview").disabled=true;
       status.textContent="問題を読み込み中…";
       try {
-        const questions=await reader.questions(rows.slice(0,count).map(q=>q.id));
+        const input={classId:cls.id,count,minutes,lock,start,end,ranges:[...ranges]};
+        const questions=request ? await request("preview",input) : await reader.questions(rows.slice(0,count).map(q=>q.id));
         if (current!==session || reader!==bank || !body.isConnected || !weeklyDialog.open) return;
         const heading=document.createElement("h3"),list=document.createElement("ol");
         heading.textContent=cls.name+" · "+count+"問 · "+minutes+"分 · 回答ロック "+lock+"秒 · "+start+"〜"+end;
@@ -1082,8 +1112,21 @@
         }
         find("preview-output").append(heading,list);
         status.textContent="確認用に表示しました。";
-      } catch {
-        if (current===session) status.textContent="問題を取得できません。配信版と接続を確認してください。";
+        if (request) {
+          const publish=document.createElement("button");
+          publish.type="button";
+          publish.className="primary-button";
+          publish.textContent="表示した内容を正式クラスへ配信";
+          publish.onclick=async()=>{
+            if (current!==session || !body.isConnected || !weeklyDialog.open) return;
+            publish.disabled=true;
+            try {await request("publish",input);if(current===session) status.textContent="正式クラスに配信しました。";}
+            catch(error) {if(current===session) status.textContent=error.message;publish.disabled=false;}
+          };
+          find("preview-output").append(publish);
+        }
+      } catch (error) {
+        if (current===session) status.textContent=request ? error.message : "問題を取得できません。配信版と接続を確認してください。";
       } finally { find("preview").disabled=false; }
     };
     showRanges();
@@ -1093,9 +1136,10 @@
     const button=card.querySelector("button");
     if (!button) return;
     const student=card.closest("#student-view");
-    button.disabled=Boolean(student);
-    button.textContent=student?"準備中":"範囲・出題を確認";
-    if (!student) button.onclick=weeklyOpen;
+    const available=Boolean(window.MathPracticeWeekly);
+    button.disabled=Boolean(student) && !available;
+    button.textContent=student?(available?"受験する":"準備中"):(available?"作成・配信・参加状況":"範囲・出題を確認");
+    if (!student || available) button.onclick=weeklyOpen;
   });
 
   save();

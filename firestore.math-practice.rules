@@ -178,8 +178,13 @@ service cloud.firestore {
       allow read: if staff() || visible();
       allow create, update, delete: if staff();
     }
+    // The grading service is the only reader/writer of live Weekly state.
+    match /mpWeeklySchedules/{id} { allow read, write: if false; }
+    match /mpWeeklyAttempts/{id} { allow read, write: if false; }
+
     match /mathPracticeQuestions/{id} {
-      allow read, create, update, delete: if staff();
+      allow read, delete: if staff();
+      allow create, update: if staff() && !id.matches('^weekly-.*');
     }
     // Learning records are append-only. Teachers read only records tagged with their own classes.
     // Two shapes are accepted: a legacy document holding one answer, and (v: 2) one document holding

@@ -302,6 +302,22 @@
       "verified": true,
       "released": false,
       "evidence": "tests/review-preview.test.cjsの数値入力検査。正式配信は準備中"
+    },
+    {
+      "id": "weekly-trusted-emulator",
+      "title": "Weeklyのサーバー採点とクラス配信",
+      "implemented": true,
+      "verified": true,
+      "released": false,
+      "evidence": "Firebase Emulator 40人・400回答とChromiumの3画面サイズ。HTTPS本番サービス未配備。"
+    },
+    {
+      "id": "review-trusted-grading-core",
+      "title": "新5min Reviewの数値採点と内容版の検証",
+      "implemented": true,
+      "verified": true,
+      "released": false,
+      "evidence": "review-grading.test.cjs。配信・提出APIとの接続は開発中。"
     }
   ],
   "tasks": [

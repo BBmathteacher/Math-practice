@@ -71,6 +71,15 @@ function releaseMaterials(files) {
   return rows;
 }
 
+function ordinaryRelease(files) {
+  for (const [name, body] of Object.entries(files)) {
+    if (/^[a-f0-9]{64}\.json$/.test(name) && JSON.parse(body).some(q => q.id.startsWith("weekly-"))) {
+      throw Error("Weekly-only questions cannot enter the free-practice release");
+    }
+  }
+  return files;
+}
+
 async function switchRoot(db, FieldValue, {release, body, count}) {
   const current = db.collection("mpCatalog").doc("current");
   await current.set({release, body, count, updatedAt: FieldValue.serverTimestamp(), updatedBy: "admin-sdk"});
@@ -94,7 +103,7 @@ async function main() {
     const snap = await db.collection("mpReleases").doc(String(opt.rollback)).get();
     if (!snap.exists) throw new Error("Unknown release: " + opt.rollback);
     const body = snap.get("body");
-    const check = await verify(await loadRelease(db, body));
+    const check = await verify(ordinaryRelease(await loadRelease(db, body)));
     console.log(JSON.stringify({emulator, from: current?.release || null, to: snap.id, check}, null, 2));
     if (!check.ok) throw new Error("The stored release is incomplete; rollback refused.");
     if (!opt.apply) { console.log("Dry run only. Re-run with --apply to switch."); return; }
@@ -107,7 +116,7 @@ async function main() {
   if (!opt.report) throw new Error("--report is required: the builder's reconciliation report (approved count)");
   const report = JSON.parse(require("node:fs").readFileSync(opt.report, "utf8"));
   const files = readDirectory(opt.dir);
-  const check = await verify(files, {expect: report.released});
+  const check = await verify(ordinaryRelease(files), {expect: report.released});
   if (!check.ok) throw new Error("Release verification failed: " + check.problems.join("; "));
   if (check.release !== report.release) throw new Error("Report and release versions differ");
   const root = files["manifest.json"];

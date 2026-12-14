@@ -15,7 +15,7 @@ jobs:
       - run: for f in app.js firebase-auth.js firebase-target.js account-admin.js history-cache.js question-source.js attempt-outbox.js class-records.js learning-monthly.js question-bank-build.cjs question-bank-verify.cjs question-bank-audit.cjs scripts/publish-bank.cjs scripts/trial-bank-reconcile.cjs; do node --check "$f"; done
       - name: No question bodies in the public repository
         run: node tests/public-repo-guard.cjs
-      - run: node --test tests/unit.test.js tests/question-bank.test.cjs tests/question-catalog.test.cjs tests/firebase-target.test.cjs tests/history-cache.test.cjs tests/question-release.test.cjs tests/question-source.test.cjs tests/attempt-outbox.test.cjs tests/class-records.test.cjs tests/learning-monthly.test.cjs tests/trial-bank-reconcile.test.cjs tests/import-transaction.test.cjs tests/review-preview.test.cjs
+      - run: node --test tests/unit.test.js tests/question-bank.test.cjs tests/question-catalog.test.cjs tests/firebase-target.test.cjs tests/history-cache.test.cjs tests/question-release.test.cjs tests/question-source.test.cjs tests/attempt-outbox.test.cjs tests/class-records.test.cjs tests/learning-monthly.test.cjs tests/trial-bank-reconcile.test.cjs tests/import-transaction.test.cjs tests/review-preview.test.cjs tests/review-grading.test.cjs
       - run: node learning-migration.test.cjs
   access-policy:
     runs-on: ubuntu-latest
@@ -65,6 +65,13 @@ jobs:
         run: |
           "$RUNNER_TEMP/tools/node_modules/.bin/firebase" emulators:exec --config firebase.json --only auth,firestore \
             --project demo-math-practice "node tests/e2e/accounts-browser.e2e.cjs"
+      - name: Weekly release, grading and 40-student exam (emulator)
+        env:
+          NODE_PATH: ${{ runner.temp }}/tools/node_modules
+          WEEKLY_BROWSER: "1"
+        run: |
+          "$RUNNER_TEMP/tools/node_modules/.bin/firebase" emulators:exec --config firebase.json --only auth,firestore \
+            --project demo-math-practice "node tests/weekly-emulator.cjs"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
