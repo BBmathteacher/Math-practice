@@ -96,13 +96,127 @@ async function openPage(browser, viewport) {
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", e => errors.push(String(e)));
-  page.on("dialog", d => d.accept());
+  page.dialogs = [];
+  page.on("dialog", d => { page.dialogs.push(d.message()); if (page.dismissNext) { page.dismissNext = false; d.dismiss(); } else d.accept(); });
   await page.route("https://www.gstatic.com/firebasejs/10.14.1/*", route => route.fulfill({
     contentType: "text/javascript", body: fs.readFileSync(path.join(SDK, path.basename(new URL(route.request().url()).pathname)))}));
   await page.route(/fonts\.(googleapis|gstatic)\.com/, route => route.fulfill({contentType: "text/css", body: ""}));
   await page.goto(`${ORIGIN}/index.html?emulator=1`);
   await page.waitForFunction(() => window.mathPracticeFirebase?.auth);
+  await countFirestore(page);
   return {page, context, errors};
+}
+// Client-side count of Firestore operations (emulator): document reads returned to the app and record writes.
+// A document get is billed as one read even when the document is missing; a query as max(1, documents).
+function countFirestore(page) {
+  return page.evaluate(() => {
+    const ops = window.__fsOps = {docGets: 0, queries: 0, docsRead: 0, recordWrites: 0};
+    const D = firebase.firestore.DocumentReference.prototype, Q = firebase.firestore.Query.prototype;
+    const get = D.get, set = D.set, query = Q.get;
+    D.get = function (...a) { ops.docGets++; ops.docsRead++; return get.apply(this, a); };
+    D.set = function (...a) { if (this.path.startsWith("mathPracticeAttempts/")) ops.recordWrites++; return set.apply(this, a); };
+    Q.get = function (...a) { ops.queries++; return query.apply(this, a).then(x => { ops.docsRead += Math.max(1, x.size); return x; }); };
+  });
+}
+const fsOps = page => page.evaluate(() => ({...window.__fsOps}));
+const resetOps = page => page.evaluate(() => { for (const k in window.__fsOps) window.__fsOps[k] = 0; });
+const queued = (page, uid) => page.evaluate(uid => {
+  const q = JSON.parse(localStorage.getItem("mp-outbox-v1:" + uid) || "null");
+  return q ? [...q.batches.flatMap(b => b.answers), ...q.answers].map(a => a.id) : [];
+}, uid);
+// Per-answer rows on the server for a student (legacy and batched records).
+async function serverAnswers(uid) {
+  const docs = await query("mathPracticeAttempts", "uid", uid);
+  return docs.flatMap(doc => {
+    const f = doc.fields, id = doc.name.split("/").pop();
+    if (f.v?.integerValue === "2") return f.answers.arrayValue.values.map(a => ({id: a.mapValue.fields.id.stringValue, doc: id,
+      n: Number(f.n.integerValue)}));
+    return [{id, doc: id, n: 1}];
+  });
+}
+async function answerOne(page) {
+  await page.click(".choice-button[data-choice='1']");
+  await page.click("#check-answer");
+  await page.waitForSelector("#next-question:not(.hidden)");
+  return page.locator("#answer-feedback:not(.hidden)").isVisible();
+}
+const writeChannel = /google\.firestore\.v1\.Firestore\/Write\//;
+
+// Plans A–C on one device: explanation before sending, five answers per record, no reads while answering,
+// recovery after a forced close, resend after a network failure, logout with unsent answers.
+async function batchChecks(s, uid) {
+  const name = "pc";
+  const before = (await serverAnswers(uid)).length;
+  await startFree(s.page);
+  await resetOps(s.page);
+  check(`${name}: explanation shown at once, before sending`, await answerOne(s.page));
+  check(`${name}: answer kept on the device, not yet sent`, (await queued(s.page, uid)).length === 1
+    && (await serverAnswers(uid)).length === before);
+  let answered = 1;
+  while (answered < 5) {
+    await s.page.click("#next-question");
+    if (await visible(s.page, "student-view")) break;
+    await answerOne(s.page);
+    answered++;
+  }
+  await s.page.waitForFunction(() => /すべて保存済み/.test(document.getElementById("save-status").textContent), null, {timeout: 20000});
+  const after = await serverAnswers(uid), fresh = after.slice(0, 0).concat(after.filter(r => r.n === answered));
+  check(`${name}: ${answered} answers stored as one record`, after.length === before + answered && fresh.length >= answered,
+    {before, after: after.length, answered});
+  const ops = await fsOps(s.page);
+  check(`${name}: no Firestore read while answering, one write per ${answered} answers`, ops.docsRead === 0 && ops.recordWrites === 1, ops);
+  await s.page.click("#back-to-student").catch(() => {});
+  await s.page.waitForSelector("#student-view:not(.hidden)");
+
+  // Forced close: two answers stay on the device (writes blocked, then the tab is closed) and are sent at the next start.
+  await startFree(s.page);
+  await s.page.route(writeChannel, route => route.abort());
+  await answerOne(s.page); await s.page.click("#next-question"); await answerOne(s.page);
+  const kept = await queued(s.page, uid);
+  check(`${name}: unsent answers stored on the device`, kept.length === 2, kept.length);
+  await s.page.close();
+  s.page = await s.context.newPage();
+  s.page.on("pageerror", e => s.errors.push(String(e)));
+  s.page.dialogs = [];
+  s.page.on("dialog", d => { s.page.dialogs.push(d.message()); if (s.page.dismissNext) { s.page.dismissNext = false; d.dismiss(); } else d.accept(); });
+  await s.page.route("https://www.gstatic.com/firebasejs/10.14.1/*", route => route.fulfill({
+    contentType: "text/javascript", body: fs.readFileSync(path.join(SDK, path.basename(new URL(route.request().url()).pathname)))}));
+  await s.page.route(/fonts\.(googleapis|gstatic)\.com/, route => route.fulfill({contentType: "text/css", body: ""}));
+  await s.page.goto(`${ORIGIN}/index.html?emulator=1`);
+  await s.page.waitForFunction(() => window.mathPracticeFirebase?.auth?.currentUser);
+  await countFirestore(s.page);
+  check(`${name}: unsent answers survive closing the tab`, (await queued(s.page, uid)).length === 2);
+  await s.page.click("[data-role=student]");
+  await s.page.waitForSelector("#student-view:not(.hidden)");
+  await s.page.waitForFunction(() => /すべて保存済み/.test(document.getElementById("save-status").textContent), null, {timeout: 20000});
+  const restored = await serverAnswers(uid);
+  check(`${name}: answers from the closed tab sent once at the next start`,
+    kept.every(id => restored.filter(r => r.id === id).length === 1) && (await queued(s.page, uid)).length === 0);
+
+  // Network failure: the answer stays queued with a notice, and is sent once the connection is back.
+  await startFree(s.page);
+  await s.page.route(writeChannel, route => route.abort());
+  await answerOne(s.page);
+  const offlineId = (await queued(s.page, uid))[0];
+  await s.page.click("#back-to-student");
+  await s.page.waitForFunction(() => /通信できません/.test(document.getElementById("save-status").textContent), null, {timeout: 40000});
+  check(`${name}: failed send reported, answer kept`, (await queued(s.page, uid)).includes(offlineId)
+    && /未送信 1問/.test(await s.page.locator("#save-status").textContent()));
+  check(`${name}: unsent answer marked in history`, /未送信/.test(await s.page.locator("#student-history").textContent()));
+
+  // Logout with an unsent answer asks first; declining keeps the student signed in.
+  s.page.dismissNext = true;
+  await s.page.click("#auth-logout");
+  await s.page.waitForFunction(() => true, null, {timeout: 100});
+  await s.page.waitForTimeout(500);
+  for (let i = 0; i < 80 && !s.page.dialogs.some(m => /保存されていない学習記録/.test(m)); i++) await s.page.waitForTimeout(500);
+  check(`${name}: logout warns about unsent answers`, s.page.dialogs.some(m => /保存されていない学習記録が 1 問/.test(m)), s.page.dialogs);
+  check(`${name}: declining keeps the student signed in`, await visible(s.page, "student-view"));
+  await s.page.unroute(writeChannel);
+  await s.page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await s.page.waitForFunction(() => /すべて保存済み/.test(document.getElementById("save-status").textContent), null, {timeout: 40000});
+  const resent = await serverAnswers(uid);
+  check(`${name}: resent after reconnecting, stored once`, resent.filter(r => r.id === offlineId).length === 1);
 }
 
 async function signIn(page, label) {
@@ -208,11 +322,14 @@ async function run(browser, name, viewport, classId) {
     if (await visible(s.page, "student-view")) break;
   }
   await s.page.screenshot({path: path.join(OUT, `${name}-student-practice.png`)});
-  const saved = await query("mathPracticeAttempts", "uid", studentUid);
-  check(`${name}: answers saved with class`, saved.length >= 5 && saved.every(doc => doc.fields.classId?.stringValue === classId),
-    saved.length);
   await s.page.click("#back-to-student").catch(() => {});
   await s.page.waitForSelector("#student-view:not(.hidden)");
+  // Returning home sends the answers of this practice (fewer than five) as one record.
+  await s.page.waitForFunction(() => /すべて保存済み/.test(document.getElementById("save-status").textContent), null, {timeout: 20000});
+  const saved = await query("mathPracticeAttempts", "uid", studentUid);
+  const answers = await serverAnswers(studentUid);
+  check(`${name}: answers saved with class`, answers.length >= 5 && saved.every(doc => doc.fields.classId?.stringValue === classId),
+    answers.length);
   await startFree(s.page);
   check(`${name}: same unit re-practice read 0 more`, (await unitReads(s.page)) === firstFetch, await bankStats(s.page));
   // Problem report from the practice screen.
@@ -226,6 +343,8 @@ async function run(browser, name, viewport, classId) {
   await report.locator("[data-close]").click();
   await s.page.click("#back-to-student");
   await s.page.waitForSelector("#student-view:not(.hidden)");
+
+  if (name === "pc") await batchChecks(s, studentUid);
 
   // Other modes: each enabled card must open a practice set or its own dialog without page errors.
   const modes = {};
@@ -263,9 +382,14 @@ async function run(browser, name, viewport, classId) {
 
   // Teacher reads class learning status.
   await t.page.click("#account-panel >> button:text-is(\"学習状況を読み込む\")");
-  await t.page.waitForFunction(() => /学習記録 \d+件/.test(document.querySelector("#account-panel .account-learning")?.textContent || ""));
+  await t.page.waitForFunction(() => /取組 \d+人/.test(document.querySelector("#account-panel .account-learning")?.textContent || ""));
   const learning = await t.page.locator("#account-panel .account-learning").textContent();
   check(`${name}: class learning status`, /取組 1人/.test(learning), learning.slice(0, 120));
+  // Plan D: a second look reads only records created since the first.
+  await t.page.click("#account-panel >> button:text-is(\"学習状況を読み込む\")");
+  await t.page.waitForFunction(() => /新しい学習記録/.test(document.querySelector("#account-panel .account-learning")?.textContent || ""));
+  const second = await t.page.evaluate(() => ({...window.mathPracticeClassStats}));
+  check(`${name}: class status re-read asks only for records created since the first read`, second.mode === "diff" && second.queries === 1, second);
   await t.page.screenshot({path: path.join(OUT, `${name}-teacher-learning.png`), fullPage: true});
 
   // Suspension closes the open student session.
@@ -339,6 +463,14 @@ async function run(browser, name, viewport, classId) {
   await s.page.click("[data-role=student]");
   await s.page.waitForSelector("#student-view:not(.hidden)");
   check("admin: access restored after stop", true);
+  await startFree(s.page);
+  const afterStop = await bankStats(s.page);
+  check("device cache: cleared by the emergency stop, unit read again after it is lifted", (afterStop.mpUnits || 0) === 1, afterStop);
+  await s.page.click("#back-to-student").catch(() => {});
+  await s.page.reload();
+  await s.page.waitForFunction(() => window.mathPracticeFirebase?.auth?.currentUser);
+  await s.page.click("[data-role=student]");
+  await s.page.waitForSelector("#student-view:not(.hidden)");
   await startFree(s.page);
   const warm = await bankStats(s.page);
   check("device cache: practice after re-entry reads the root only, no unit files", (warm.mpUnits || 0) === 0 && warm.cacheHits > 0, warm);

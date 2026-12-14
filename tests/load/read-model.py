@@ -1,79 +1,127 @@
-"""Firestore usage model per day for 1 teacher and 100 students (an estimate, not a measurement).
+"""Firestore usage per school day for 1 teacher and 100 students, before and after reading-reduction plans A-D.
 
-Every count below comes from the call sequence in the code (see docs/firestore-reads-2026-12-14.md) and from
-Firestore billing rules: a document returned to the client is one read; an empty query is one read; each document
-that Security Rules access with get()/exists() is one read per request (counted once per request even if referenced
-several times); a listener's first snapshot is a read. Emulator runs count only the documents returned to the client,
-so Rules lookups are added here by calculation.
+This is an ESTIMATE from the call sequence in the code and Firestore's billing and storage-size rules, not a
+measurement. What was measured on the emulator (client side) is listed in docs/firestore-reads-2026-12-14.md:
+0 reads while answering, 1 record write per 5 answers, teacher re-reads fetch only records created since the
+previous read. Rules lookups are not counted by the emulator; they are added here by calculation.
 
-Designs:
-  main       live version on the shared project (all published questions read at every login, no per-answer reads)
-  pr19       the account/class build (#19): server read-back of every answer, Rules lookups on save and read-back
-  pr21       this change: question bodies delivered from Firestore with a device cache (adds catalog reads)
-  p1_noconf  proposal: no read-back (the acknowledged write is the confirmation), login de-duplication,
-             teacher class view cached on the teacher's device (each record read once)
-  p1_batch   proposal: as p1_noconf, answers queued on the device and committed 5 at a time (Rules lookups per commit)
-  p1_chunk   proposal: as p1_batch, the 5 answers stored in one record document (fewer writes and less storage)
+Billing rules used: each document returned is one read; a query that returns nothing is one read; each document
+that Security Rules read with get()/exists() is one read per request (the same document counts once per request).
+
+Designs
+  main    live version on the shared project: every published question and the student's whole history are read at
+          every login; one record per answer, saved without confirmation reads; default indexes on every field.
+  before  #19 before this change: server read-back of every answer, Rules lookups on save and on read-back, teacher
+          class view reads the whole date range every time, question bodies delivered from Firestore (device cache).
+  after   #19 with plans A-D (implemented): no read-back (A); answers queued on the device and sent five per request
+          (B) as one record (C); teacher class view reads only records created since its previous read (D).
+
+Loads (instruction of 2026-12-14): normal 10-30 questions per student per day, busy period 50, stress test 100.
 """
-import json, sys
+import json, math, sys
 
-STUDENTS, CLASSES, MATERIALS, TEACHER_VIEWS = 100, 3, 10, 2
-PUBLISHED_QUESTIONS = 2154        # main reads every published question at login; actual count depends on the bank
-RULES = 2                         # mpAccess + mpSettings read by Rules for an approved student or teacher
+STUDENTS, CLASSES, MATERIALS, TEACHER_VIEWS, SCHOOL_DAYS = 100, 3, 10, 2, 20
+PUBLISHED_QUESTIONS = 2154        # main reads every published question at login (count on the shared project)
+QUESTION_BYTES = 900              # one question document as main downloads it
+RULES = 2                         # mpAccess + mpSettings read by Rules for a student or teacher request
 BATCH = 5
+SESSIONS = 2                      # practice sessions per student per day; each may end with a partial batch
 NEW_UNITS_PER_DAY = 2             # unit files a student opens for the first time on a day (device cache otherwise)
+UNIT_FILE_BYTES = 8000            # typical unit file (largest 17 KB in the 100,000-question synthetic build)
+MAIN_BYTES_PER_ANSWER = 6400      # shared project: default single-field indexes on every field
+FREE = {"reads": 50000, "writes": 20000, "storageGiB": 1, "egressGiBPerMonth": 10}
+PRICE = {"readsPer100k": 0.038, "writesPer100k": 0.115, "storageGiBMonth": 0.18}  # USD, to confirm in the Console
 
 
-def per_day(design, q, history_days=60):
+# ---- Storage sizes (Firestore storage-size rules) -----------------------------------------------------------
+def size(v):
+    if isinstance(v, bool): return 1
+    if isinstance(v, (int, float)): return 8
+    if isinstance(v, str): return len(v.encode()) + 1
+    if isinstance(v, list): return sum(size(x) for x in v)
+    if isinstance(v, dict): return sum(len(k.encode()) + 1 + size(x) for k, x in v.items())
+    if v is None: return 1
+    raise TypeError(v)
+DOC_ID = "0" * 36
+NAME = sum(len(s) + 1 for s in ("mathPracticeAttempts", DOC_ID)) + 16
+ANSWER = {"id": DOC_ID, "materialId": "m2clrA-ch1", "materialTitle": "数学Ⅱ 式と証明", "questionId": "m2clrA-1-16(4)-v07",
+          "subject": "数学Ⅱ", "chapter": "式と証明", "section": "等式・不等式の証明", "subunit": "恒等式",
+          "problemNumber": "16(4)", "kind": "類題", "correct": True, "selected": 2, "practiceMode": "normal",
+          "reviewKey": "", "answeredAt": 1781400000000}
+HEAD = {"uid": "x" * 28, "classId": "2026-2-3", "studentEmail": "s00000@example.invalid", "date": "2026-12-14"}
+LEGACY = {**HEAD, **{k: v for k, v in ANSWER.items() if k not in ("id", "answeredAt")}, "createdAt": 0}
+def batch_doc(n):
+    n = max(1, round(n))
+    return {**HEAD, "v": 2, "n": n, "ids": [DOC_ID] * n, "answers": [ANSWER] * n, "createdAt": 0}
+def doc_bytes(d): return NAME + size(d) + 32
+# Index entries kept (firestore.indexes.json exempts every other field): single-field uid, classId, date, createdAt
+# (ascending) and composites (uid, createdAt), (classId, date), (classId, createdAt). Each entry holds the document
+# name, the indexed values and 32 bytes; single-field entries also the collection ID.
+def index_bytes(d, composites=(("uid", "createdAt"), ("classId", "date"), ("classId", "createdAt"))):
+    single = sum(NAME + size(d[f]) + len("mathPracticeAttempts") + 1 + 32 for f in ("uid", "classId", "date", "createdAt"))
+    return single + sum(NAME + size(d[a]) + size(d[b]) + 32 for a, b in composites)
+LEGACY_DOC = doc_bytes(LEGACY)
+LEGACY_INDEX = index_bytes(LEGACY, (("uid", "createdAt"), ("classId", "date")))  # (classId, createdAt) is new
+BATCH_DOC, BATCH_INDEX = doc_bytes(batch_doc(BATCH)), index_bytes(batch_doc(BATCH))
+
+
+def commits(q):  # record writes per student per day (each session may end with a partial batch)
+    return math.ceil(q / BATCH) + (SESSIONS - 1 if q > BATCH else 0)
+
+
+def per_day(design, q):
     answers = STUDENTS * q
     if design == "main":
-        login = 1 + MATERIALS + PUBLISHED_QUESTIONS + q * history_days + 3   # users doc, all questions, all own history, Rules
-        teacher = 1 + MATERIALS + PUBLISHED_QUESTIONS + answers * history_days + 3
-        return {"reads": STUDENTS * login + teacher, "writes": answers, "recordsPerAnswer": 1}
-    login = 2 + 2 + (MATERIALS + RULES) + (1 + RULES)                       # access+gate get, 2 listeners, materials, history delta
-    per_answer = 1 + 2 * RULES                                              # read-back + Rules on write and read-back
-    teacher = (4 + MATERIALS + RULES) + CLASSES * (STUDENTS / CLASSES + RULES) + TEACHER_VIEWS * (answers + CLASSES * RULES)
-    delivery = 0
-    if design != "pr19":
-        delivery = 1 + NEW_UNITS_PER_DAY * (1 + RULES)                      # live root + first-time unit files
-    if design == "pr19" or design == "pr21":
-        return {"reads": round(STUDENTS * (login + delivery + q * per_answer) + teacher), "writes": answers, "recordsPerAnswer": 1}
-    login = 2 + (MATERIALS + RULES) + (1 + RULES)                           # listeners only (their first snapshot), no duplicate gets
-    teacher = (4 + MATERIALS + RULES) + CLASSES * (STUDENTS / CLASSES + RULES) + answers + TEACHER_VIEWS * CLASSES * (1 + RULES)
-    if design == "p1_noconf":
-        return {"reads": round(STUDENTS * (login + delivery + q * RULES) + teacher), "writes": answers, "recordsPerAnswer": 1}
-    commits = -(-q // BATCH)
-    if design == "p1_batch":
-        return {"reads": round(STUDENTS * (login + delivery + commits * RULES) + teacher), "writes": answers, "recordsPerAnswer": 1}
-    teacher = teacher - answers + STUDENTS * commits                        # one record document per 5 answers
-    return {"reads": round(STUDENTS * (login + delivery + commits * RULES) + teacher), "writes": STUDENTS * commits,
-            "recordsPerAnswer": 1 / BATCH}
+        login = 1 + MATERIALS + PUBLISHED_QUESTIONS + q * 60 + 3      # users doc, all questions, own history (60 days)
+        teacher = 1 + MATERIALS + PUBLISHED_QUESTIONS + answers * 60 + 3
+        egress = (STUDENTS + 1) * PUBLISHED_QUESTIONS * QUESTION_BYTES + (STUDENTS * q + answers) * 60 * LEGACY_DOC
+        return dict(reads=STUDENTS * login + teacher, writes=answers, docs=answers, storage=answers * LEGACY_DOC,
+                    index=answers * (MAIN_BYTES_PER_ANSWER - LEGACY_DOC), egress=egress)
+    delivery = 1 + NEW_UNITS_PER_DAY * (1 + RULES)                     # live root + first-time unit files
+    delivery_bytes = STUDENTS * NEW_UNITS_PER_DAY * UNIT_FILE_BYTES
+    roster = (4 + MATERIALS + RULES) + CLASSES * (STUDENTS / CLASSES + RULES)
+    if design == "before":
+        login = 2 + 2 + (MATERIALS + RULES) + (1 + RULES)              # access + gate gets, 2 listeners, materials, history delta
+        per_answer = 1 + 2 * RULES                                     # read-back; Rules on save and on read-back
+        teacher = roster + TEACHER_VIEWS * (answers + CLASSES * RULES)  # the whole day is read at each view
+        return dict(reads=STUDENTS * (login + delivery + q * per_answer) + teacher, writes=answers, docs=answers,
+                    storage=answers * LEGACY_DOC, index=answers * LEGACY_INDEX,
+                    egress=answers * LEGACY_DOC * (1 + TEACHER_VIEWS) + delivery_bytes)
+    c = commits(q)
+    docs = STUDENTS * c
+    login = 2 + 2 + (MATERIALS + RULES) + (max(1, c) + RULES)          # history delta returns the previous day's batches
+    teacher = roster + docs + TEACHER_VIEWS * CLASSES * (1 + RULES)     # each record once, plus one query per view
+    avg_doc = doc_bytes(batch_doc(q / c))
+    return dict(reads=STUDENTS * (login + delivery + c * RULES) + teacher, writes=docs, docs=docs,
+                storage=docs * avg_doc, index=docs * index_bytes(batch_doc(q / c)),
+                egress=docs * avg_doc * 2 + delivery_bytes)             # read once by the teacher, once at next login
 
 
-# Storage per answer (bytes), including index entries: per-answer document with the index exemptions in
-# firestore.indexes.json is ~1.6 KB; a 5-answer record is ~2.3 KB (one document, same indexes) = ~0.47 KB per answer.
-STORAGE = {"main": 6400, "pr19": 1640, "pr21": 1640, "p1_noconf": 1640, "p1_batch": 1640, "p1_chunk": 470}
-# Outbound bytes per answer: read-back (~0.7 KB) plus two teacher views of the record (~0.7 KB each).
-EGRESS = {"main": 700, "pr19": 2100, "pr21": 2100, "p1_noconf": 700, "p1_batch": 700, "p1_chunk": 150}
-FREE = {"reads": 50000, "writes": 20000, "storageGiB": 1, "egressGiBPerMonth": 10}
-# Unit prices to confirm in the Console before any decision (USD, asia-northeast1, may change):
-PRICE = {"readsPer100k": 0.038, "writesPer100k": 0.115, "storageGiBMonth": 0.18}
-
-out = {"assumptions": {"students": STUDENTS, "classes": CLASSES, "materials": MATERIALS, "teacherClassViewsPerDay": TEACHER_VIEWS,
-                       "batch": BATCH, "schoolDaysPerMonth": 20, "mainHistoryDays": 60, "unitPricesToConfirm": PRICE}}
-for design in ("main", "pr19", "pr21", "p1_noconf", "p1_batch", "p1_chunk"):
+out = {"kind": "estimate (calculation, not a measurement)",
+       "assumptions": {"students": STUDENTS, "teachers": 1, "classes": CLASSES, "teacherClassViewsPerDay": TEACHER_VIEWS,
+                       "practiceSessionsPerStudentPerDay": SESSIONS, "batch": BATCH, "schoolDaysPerMonth": SCHOOL_DAYS,
+                       "schoolDaysPerYear": 200, "unitPricesToConfirm": PRICE},
+       "recordSizeBytes": {"legacyDocument": LEGACY_DOC, "legacyIndexEntries": LEGACY_INDEX,
+                           "batchDocument5": BATCH_DOC, "batchIndexEntries": BATCH_INDEX,
+                           "perAnswerBefore": LEGACY_DOC + LEGACY_INDEX,
+                           "perAnswerAfter": round((BATCH_DOC + BATCH_INDEX) / BATCH)}}
+for design in ("main", "before", "after"):
     rows = {}
-    for q in (30, 50, 100, 200):
+    for q in (10, 30, 50, 100):
         d = per_day(design, q)
-        year_gib = STUDENTS * q * 200 * STORAGE[design] / 2**30
-        month_egress = STUDENTS * q * 20 * EGRESS[design] / 2**30
-        over_reads = max(0, d["reads"] - FREE["reads"]) * 20
-        over_writes = max(0, d["writes"] - FREE["writes"]) * 20
-        cost = over_reads / 1e5 * PRICE["readsPer100k"] + over_writes / 1e5 * PRICE["writesPer100k"] \
-            + max(0, year_gib - FREE["storageGiB"]) * PRICE["storageGiBMonth"]
-        rows[q] = {"readsPerDay": d["reads"], "readsPerAnswer": round(d["reads"] / (STUDENTS * q), 2), "writesPerDay": d["writes"],
-                   "withinFreeReads": d["reads"] <= FREE["reads"], "withinFreeWrites": d["writes"] <= FREE["writes"],
-                   "storageGiBAfter1Year": round(year_gib, 2), "egressGiBPerMonth": round(month_egress, 2),
-                   "monthlyCostUSDIfBlaze": round(cost, 2)}
+        reads, writes = round(d["reads"]), round(d["writes"])
+        year = lambda b: b * 200 / 2**30
+        three_years = year(d["storage"] + d["index"]) * 3
+        over = (max(0, reads - FREE["reads"]) / 1e5 * PRICE["readsPer100k"]
+                + max(0, writes - FREE["writes"]) / 1e5 * PRICE["writesPer100k"]) * SCHOOL_DAYS
+        rows[q] = {"readsPerDay": reads, "readsPerAnswer": round(reads / (STUDENTS * q), 2),
+                   "writesPerDay": writes, "recordDocumentsPerDay": round(d["docs"]),
+                   "withinFreeReads": reads <= FREE["reads"], "withinFreeWrites": writes <= FREE["writes"],
+                   "freeReadsUsedPercent": round(reads / FREE["reads"] * 100),
+                   "freeWritesUsedPercent": round(writes / FREE["writes"] * 100),
+                   "storageGiBPerYear": round(year(d["storage"]), 3), "indexGiBPerYear": round(year(d["index"]), 3),
+                   "storageAndIndexGiBAfter3Years": round(three_years, 2),
+                   "egressMiBPerMonth": round(d["egress"] * SCHOOL_DAYS / 2**20, 1),
+                   "monthlyUSDOverFreeTierIfBlaze": round(over + max(0, three_years - FREE["storageGiB"]) * PRICE["storageGiBMonth"], 2)}
     out[design] = rows
 json.dump(out, sys.stdout, ensure_ascii=False, indent=1)

@@ -1,0 +1,287 @@
+{
+  "date": "2026-12-14T06:21:30.801Z",
+  "kind": "measured on the emulator (client-side counts; Rules lookups not included)",
+  "environment": "Firebase emulators (Auth + Firestore), Node.js, firebase JS SDK 10.14.1",
+  "students": 100,
+  "classes": 3,
+  "integrity": {
+    "answered": 19000,
+    "records": 3800,
+    "answersPerRecord": 5,
+    "missing": 0,
+    "duplicates": 0,
+    "wrongClass": 0,
+    "leftInQueues": 0
+  },
+  "teacherViews": {
+    "teacherView10": [
+      {
+        "queries": 1,
+        "reads": 68,
+        "fetched": 68,
+        "mode": "full"
+      },
+      {
+        "queries": 1,
+        "reads": 66,
+        "fetched": 66,
+        "mode": "full"
+      },
+      {
+        "queries": 1,
+        "reads": 66,
+        "fetched": 66,
+        "mode": "full"
+      }
+    ],
+    "teacherView30": [
+      {
+        "queries": 1,
+        "reads": 272,
+        "fetched": 272,
+        "mode": "diff"
+      },
+      {
+        "queries": 1,
+        "reads": 264,
+        "fetched": 264,
+        "mode": "diff"
+      },
+      {
+        "queries": 1,
+        "reads": 264,
+        "fetched": 264,
+        "mode": "diff"
+      }
+    ],
+    "teacherView50": [
+      {
+        "queries": 2,
+        "reads": 612,
+        "fetched": 612,
+        "mode": "diff"
+      },
+      {
+        "queries": 2,
+        "reads": 594,
+        "fetched": 594,
+        "mode": "diff"
+      },
+      {
+        "queries": 2,
+        "reads": 594,
+        "fetched": 594,
+        "mode": "diff"
+      }
+    ],
+    "teacherView100": [
+      {
+        "queries": 3,
+        "reads": 1292,
+        "fetched": 1292,
+        "mode": "diff"
+      },
+      {
+        "queries": 3,
+        "reads": 1254,
+        "fetched": 1254,
+        "mode": "diff"
+      },
+      {
+        "queries": 3,
+        "reads": 1254,
+        "fetched": 1254,
+        "mode": "diff"
+      }
+    ]
+  },
+  "cachedLoginHistoryDocs": 100,
+  "wallSeconds": 25,
+  "phases": {
+    "signIn100": {
+      "reads": 0,
+      "writes": 0,
+      "requests": 100,
+      "errors": 0,
+      "ms": 266,
+      "errorCodes": {},
+      "p50": 220,
+      "p95": 259,
+      "max": 265,
+      "operations": 100
+    },
+    "register100": {
+      "reads": 0,
+      "writes": 200,
+      "requests": 100,
+      "errors": 0,
+      "ms": 2289,
+      "errorCodes": {},
+      "p50": 2152,
+      "p95": 2281,
+      "max": 2284,
+      "operations": 100
+    },
+    "teacherApprove100": {
+      "reads": 100,
+      "writes": 100,
+      "requests": 103,
+      "errors": 0,
+      "ms": 1220,
+      "errorCodes": {},
+      "p50": 9,
+      "p95": 19,
+      "max": 147,
+      "operations": 103
+    },
+    "firstLogin100": {
+      "reads": 1000,
+      "writes": 0,
+      "requests": 600,
+      "errors": 0,
+      "ms": 1597,
+      "errorCodes": {},
+      "p50": 221,
+      "p95": 413,
+      "max": 759,
+      "operations": 600
+    },
+    "practice10": {
+      "reads": 0,
+      "writes": 200,
+      "requests": 200,
+      "errors": 0,
+      "ms": 742,
+      "errorCodes": {},
+      "p50": 105,
+      "p95": 398,
+      "max": 462,
+      "operations": 200
+    },
+    "teacherView10": {
+      "reads": 200,
+      "writes": 0,
+      "requests": 3,
+      "errors": 0,
+      "ms": 159,
+      "errorCodes": {},
+      "p50": 47,
+      "p95": 59,
+      "max": 59,
+      "operations": 3
+    },
+    "practice30": {
+      "reads": 0,
+      "writes": 600,
+      "requests": 600,
+      "errors": 0,
+      "ms": 1663,
+      "errorCodes": {},
+      "p50": 89,
+      "p95": 381,
+      "max": 758,
+      "operations": 600
+    },
+    "teacherView30": {
+      "reads": 800,
+      "writes": 0,
+      "requests": 3,
+      "errors": 0,
+      "ms": 334,
+      "errorCodes": {},
+      "p50": 99,
+      "p95": 122,
+      "max": 122,
+      "operations": 3
+    },
+    "practice50": {
+      "reads": 0,
+      "writes": 1000,
+      "requests": 1000,
+      "errors": 0,
+      "ms": 2161,
+      "errorCodes": {},
+      "p50": 64,
+      "p95": 184,
+      "max": 380,
+      "operations": 1000
+    },
+    "teacherView50": {
+      "reads": 1800,
+      "writes": 0,
+      "requests": 6,
+      "errors": 0,
+      "ms": 842,
+      "errorCodes": {},
+      "p50": 162,
+      "p95": 244,
+      "max": 244,
+      "operations": 6
+    },
+    "practice100": {
+      "reads": 0,
+      "writes": 2000,
+      "requests": 2000,
+      "errors": 0,
+      "ms": 4224,
+      "errorCodes": {},
+      "p50": 61,
+      "p95": 235,
+      "max": 421,
+      "operations": 2000
+    },
+    "teacherView100": {
+      "reads": 3800,
+      "writes": 0,
+      "requests": 9,
+      "errors": 0,
+      "ms": 1318,
+      "errorCodes": {},
+      "p50": 142,
+      "p95": 188,
+      "max": 188,
+      "operations": 9
+    },
+    "integrityCheck": {
+      "reads": 0,
+      "writes": 0,
+      "requests": 0,
+      "errors": 0,
+      "ms": 3080,
+      "errorCodes": {},
+      "p50": null,
+      "p95": null,
+      "max": null,
+      "operations": 0
+    },
+    "cachedLogin100": {
+      "reads": 1000,
+      "writes": 0,
+      "requests": 600,
+      "errors": 0,
+      "ms": 2539,
+      "errorCodes": {},
+      "p50": 109,
+      "p95": 848,
+      "max": 1522,
+      "operations": 600
+    },
+    "emergencyStop": {
+      "reads": 0,
+      "writes": 100,
+      "requests": 300,
+      "errors": 200,
+      "ms": 674,
+      "errorCodes": {
+        "permission-denied": 200
+      },
+      "blockedDuringStop": 100,
+      "keptOnDevice": 100,
+      "sentAfterStop": 100,
+      "p50": 129,
+      "p95": 188,
+      "max": 193,
+      "operations": 100
+    }
+  }
+}

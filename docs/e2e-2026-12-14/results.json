@@ -1,8 +1,8 @@
 {
-  "date": "2026-12-14T05:32:22.051Z",
+  "date": "2026-12-14T06:31:57.331Z",
   "environment": "Firebase Auth/Firestore emulator (demo project), Chromium",
-  "passed": 79,
-  "total": 79,
+  "passed": 95,
+  "total": 95,
   "modes": {
     "pc": {
       "今日の苦手克服": "practice opened",
@@ -127,6 +127,69 @@
       "detail": 1
     },
     {
+      "label": "pc: explanation shown at once, before sending",
+      "ok": true
+    },
+    {
+      "label": "pc: answer kept on the device, not yet sent",
+      "ok": true
+    },
+    {
+      "label": "pc: 5 answers stored as one record",
+      "ok": true,
+      "detail": {
+        "before": 5,
+        "after": 10,
+        "answered": 5
+      }
+    },
+    {
+      "label": "pc: no Firestore read while answering, one write per 5 answers",
+      "ok": true,
+      "detail": {
+        "docGets": 0,
+        "queries": 0,
+        "docsRead": 0,
+        "recordWrites": 1
+      }
+    },
+    {
+      "label": "pc: unsent answers stored on the device",
+      "ok": true,
+      "detail": 2
+    },
+    {
+      "label": "pc: unsent answers survive closing the tab",
+      "ok": true
+    },
+    {
+      "label": "pc: answers from the closed tab sent once at the next start",
+      "ok": true
+    },
+    {
+      "label": "pc: failed send reported, answer kept",
+      "ok": true
+    },
+    {
+      "label": "pc: unsent answer marked in history",
+      "ok": true
+    },
+    {
+      "label": "pc: logout warns about unsent answers",
+      "ok": true,
+      "detail": [
+        "サーバーに保存されていない学習記録が 1 問あります。\n\n通信できる場所でもう一度ログアウトを押すと、送信してからログアウトします。\nこのままログアウトすると、記録はこの端末に残り、次に同じアカウントでこの端末からログインしたときに送信されます。その前にこの端末のブラウザデータを消すと失われます。\n\nこのままログアウトしますか？"
+      ]
+    },
+    {
+      "label": "pc: declining keeps the student signed in",
+      "ok": true
+    },
+    {
+      "label": "pc: resent after reconnecting, stored once",
+      "ok": true
+    },
+    {
       "label": "pc: practice modes open",
       "ok": true,
       "detail": {
@@ -146,7 +209,17 @@
     {
       "label": "pc: class learning status",
       "ok": true,
-      "detail": "クラスの学習状況開始 終了 学習状況を読み込むさらに500件学習記録 3件を読み込みました。取組 1人／利用可 1人・総演習 3問番号氏名演習数正答率最終日7合成 生徒pc30%2026-12-14"
+      "detail": "クラスの学習状況開始 終了 学習状況を読み込む学習記録を読み込みました。取組 1人／利用可 1人・総演習 11問（生徒の端末で未送信の分は含みません）番号氏名演習数正答率最終日7合成 生徒pc110%2026-12-14"
+    },
+    {
+      "label": "pc: class status re-read asks only for records created since the first read",
+      "ok": true,
+      "detail": {
+        "queries": 1,
+        "reads": 4,
+        "fetched": 4,
+        "mode": "diff"
+      }
     },
     {
       "label": "pc: suspension revokes open session",
@@ -159,14 +232,14 @@
     {
       "label": "pc: own history cached on device",
       "ok": true,
-      "detail": 5
+      "detail": 13
     },
     {
       "label": "pc: history restored after reload",
       "ok": true,
       "detail": [
-        "5問",
-        "5問"
+        "13問",
+        "13問"
       ]
     },
     {
@@ -280,7 +353,17 @@
     {
       "label": "tablet: class learning status",
       "ok": true,
-      "detail": "クラスの学習状況開始 終了 学習状況を読み込むさらに500件学習記録 3件を読み込みました。取組 1人／利用可 1人・総演習 3問番号氏名演習数正答率最終日7合成 生徒tablet30%2026-12-14"
+      "detail": "クラスの学習状況開始 終了 学習状況を読み込む学習記録を読み込みました。取組 1人／利用可 1人・総演習 3問（生徒の端末で未送信の分は含みません）番号氏名演習数正答率最終日7合成 生徒tablet30%2026-12-14"
+    },
+    {
+      "label": "tablet: class status re-read asks only for records created since the first read",
+      "ok": true,
+      "detail": {
+        "queries": 1,
+        "reads": 1,
+        "fetched": 1,
+        "mode": "diff"
+      }
     },
     {
       "label": "tablet: suspension revokes open session",
@@ -418,7 +501,17 @@
     {
       "label": "phone: class learning status",
       "ok": true,
-      "detail": "クラスの学習状況開始 終了 学習状況を読み込むさらに500件学習記録 3件を読み込みました。取組 1人／利用可 1人・総演習 3問番号氏名演習数正答率最終日7合成 生徒phone30%2026-12-14"
+      "detail": "クラスの学習状況開始 終了 学習状況を読み込む学習記録を読み込みました。取組 1人／利用可 1人・総演習 3問（生徒の端末で未送信の分は含みません）番号氏名演習数正答率最終日7合成 生徒phone30%2026-12-14"
+    },
+    {
+      "label": "phone: class status re-read asks only for records created since the first read",
+      "ok": true,
+      "detail": {
+        "queries": 1,
+        "reads": 1,
+        "fetched": 1,
+        "mode": "diff"
+      }
     },
     {
       "label": "phone: suspension revokes open session",
@@ -466,6 +559,18 @@
     {
       "label": "admin: access restored after stop",
       "ok": true
+    },
+    {
+      "label": "device cache: cleared by the emergency stop, unit read again after it is lifted",
+      "ok": true,
+      "detail": {
+        "reads": 4,
+        "cacheHits": 0,
+        "mpCatalog": 1,
+        "lastStatus": 200,
+        "mpCatalogPages": 2,
+        "mpUnits": 1
+      }
     },
     {
       "label": "device cache: practice after re-entry reads the root only, no unit files",
