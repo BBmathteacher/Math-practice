@@ -275,6 +275,24 @@ async function run(browser, name, viewport, classId) {
   await s.page.waitForSelector("#student-view:not(.hidden)");
   check(`${name}: resumed student re-enters`, true);
 
+  // On-device history cache: present after practice, restores the dashboard after a reload, cleared on logout.
+  const cached = await s.page.evaluate(uid => JSON.parse(localStorage.getItem("mp-history-v1:" + uid) || "null")?.rows?.length || 0, studentUid);
+  check(`${name}: own history cached on device`, cached >= 5, cached);
+  const totalBefore = await s.page.locator("#total-correct").textContent();
+  await s.page.reload();
+  await s.page.waitForFunction(() => window.mathPracticeFirebase?.auth?.currentUser);
+  await s.page.click("[data-role=student]");
+  await s.page.waitForSelector("#student-view:not(.hidden)");
+  await s.page.waitForFunction(t => document.getElementById("total-correct").textContent === t, totalBefore, {timeout: 10000}).catch(() => {});
+  check(`${name}: history restored after reload`, (await s.page.locator("#total-correct").textContent()) === totalBefore,
+    [totalBefore, await s.page.locator("#total-correct").textContent()]);
+  if (name !== "pc") {
+    await s.page.click("#auth-logout");
+    await s.page.waitForLoadState("load");
+    check(`${name}: logout clears cached history`, await s.page.evaluate(() =>
+      !Object.keys(localStorage).some(k => k.startsWith("mp-history-v1:"))));
+  }
+
   for (const x of [s, t]) check(`${name}: no page errors (${x === s ? "student" : "teacher"})`, x.errors.length === 0, x.errors);
   return {s, t, studentUid, modes, unitRequests};
 }

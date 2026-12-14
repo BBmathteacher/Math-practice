@@ -4,18 +4,141 @@
       "collectionGroup": "mathPracticeAttempts",
       "queryScope": "COLLECTION",
       "fields": [
-        {"fieldPath": "uid", "order": "ASCENDING"},
-        {"fieldPath": "createdAt", "order": "ASCENDING"}
+        {
+          "fieldPath": "uid",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "ASCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "mathPracticeAttempts",
       "queryScope": "COLLECTION",
       "fields": [
-        {"fieldPath": "classId", "order": "ASCENDING"},
-        {"fieldPath": "date", "order": "ASCENDING"}
+        {
+          "fieldPath": "classId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "date",
+          "order": "ASCENDING"
+        }
       ]
     }
   ],
-  "fieldOverrides": []
+  "fieldOverrides": [
+    {
+      "collectionGroup": "mathPracticeAttempts",
+      "fieldPath": "uid",
+      "indexes": [
+        {
+          "order": "ASCENDING",
+          "queryScope": "COLLECTION"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "mathPracticeAttempts",
+      "fieldPath": "classId",
+      "indexes": [
+        {
+          "order": "ASCENDING",
+          "queryScope": "COLLECTION"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "mathPracticeAttempts",
+      "fieldPath": "date",
+      "indexes": [
+        {
+          "order": "ASCENDING",
+          "queryScope": "COLLECTION"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "mathPracticeAttempts",
+      "fieldPath": "createdAt",
+      "indexes": [
+        {
+          "order": "ASCENDING",
+          "queryScope": "COLLECTION"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "mathPracticeAttempts",
+      "fieldPath": "studentEmail",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "mathPracticeAttempts",
+      "fieldPath": "materialId",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "mathPracticeAttempts",
+      "fieldPath": "materialTitle",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "mathPracticeAttempts",
+      "fieldPath": "questionId",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "mathPracticeAttempts",
+      "fieldPath": "subject",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "mathPracticeAttempts",
+      "fieldPath": "chapter",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "mathPracticeAttempts",
+      "fieldPath": "section",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "mathPracticeAttempts",
+      "fieldPath": "subunit",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "mathPracticeAttempts",
+      "fieldPath": "problemNumber",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "mathPracticeAttempts",
+      "fieldPath": "kind",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "mathPracticeAttempts",
+      "fieldPath": "correct",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "mathPracticeAttempts",
+      "fieldPath": "selected",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "mathPracticeAttempts",
+      "fieldPath": "practiceMode",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "mathPracticeAttempts",
+      "fieldPath": "reviewKey",
+      "indexes": []
+    }
+  ]
 }

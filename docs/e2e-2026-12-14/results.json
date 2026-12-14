@@ -1,0 +1,435 @@
+{
+  "date": "2026-12-14T02:28:46.830Z",
+  "environment": "Firebase Auth/Firestore emulator (demo project), Chromium",
+  "passed": 73,
+  "total": 73,
+  "modes": {
+    "pc": {
+      "今日の苦手克服": "practice opened",
+      "間隔反復トレーニング": "practice opened",
+      "今日の解き直し": "practice opened",
+      "授業前5分チャレンジ": "practice opened",
+      "単元確認テスト": "practice opened",
+      "学習カルテ": "dialog opened",
+      "ウィークリーチャレンジ": "dialog opened"
+    },
+    "tablet": {
+      "今日の苦手克服": "practice opened",
+      "間隔反復トレーニング": "practice opened",
+      "今日の解き直し": "practice opened",
+      "授業前5分チャレンジ": "practice opened",
+      "単元確認テスト": "practice opened",
+      "学習カルテ": "dialog opened",
+      "ウィークリーチャレンジ": "dialog opened"
+    },
+    "phone": {
+      "今日の苦手克服": "practice opened",
+      "間隔反復トレーニング": "practice opened",
+      "今日の解き直し": "practice opened",
+      "授業前5分チャレンジ": "practice opened",
+      "単元確認テスト": "practice opened",
+      "学習カルテ": "dialog opened",
+      "ウィークリーチャレンジ": "dialog opened"
+    }
+  },
+  "checks": [
+    {
+      "label": "pc: Google sign-in alone opens application",
+      "ok": true
+    },
+    {
+      "label": "pc: application is pending",
+      "ok": true
+    },
+    {
+      "label": "pc: pending student not in student view",
+      "ok": true
+    },
+    {
+      "label": "pc: no unit JSON before approval",
+      "ok": true,
+      "detail": [
+        "1c3a61e23eaa8b4ac543cdecd28771f64f030351a668ef104dd674eb0d5906d9.json",
+        "183f4e62b5d9fb2026cc2db7d29990de2491d0a070f308f0f70d30385216834a.json"
+      ]
+    },
+    {
+      "label": "pc: duplicate class and number refused",
+      "ok": true
+    },
+    {
+      "label": "pc: teacher sees applicant name",
+      "ok": true
+    },
+    {
+      "label": "pc: teacher approval saved",
+      "ok": true
+    },
+    {
+      "label": "pc: approved student enters",
+      "ok": true
+    },
+    {
+      "label": "pc: login fetched 0 unit files",
+      "ok": true,
+      "detail": [
+        "1c3a61e23eaa8b4ac543cdecd28771f64f030351a668ef104dd674eb0d5906d9.json",
+        "183f4e62b5d9fb2026cc2db7d29990de2491d0a070f308f0f70d30385216834a.json"
+      ]
+    },
+    {
+      "label": "pc: first practice fetched 1 unit file",
+      "ok": true,
+      "detail": [
+        "1c3a61e23eaa8b4ac543cdecd28771f64f030351a668ef104dd674eb0d5906d9.json",
+        "183f4e62b5d9fb2026cc2db7d29990de2491d0a070f308f0f70d30385216834a.json"
+      ]
+    },
+    {
+      "label": "pc: answers saved with class",
+      "ok": true,
+      "detail": 5
+    },
+    {
+      "label": "pc: same unit re-practice fetched 0 more",
+      "ok": true,
+      "detail": [
+        "1c3a61e23eaa8b4ac543cdecd28771f64f030351a668ef104dd674eb0d5906d9.json",
+        "183f4e62b5d9fb2026cc2db7d29990de2491d0a070f308f0f70d30385216834a.json"
+      ]
+    },
+    {
+      "label": "pc: problem report saved",
+      "ok": true,
+      "detail": 1
+    },
+    {
+      "label": "pc: practice modes open",
+      "ok": true,
+      "detail": {
+        "今日の苦手克服": "practice opened",
+        "間隔反復トレーニング": "practice opened",
+        "今日の解き直し": "practice opened",
+        "授業前5分チャレンジ": "practice opened",
+        "単元確認テスト": "practice opened",
+        "学習カルテ": "dialog opened",
+        "ウィークリーチャレンジ": "dialog opened"
+      }
+    },
+    {
+      "label": "pc: teacher weekly settings open",
+      "ok": true
+    },
+    {
+      "label": "pc: class learning status",
+      "ok": true,
+      "detail": "クラスの学習状況開始 終了 学習状況を読み込むさらに500件学習記録 3件を読み込みました。取組 1人／利用可 1人・総演習 3問番号氏名演習数正答率最終日7合成 生徒pc30%2026-12-14"
+    },
+    {
+      "label": "pc: suspension revokes open session",
+      "ok": true
+    },
+    {
+      "label": "pc: resumed student re-enters",
+      "ok": true
+    },
+    {
+      "label": "pc: own history cached on device",
+      "ok": true,
+      "detail": 5
+    },
+    {
+      "label": "pc: history restored after reload",
+      "ok": true,
+      "detail": [
+        "5問",
+        "5問"
+      ]
+    },
+    {
+      "label": "pc: no page errors (student)",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "label": "pc: no page errors (teacher)",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "label": "tablet: Google sign-in alone opens application",
+      "ok": true
+    },
+    {
+      "label": "tablet: application is pending",
+      "ok": true
+    },
+    {
+      "label": "tablet: pending student not in student view",
+      "ok": true
+    },
+    {
+      "label": "tablet: no unit JSON before approval",
+      "ok": true,
+      "detail": [
+        "1c3a61e23eaa8b4ac543cdecd28771f64f030351a668ef104dd674eb0d5906d9.json",
+        "183f4e62b5d9fb2026cc2db7d29990de2491d0a070f308f0f70d30385216834a.json"
+      ]
+    },
+    {
+      "label": "tablet: duplicate class and number refused",
+      "ok": true
+    },
+    {
+      "label": "tablet: teacher sees applicant name",
+      "ok": true
+    },
+    {
+      "label": "tablet: teacher approval saved",
+      "ok": true
+    },
+    {
+      "label": "tablet: approved student enters",
+      "ok": true
+    },
+    {
+      "label": "tablet: login fetched 0 unit files",
+      "ok": true,
+      "detail": [
+        "1c3a61e23eaa8b4ac543cdecd28771f64f030351a668ef104dd674eb0d5906d9.json",
+        "183f4e62b5d9fb2026cc2db7d29990de2491d0a070f308f0f70d30385216834a.json"
+      ]
+    },
+    {
+      "label": "tablet: first practice fetched 1 unit file",
+      "ok": true,
+      "detail": [
+        "1c3a61e23eaa8b4ac543cdecd28771f64f030351a668ef104dd674eb0d5906d9.json",
+        "183f4e62b5d9fb2026cc2db7d29990de2491d0a070f308f0f70d30385216834a.json"
+      ]
+    },
+    {
+      "label": "tablet: answers saved with class",
+      "ok": true,
+      "detail": 5
+    },
+    {
+      "label": "tablet: same unit re-practice fetched 0 more",
+      "ok": true,
+      "detail": [
+        "1c3a61e23eaa8b4ac543cdecd28771f64f030351a668ef104dd674eb0d5906d9.json",
+        "183f4e62b5d9fb2026cc2db7d29990de2491d0a070f308f0f70d30385216834a.json"
+      ]
+    },
+    {
+      "label": "tablet: problem report saved",
+      "ok": true,
+      "detail": 1
+    },
+    {
+      "label": "tablet: practice modes open",
+      "ok": true,
+      "detail": {
+        "今日の苦手克服": "practice opened",
+        "間隔反復トレーニング": "practice opened",
+        "今日の解き直し": "practice opened",
+        "授業前5分チャレンジ": "practice opened",
+        "単元確認テスト": "practice opened",
+        "学習カルテ": "dialog opened",
+        "ウィークリーチャレンジ": "dialog opened"
+      }
+    },
+    {
+      "label": "tablet: teacher weekly settings open",
+      "ok": true
+    },
+    {
+      "label": "tablet: class learning status",
+      "ok": true,
+      "detail": "クラスの学習状況開始 終了 学習状況を読み込むさらに500件学習記録 3件を読み込みました。取組 1人／利用可 1人・総演習 3問番号氏名演習数正答率最終日7合成 生徒tablet30%2026-12-14"
+    },
+    {
+      "label": "tablet: suspension revokes open session",
+      "ok": true
+    },
+    {
+      "label": "tablet: resumed student re-enters",
+      "ok": true
+    },
+    {
+      "label": "tablet: own history cached on device",
+      "ok": true,
+      "detail": 5
+    },
+    {
+      "label": "tablet: history restored after reload",
+      "ok": true,
+      "detail": [
+        "5問",
+        "5問"
+      ]
+    },
+    {
+      "label": "tablet: logout clears cached history",
+      "ok": true
+    },
+    {
+      "label": "tablet: no page errors (student)",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "label": "tablet: no page errors (teacher)",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "label": "phone: Google sign-in alone opens application",
+      "ok": true
+    },
+    {
+      "label": "phone: application is pending",
+      "ok": true
+    },
+    {
+      "label": "phone: pending student not in student view",
+      "ok": true
+    },
+    {
+      "label": "phone: no unit JSON before approval",
+      "ok": true,
+      "detail": [
+        "1c3a61e23eaa8b4ac543cdecd28771f64f030351a668ef104dd674eb0d5906d9.json",
+        "183f4e62b5d9fb2026cc2db7d29990de2491d0a070f308f0f70d30385216834a.json"
+      ]
+    },
+    {
+      "label": "phone: duplicate class and number refused",
+      "ok": true
+    },
+    {
+      "label": "phone: teacher sees applicant name",
+      "ok": true
+    },
+    {
+      "label": "phone: teacher approval saved",
+      "ok": true
+    },
+    {
+      "label": "phone: approved student enters",
+      "ok": true
+    },
+    {
+      "label": "phone: login fetched 0 unit files",
+      "ok": true,
+      "detail": [
+        "1c3a61e23eaa8b4ac543cdecd28771f64f030351a668ef104dd674eb0d5906d9.json",
+        "183f4e62b5d9fb2026cc2db7d29990de2491d0a070f308f0f70d30385216834a.json"
+      ]
+    },
+    {
+      "label": "phone: first practice fetched 1 unit file",
+      "ok": true,
+      "detail": [
+        "1c3a61e23eaa8b4ac543cdecd28771f64f030351a668ef104dd674eb0d5906d9.json",
+        "183f4e62b5d9fb2026cc2db7d29990de2491d0a070f308f0f70d30385216834a.json"
+      ]
+    },
+    {
+      "label": "phone: answers saved with class",
+      "ok": true,
+      "detail": 5
+    },
+    {
+      "label": "phone: same unit re-practice fetched 0 more",
+      "ok": true,
+      "detail": [
+        "1c3a61e23eaa8b4ac543cdecd28771f64f030351a668ef104dd674eb0d5906d9.json",
+        "183f4e62b5d9fb2026cc2db7d29990de2491d0a070f308f0f70d30385216834a.json"
+      ]
+    },
+    {
+      "label": "phone: problem report saved",
+      "ok": true,
+      "detail": 1
+    },
+    {
+      "label": "phone: practice modes open",
+      "ok": true,
+      "detail": {
+        "今日の苦手克服": "practice opened",
+        "間隔反復トレーニング": "practice opened",
+        "今日の解き直し": "practice opened",
+        "授業前5分チャレンジ": "practice opened",
+        "単元確認テスト": "practice opened",
+        "学習カルテ": "dialog opened",
+        "ウィークリーチャレンジ": "dialog opened"
+      }
+    },
+    {
+      "label": "phone: teacher weekly settings open",
+      "ok": true
+    },
+    {
+      "label": "phone: class learning status",
+      "ok": true,
+      "detail": "クラスの学習状況開始 終了 学習状況を読み込むさらに500件学習記録 3件を読み込みました。取組 1人／利用可 1人・総演習 3問番号氏名演習数正答率最終日7合成 生徒phone30%2026-12-14"
+    },
+    {
+      "label": "phone: suspension revokes open session",
+      "ok": true
+    },
+    {
+      "label": "phone: resumed student re-enters",
+      "ok": true
+    },
+    {
+      "label": "phone: own history cached on device",
+      "ok": true,
+      "detail": 5
+    },
+    {
+      "label": "phone: history restored after reload",
+      "ok": true,
+      "detail": [
+        "5問",
+        "5問"
+      ]
+    },
+    {
+      "label": "phone: logout clears cached history",
+      "ok": true
+    },
+    {
+      "label": "phone: no page errors (student)",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "label": "phone: no page errors (teacher)",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "label": "admin: emergency stop closes student and teacher sessions",
+      "ok": true
+    },
+    {
+      "label": "admin: student cannot re-enter during stop",
+      "ok": true
+    },
+    {
+      "label": "admin: access restored after stop",
+      "ok": true
+    },
+    {
+      "label": "admin: graduation action offered",
+      "ok": true
+    },
+    {
+      "label": "admin: no page errors",
+      "ok": true,
+      "detail": []
+    }
+  ]
+}

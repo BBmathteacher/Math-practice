@@ -1,0 +1,152 @@
+{
+  "date": "2026-12-14T02:32:11.307Z",
+  "environment": "Firebase emulators (Auth + Firestore), Node.js, firebase JS SDK 12.19.0",
+  "students": 100,
+  "classes": 3,
+  "materials": 5,
+  "integrity": {
+    "answered": 9000,
+    "missing": 0,
+    "duplicates": 0,
+    "wrongClass": 0
+  },
+  "cachedLoginHistoryDocs": 100,
+  "wallSeconds": 47,
+  "phases": {
+    "signIn100": {
+      "reads": 0,
+      "writes": 0,
+      "requests": 100,
+      "errors": 0,
+      "ms": 260,
+      "errorCodes": {},
+      "p50": 157,
+      "p95": 243,
+      "max": 259,
+      "operations": 100
+    },
+    "register100": {
+      "reads": 0,
+      "writes": 200,
+      "requests": 100,
+      "errors": 0,
+      "ms": 2926,
+      "errorCodes": {},
+      "p50": 2811,
+      "p95": 2912,
+      "max": 2919,
+      "operations": 100
+    },
+    "teacherApprove100": {
+      "reads": 100,
+      "writes": 100,
+      "requests": 103,
+      "errors": 0,
+      "ms": 1319,
+      "errorCodes": {},
+      "p50": 10,
+      "p95": 17,
+      "max": 188,
+      "operations": 103
+    },
+    "firstLogin100": {
+      "reads": 1000,
+      "writes": 0,
+      "requests": 600,
+      "errors": 0,
+      "ms": 1593,
+      "errorCodes": {},
+      "p50": 155,
+      "p95": 707,
+      "max": 1026,
+      "operations": 600
+    },
+    "practice10": {
+      "reads": 1000,
+      "writes": 1000,
+      "requests": 2000,
+      "errors": 0,
+      "ms": 4694,
+      "errorCodes": {},
+      "p50": 138,
+      "p95": 639,
+      "max": 1264,
+      "operations": 2000
+    },
+    "practice30": {
+      "reads": 3000,
+      "writes": 3000,
+      "requests": 6000,
+      "errors": 0,
+      "ms": 8453,
+      "errorCodes": {},
+      "p50": 80,
+      "p95": 400,
+      "max": 1103,
+      "operations": 6000
+    },
+    "practice50": {
+      "reads": 5000,
+      "writes": 5000,
+      "requests": 10000,
+      "errors": 0,
+      "ms": 10564,
+      "errorCodes": {},
+      "p50": 66,
+      "p95": 254,
+      "max": 787,
+      "operations": 10000
+    },
+    "integrityCheck": {
+      "reads": 0,
+      "writes": 0,
+      "requests": 0,
+      "errors": 0,
+      "ms": 8344,
+      "errorCodes": {},
+      "p50": null,
+      "p95": null,
+      "max": null,
+      "operations": 0
+    },
+    "teacherClassView": {
+      "reads": 1500,
+      "writes": 0,
+      "requests": 3,
+      "errors": 0,
+      "ms": 653,
+      "errorCodes": {},
+      "p50": 213,
+      "p95": 228,
+      "max": 228,
+      "operations": 3
+    },
+    "cachedLogin100": {
+      "reads": 1000,
+      "writes": 0,
+      "requests": 600,
+      "errors": 0,
+      "ms": 6375,
+      "errorCodes": {},
+      "p50": 57,
+      "p95": 2403,
+      "max": 5649,
+      "operations": 600
+    },
+    "emergencyStop": {
+      "reads": 0,
+      "writes": 0,
+      "requests": 100,
+      "errors": 100,
+      "ms": 282,
+      "errorCodes": {
+        "permission-denied": 100
+      },
+      "blockedDuringStop": 100,
+      "p50": null,
+      "p95": null,
+      "max": null,
+      "operations": 0
+    }
+  }
+}

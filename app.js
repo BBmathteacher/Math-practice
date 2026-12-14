@@ -18,9 +18,25 @@
   const studentHistory = new Map();
   let historyCursor = null, historyInitialized = false, historyIndexAvailable = true;
 
+  // Overlap when resuming from the on-device cache, so records committed around the boundary are not missed.
+  const HISTORY_OVERLAP_MS = 5 * 60 * 1000;
+  function hydrateHistory() {
+    const cache = window.MathPracticeHistoryCache;
+    if (historyInitialized || !cache || !cloudUser) return;
+    const {rows, cursor} = cache.load(cloudUser.uid);
+    if (!rows.length || cursor === null) return;
+    for (const row of rows) studentHistory.set(row.id, {...row, subunit:reviewedUnit(row,row.subunit),
+      questionText: row.problemNumber || row.questionId || ""});
+    historyCursor = firebase.firestore.Timestamp.fromMillis(Math.max(0, cursor - HISTORY_OVERLAP_MS));
+    historyInitialized = true;
+  }
+  function persistHistory() {
+    if (cloudRole === "student" && cloudUser) window.MathPracticeHistoryCache?.save(cloudUser.uid, [...studentHistory.values()]);
+  }
   async function historySnapshot(db, staff) {
     const attempts = db.collection("mathPracticeAttempts");
     if (staff) return [];
+    hydrateHistory();
     const owned = attempts.where("uid", "==", cloudUser.uid);
     if (historyInitialized && historyCursor && historyIndexAvailable) {
       // Inclusive boundary avoids losing records sharing the last server timestamp.
@@ -69,6 +85,7 @@
           studentHistory.set(item.id, item);
         }
         historyInitialized = true;
+        persistHistory();
       }
       data.history = staff ? history : [...studentHistory.values()];
       data.history.sort((a,b)=>(a.createdAt?.toMillis?.()||0)-(b.createdAt?.toMillis?.()||0)); cloudReady = true;
@@ -221,6 +238,7 @@
       if (current !== session) return;
       const savedRow = {...confirmed, id, questionText: plainText(q, q.text)};
       studentHistory.set(id, savedRow);
+      persistHistory();
       data.history = [...studentHistory.values()].sort((a,b) =>
         (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0));
       setCloudStatus("Firebase保存済み");
