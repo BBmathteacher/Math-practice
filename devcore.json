@@ -219,7 +219,7 @@
   "tasks": [
     {
       "id": "merge-stack",
-      "title": "PR #13〜#18・integration-ready・#19・問題配信PR の順にレビュー・マージ（問題の公開後）",
+      "title": "PR #13〜#18・integration-ready・#19 の順にレビュー・マージ（問題の公開後）",
       "status": "検証待ち",
       "priority": "高"
     },
@@ -305,7 +305,7 @@
   "bugs": [
     {
       "id": "no-delivery-files",
-      "title": "積み重ねのままでは問題配信ファイルがなく生徒に問題が出ない（問題配信PRで修正。最初の版の公開は未実施）",
+      "title": "積み重ねのままでは問題配信ファイルがなく生徒に問題が出ない（#19で修正。最初の版の公開は未実施）",
       "status": "fixed"
     },
     {
