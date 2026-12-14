@@ -164,6 +164,49 @@ function buildRelease(rows, verification, selectedUnits, release) {
   return { ...out, report };
 }
 
+// Release from BB QUANTUM's unit-bank export (/api/admin/model-solutions/unit-bank: manifest.json schemaVersion 2
+// plus unit files). QUANTUM exports only deliverable questions: teacher-approved for the current content,
+// independently verified, all seven quality checks passed, no pending correction, no duplicate, variants only.
+// Nothing is trusted blindly here: file hashes, counts and IDs are checked against the manifest, every question
+// is validated again (variants with an original ID only, published, four choices, ...), duplicates by content
+// are refused, and the total must equal the count the administrator read from QUANTUM's approval screen.
+const normal = value => String(value ?? "").normalize("NFKC").replace(/\s+/g, "");
+function fromUnitBank(bank, { expect, release }) {
+  if (!Number.isInteger(expect) || expect < 1) throw Error("Give the approved count from BB QUANTUM (--expect N, at least 1)");
+  const manifest = bank?.manifest;
+  if (manifest?.schemaVersion !== 2 || !Array.isArray(manifest.units)) throw Error("Not a BB QUANTUM unit-bank manifest");
+  const rows = [], seenFiles = new Set();
+  for (const unit of manifest.units) {
+    const body = bank.files?.[unit.file];
+    if (typeof body !== "string") throw Error("Unit file missing: " + unit.file);
+    if (seenFiles.has(unit.file) || unit.file !== unit.sha256 + ".json" || sha256(body) !== unit.sha256) {
+      throw Error("Unit file damaged or renamed: " + unit.file);
+    }
+    seenFiles.add(unit.file);
+    const questions = JSON.parse(body);
+    if (!Array.isArray(questions) || questions.length !== unit.count || !Array.isArray(unit.items) ||
+        questions.length !== unit.items.length || questions.some((q, i) => q?.id !== unit.items[i]?.[0])) {
+      throw Error("Unit file does not match the manifest: " + unit.file);
+    }
+    rows.push(...questions);
+  }
+  const extra = Object.keys(bank.files || {}).filter(name => !seenFiles.has(name));
+  if (extra.length) throw Error("Files not listed in the manifest: " + extra.slice(0, 3).join(", "));
+  if (rows.length !== manifest.count) throw Error(`Manifest count ${manifest.count} differs from the files (${rows.length})`);
+  if (rows.length !== expect) throw Error(`Approved count differs: BB QUANTUM ${expect}, export ${rows.length}`);
+  const signatures = new Map();
+  for (const q of rows) {
+    if (!variantKinds.has(q?.kind)) throw Error("Only variants may be released from BB QUANTUM: " + q?.id);
+    const sign = JSON.stringify([normal(q.text), [...(q.choices || [])].map(normal).sort(), normal(q.choices?.[q.answer])]);
+    if (signatures.has(sign)) throw Error(`Duplicate content: ${signatures.get(sign)} and ${q.id}`);
+    signatures.set(sign, q.id);
+  }
+  const flat = build(rows, rows.map(q => q.id)); // validates every question again; IDs and original IDs unchanged
+  const out = hierarchy(flat, release);
+  return { ...out, report: { release, released: flat.manifest.count, source: "bb-quantum unit-bank", expected: expect,
+    units: flat.manifest.units.map(u => ({ key: u.key, count: u.count })) } };
+}
+
 function writeRelease(result, out) {
   fs.mkdirSync(out);
   fs.mkdirSync(path.join(out, "index"));
@@ -179,9 +222,18 @@ if (require.main === module) {
     writeRelease(result, out);
     fs.writeFileSync(out + ".report.json", JSON.stringify(result.report, null, 2));
     console.log(result.manifest.count + " approved questions in release " + release);
+  } else if (args[0] === "--from-unit-bank" && args.length === 6 && args[4] === "--expect") {
+    const [, dir, release, out, , expect] = args;
+    const files = {};
+    for (const name of fs.readdirSync(dir)) if (name !== "manifest.json" && name.endsWith(".json")) files[name] = fs.readFileSync(path.join(dir, name), "utf8");
+    const result = fromUnitBank({ manifest: readJson(path.join(dir, "manifest.json")), files }, { expect: Number(expect), release });
+    writeRelease(result, out);
+    fs.writeFileSync(out + ".report.json", JSON.stringify(result.report, null, 2));
+    console.log(result.manifest.count + " approved questions in release " + release);
   } else {
-    throw Error("Usage: node question-bank-build.cjs --release inventory.json verification.json selected-units.json VERSION new-output-directory");
+    throw Error("Usage: node question-bank-build.cjs --release inventory.json verification.json selected-units.json VERSION new-output-directory\n" +
+      "   or: node question-bank-build.cjs --from-unit-bank extracted-unit-bank-directory VERSION new-output-directory --expect APPROVED_COUNT");
   }
 }
 
-module.exports = { build, buildDelivery, buildMigration, buildRelease, hierarchy, releaseApproval, writeRelease, MAX_FILE_BYTES };
+module.exports = { build, buildDelivery, buildMigration, buildRelease, fromUnitBank, hierarchy, releaseApproval, writeRelease, MAX_FILE_BYTES };

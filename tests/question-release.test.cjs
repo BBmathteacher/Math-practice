@@ -1,7 +1,7 @@
 // Release pipeline: approval gate, ID preservation, duplicate exclusion, integrity and zero-question refusal.
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const { buildRelease, build } = require("../question-bank-build.cjs");
+const { buildRelease, build, fromUnitBank } = require("../question-bank-build.cjs");
 const { verify } = require("../question-bank-verify.cjs");
 const { inventory, approval, question } = require("./fixtures/synthetic-bank.cjs");
 
@@ -81,4 +81,61 @@ test("a release with no questions, an unknown unit or a duplicate ID across unit
   assert.throws(() => buildRelease(rows, ledger, UNITS.map(keyOf), "bad version!"), /release version/);
   const twice = [...rows, { ...rows.find(r => r.id === "v1") }];
   assert.throws(() => build(twice.map(r => ({ ...r, published: true })), ["v1"]), /Duplicate exported/);
+});
+
+// BB QUANTUM's unit-bank export (quantum/unit_bank.py) reproduced with synthetic questions.
+function quantumUnitBank(questions) {
+  const crypto = require("node:crypto");
+  const groups = new Map();
+  for (const q of questions) {
+    const key = JSON.stringify([q.subject, q.materialId, q.chapter || "", q.section || "", q.subunit]);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push({ ...q, kind: "類題", published: true });
+  }
+  const units = [], files = {};
+  for (const [key, qs] of [...groups].sort()) {
+    qs.sort((a, b) => (a.id < b.id ? -1 : 1));
+    const body = JSON.stringify(qs), sha = crypto.createHash("sha256").update(body).digest("hex");
+    files[sha + ".json"] = body;
+    units.push({ key: JSON.parse(key), file: sha + ".json", sha256: sha, count: qs.length,
+      items: qs.map(q => [q.id, q.originalId, q.problemNumber, q.kind]) });
+  }
+  return { manifest: { schemaVersion: 2, count: questions.length, units }, files };
+}
+
+test("a one-unit release from BB QUANTUM's unit-bank export keeps IDs and passes the app's own loaders", async () => {
+  const { rows } = inventory([["数学Ⅱ", "m2-ch1", "式と証明", "等式・不等式の証明", "相加平均と相乗平均", 12]]);
+  const variants = rows.filter(q => q.kind === "類題");
+  const result = fromUnitBank(quantumUnitBank(variants), { expect: 12, release: "2026.12.20-trial1" });
+  assert.equal(result.report.released, 12);
+  const checked = await verify(result.files, { expect: 12 });
+  assert.equal(checked.ok, true, JSON.stringify(checked.errors));
+  const bodies = Object.entries(result.files).filter(([name]) => !name.startsWith("index/")).map(([, b]) => JSON.parse(b)).filter(Array.isArray).flat();
+  assert.deepEqual(bodies.map(q => q.id).sort(), variants.map(q => q.id).sort(), "question IDs unchanged");
+  assert.ok(bodies.every(q => q.originalId && q.kind === "類題"), "original IDs kept; no originals");
+});
+
+test("the unit-bank path refuses count mismatches, damage, duplicates, originals and empty exports", () => {
+  const { rows } = inventory([["数学Ⅱ", "m2-ch1", "式と証明", "等式・不等式の証明", "相加平均と相乗平均", 4]]);
+  const variants = rows.filter(q => q.kind === "類題");
+  const bank = quantumUnitBank(variants);
+  assert.throws(() => fromUnitBank(bank, { expect: 5, release: "r1" }), /Approved count differs/);
+  assert.throws(() => fromUnitBank(bank, { release: "r1" }), /approved count/);
+  const damaged = structuredClone(bank);
+  const name = Object.keys(damaged.files)[0];
+  damaged.files[name] = damaged.files[name].replace("合成", "改変");
+  assert.throws(() => fromUnitBank(damaged, { expect: 4, release: "r1" }), /damaged/);
+  const missing = structuredClone(bank); delete missing.files[name];
+  assert.throws(() => fromUnitBank(missing, { expect: 4, release: "r1" }), /missing/);
+  const extra = structuredClone(bank); extra.files["x.json"] = "[]";
+  assert.throws(() => fromUnitBank(extra, { expect: 4, release: "r1" }), /not listed/);
+  const twin = { ...variants[1], text: variants[0].text, choices: [...variants[0].choices].reverse(), answer: 3 };
+  assert.throws(() => fromUnitBank(quantumUnitBank([variants[0], twin]), { expect: 2, release: "r1" }), /Duplicate content/);
+  const original = structuredClone(bank);
+  const unit = original.manifest.units[0], qs = JSON.parse(original.files[unit.file]);
+  qs[0].originalId = null;
+  const body = JSON.stringify(qs), sha = require("node:crypto").createHash("sha256").update(body).digest("hex");
+  delete original.files[unit.file]; original.files[sha + ".json"] = body; Object.assign(unit, { file: sha + ".json", sha256: sha });
+  assert.throws(() => fromUnitBank(original, { expect: 4, release: "r1" }), /Ineligible/);
+  assert.throws(() => fromUnitBank({ manifest: { schemaVersion: 2, count: 0, units: [] }, files: {} }, { expect: 1, release: "r1" }), /differs/);
 });
