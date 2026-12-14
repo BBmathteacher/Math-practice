@@ -254,36 +254,28 @@
     const today = new Date().toLocaleDateString("sv-SE", {timeZone:"Asia/Tokyo"});
     const from = el("input", {type:"date", value:today}), to = el("input", {type:"date", value:today});
     const go = el("button", {type:"button", className:"secondary-button", textContent:"学習状況を読み込む"});
-    const more = el("button", {type:"button", className:"secondary-button", textContent:"さらに500件", hidden:true});
     const out = el("div", {}), note = el("p", {role:"status"});
-    let cursor = null, rows = [], token = 0;
+    let cache = null, token = 0;
     const classId = classSelect.value;
-    async function fetch(next) {
+    // Plan D: only records created since this device last read the class are fetched (class-records.js).
+    async function fetch() {
       const current = ++token;
-      go.disabled = more.disabled = true;
+      go.disabled = true;
       note.textContent = "読み込み中…";
       try {
-        let q = ctx.db.collection("mathPracticeAttempts").where("classId","==",classId)
-          .where("date",">=",from.value).where("date","<=",to.value).orderBy("date").limit(500);
-        if (next && cursor) q = q.startAfter(cursor);
-        const snapshot = await q.get({source:"server"});
+        const result = await window.MathPracticeClassRecords.sync({db:ctx.db, uid:ctx.user.uid, classId,
+          Timestamp:firebase.firestore.Timestamp}, from.value);
         if (current !== token) return;
-        rows = next ? rows.concat(snapshot.docs.map(doc => doc.data())) : snapshot.docs.map(doc => doc.data());
-        cursor = snapshot.size === 500 ? snapshot.docs.at(-1) : null;
-        more.hidden = !cursor;
-        note.textContent = "学習記録 "+rows.length+"件を読み込みました"+(cursor ? "（続きがあります）" : "")+"。";
+        cache = result.cache;
+        window.mathPracticeClassStats = result.stats;
+        note.textContent = (result.stats.mode === "full" ? "学習記録を読み込みました" : "新しい学習記録 "+result.stats.fetched+"件を取得しました（それ以前の分はこの端末に保存済み）")+"。";
         draw();
       } catch {
         if (current === token) note.textContent = "学習状況を取得できませんでした。権限・接続・索引の設定を確認してください。";
-      } finally { if (current === token) go.disabled = more.disabled = false; }
+      } finally { if (current === token) go.disabled = false; }
     }
     function draw() {
-      const byUid = new Map();
-      for (const r of rows) {
-        const s = byUid.get(r.uid) || {n:0, ok:0, last:""};
-        s.n++; if (r.correct) s.ok++; if (r.date > s.last) s.last = r.date;
-        byUid.set(r.uid, s);
-      }
+      const {byUid, total} = window.MathPracticeClassRecords.summarize(cache, from.value, to.value);
       const people = roster.filter(row => row.status === "approved");
       const lines = people.map(row => ({row, s:byUid.get(row.uid) || {n:0, ok:0, last:""}}));
       const table = el("table", {className:"account-table"},
@@ -292,12 +284,12 @@
           el("td", {textContent:row.number}), el("td", {textContent:row.name || ""}), el("td", {textContent:s.n}),
           el("td", {textContent:s.n ? Math.round(s.ok / s.n * 100)+"%" : "—"}), el("td", {textContent:s.last || "—"})))));
       const active = lines.filter(line => line.s.n).length;
-      out.replaceChildren(el("p", {textContent:"取組 "+active+"人／利用可 "+people.length+"人・総演習 "+rows.length+"問"}), table);
+      out.replaceChildren(el("p", {textContent:"取組 "+active+"人／利用可 "+people.length+"人・総演習 "+total+"問（生徒の端末で未送信の分は含みません）"}), table);
     }
-    go.onclick = () => { cursor = null; fetch(false); };
-    more.onclick = () => fetch(true);
+    go.onclick = () => fetch();
+    to.onchange = () => { if (cache) draw(); };
     learning.replaceChildren(el("h4", {textContent:"クラスの学習状況"}),
-      el("div", {className:"account-controls"}, el("label", {}, "開始 ", from), el("label", {}, "終了 ", to), go, more), note, out);
+      el("div", {className:"account-controls"}, el("label", {}, "開始 ", from), el("label", {}, "終了 ", to), go), note, out);
   }
 
   // ---- Administrator: classes and emergency stop -------------------------------------------------
