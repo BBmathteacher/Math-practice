@@ -318,10 +318,28 @@ async function run(browser, name, viewport, classId) {
   await d.page.waitForSelector("#student-view:not(.hidden)", {timeout: 15000});
   check(`${name}: approval starts the waiting students`, true);
 
+  check(`${name}: history starts collapsed`, (await s.page.locator(".lesson-history").getAttribute("open")) === null);
+  check(`${name}: official Weekly cannot be started as a student`, await s.page.locator(
+    "#student-view .material-card:has(h3:text-is('ウィークリーチャレンジ')) button").isDisabled());
+
   // 5min Review: the teacher sets the range from the delivered (published) units only.
   await t.page.locator("#teacher-view:not(.hidden) [data-back]").first().click();
   await t.page.click("[data-role=teacher]");
   await t.page.waitForSelector("#teacher-home-view:not(.hidden)");
+  await t.page.locator("#teacher-home-view .material-card:has(h3:text-is('ウィークリーチャレンジ')) button").click();
+  const weeklyPreview = t.page.locator("dialog.weekly-setup");
+  await weeklyPreview.locator("[data-unit] option").first().waitFor({state:"attached"});
+  await weeklyPreview.locator("[data-class]").selectOption(classId);
+  await weeklyPreview.locator("[data-add]").click();
+  await weeklyPreview.locator("[data-preview]").click();
+  check(`${name}: Weekly flags a selected range with too few questions`,
+    /範囲内は 6問/.test(await weeklyPreview.locator("[role=status]").textContent()));
+  await weeklyPreview.locator("[data-unit]").selectOption({index:1});
+  await weeklyPreview.locator("[data-add]").click();
+  await weeklyPreview.locator("[data-preview]").click();
+  await weeklyPreview.locator("[data-preview-output] li").first().waitFor();
+  check(`${name}: Weekly preview shows ten approved questions`, await weeklyPreview.locator("[data-preview-output] li").count() === 10);
+  await weeklyPreview.locator("[data-close]").click();
   await t.page.locator("#teacher-home-view .material-card:has(h3:text-is('5min Review')) button").click();
   await t.page.selectOption('[data-d="material"]', MATERIAL);
   await t.page.waitForSelector('[data-d="units"] input');
@@ -507,7 +525,7 @@ async function run(browser, name, viewport, classId) {
   }
   check(`${name}: practice modes open`, ["今日の苦手克服", "間隔反復トレーニング", "今日の解き直し", "授業前5分チャレンジ", "単元確認テスト"]
     .every(mode => modes[mode] === "practice opened") && modes["学習カルテ"] === "dialog opened"
-    && modes["ウィークリーチャレンジ"] === "dialog opened", modes);
+    && modes["ウィークリーチャレンジ"] === "disabled: 準備中", modes);
 
   // Teacher dashboard: Weekly Challenge settings dialog still opens.
   const back = t.page.locator("#teacher-view:not(.hidden) [data-back]");

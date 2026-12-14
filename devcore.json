@@ -278,6 +278,30 @@
       "verified": true,
       "released": false,
       "evidence": "tests/e2e/accounts-browser.e2e.cjs 154/154（PC・タブレット・スマホ、教員の記録0件を確認）。エミュレータ検証のみ（2026-12-15）"
+    },
+    {
+      "id": "classroom-free-history",
+      "title": "数Ⅱの初期選択・章別表示・本人履歴の折りたたみ",
+      "implemented": true,
+      "verified": false,
+      "released": false,
+      "evidence": "授業向け統合候補"
+    },
+    {
+      "id": "weekly-scope-preview",
+      "title": "Weeklyの教員用範囲プレビュー",
+      "implemented": true,
+      "verified": false,
+      "released": false,
+      "evidence": "正式受験は準備中"
+    },
+    {
+      "id": "review-numeric-preview",
+      "title": "5min Reviewの数値入力プレビュー",
+      "implemented": true,
+      "verified": true,
+      "released": false,
+      "evidence": "tests/review-preview.test.cjsの数値入力検査。正式配信は準備中"
     }
   ],
   "tasks": [

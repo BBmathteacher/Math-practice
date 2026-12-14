@@ -241,3 +241,22 @@ body:has(#auth-logout[hidden]) .topbar:has(#auth-logout){display:none!important}
 .set-result-score{font-size:28px;font-weight:800;color:#2358ac;margin:8px 0}
 .preview-note{background:#fff4d6;color:#6b4a00;font-weight:700;padding:10px 14px;border-radius:10px;margin:0 0 12px}
 .preview-note[hidden]{display:none}
+
+.lesson-subjects { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: .5rem; margin-bottom: 1rem; }
+.lesson-unit-options { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .5rem; margin-block: .75rem; }
+.lesson-unit-options label { display: flex; align-items: center; gap: .6rem; padding: .6rem; border: 1px solid #dbe5f2; border-radius: .6rem; }
+.lesson-unit-options small { display: block; color: #52657c; }
+.lesson-history { padding: .75rem 1rem; }
+.lesson-history summary { cursor: pointer; font-weight: 700; }
+.lesson-history summary span { margin-inline-start: .5rem; font-weight: 500; color: #52657c; }
+.weekly-setup { width: min(760px,94vw); max-height: 90vh; overflow: auto; border: 0; border-radius: 1rem; padding: 1.25rem; }
+.weekly-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .75rem; }
+.weekly-fields label { display: grid; gap: .25rem; min-width: 0; }
+.weekly-fields :is(input,select) { max-width: 100%; }
+.weekly-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-block: .75rem; }
+@media (max-width: 620px) {
+  .lesson-unit-options, .weekly-fields { grid-template-columns: 1fr; }
+}
+.weekly-setup textarea { display: block; width: 100%; min-height: 4rem; }
+.weekly-setup fieldset { margin-block: .75rem; min-width: 0; }
+.weekly-setup fieldset input[inputmode="decimal"] { width: 8ch; margin: .2rem; }
