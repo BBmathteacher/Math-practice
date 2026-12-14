@@ -1,8 +1,8 @@
 {
-  "date": "2026-12-14T06:31:57.331Z",
+  "date": "2026-12-14T07:55:12.157Z",
   "environment": "Firebase Auth/Firestore emulator (demo project), Chromium",
-  "passed": 95,
-  "total": 95,
+  "passed": 139,
+  "total": 139,
   "modes": {
     "pc": {
       "今日の苦手克服": "practice opened",
@@ -50,8 +50,17 @@
       "ok": true
     },
     {
-      "label": "pc: application is pending",
+      "label": "pc: unknown class code names no class",
       "ok": true
+    },
+    {
+      "label": "pc: application is pending and says it starts on approval",
+      "ok": true
+    },
+    {
+      "label": "pc: application takes seconds, not minutes",
+      "ok": true,
+      "detail": 478
     },
     {
       "label": "pc: pending student not in student view",
@@ -66,37 +75,116 @@
       "ok": true
     },
     {
+      "label": "pc: corrected number accepted",
+      "ok": true
+    },
+    {
+      "label": "pc: teacher sees the class code",
+      "ok": true
+    },
+    {
       "label": "pc: teacher sees applicant name",
       "ok": true
     },
     {
-      "label": "pc: teacher approval saved",
+      "label": "pc: roster counts registrations",
+      "ok": true,
+      "detail": "E2E pc：登録 2人（承認待ち 2・利用可 0）。出席番号の重複はありません。未登録の番号：1, 2, 3, 4, 5, 6"
+    },
+    {
+      "label": "pc: teacher bulk approval saved",
       "ok": true
     },
     {
-      "label": "pc: approved student enters",
+      "label": "pc: approval starts the waiting students",
+      "ok": true
+    },
+    {
+      "label": "pc: teacher 5min Review range lists the published units",
+      "ok": true,
+      "detail": [
+        " 場合の数（6問）",
+        " 確率の基本性質（6問）"
+      ]
+    },
+    {
+      "label": "pc: teacher 5min Review range saved",
+      "ok": true,
+      "detail": {
+        "enabled": {
+          "booleanValue": true
+        },
+        "units": {
+          "arrayValue": {
+            "values": [
+              {
+                "stringValue": "場合の数"
+              }
+            ]
+          }
+        },
+        "count": {
+          "integerValue": "3"
+        }
+      }
+    },
+    {
+      "label": "pc: 5min Review shows the 5-minute clock",
+      "ok": true
+    },
+    {
+      "label": "pc: 5min Review shows the explanation",
+      "ok": true
+    },
+    {
+      "label": "pc: 5min Review uses the teacher's count",
+      "ok": true,
+      "detail": [
+        "次の問題へ →",
+        "次の問題へ →",
+        "演習を終了する"
+      ]
+    },
+    {
+      "label": "pc: 5min Review shows the result at the end",
+      "ok": true,
+      "detail": "5分チャレンジ終了3 / 3 問正解（100%）場合の数：3 / 3回答は学習記録に保存されます。間違えた問題は「今日の解き直し」で復習でき、次回の5分チャレンジでも優先して出題されます。閉じる"
+    },
+    {
+      "label": "pc: 5min Review answers saved as daily5",
+      "ok": true,
+      "detail": [
+        "daily5",
+        "daily5",
+        "daily5"
+      ]
+    },
+    {
+      "label": "pc: 5min Review once a day per material",
+      "ok": true
+    },
+    {
+      "label": "pc: approved student enters without the class code again",
       "ok": true
     },
     {
       "label": "pc: login read 0 unit files",
       "ok": true,
       "detail": {
-        "reads": 3,
-        "cacheHits": 0,
+        "reads": 1,
+        "cacheHits": 2,
         "mpCatalog": 1,
-        "lastStatus": 200,
-        "mpCatalogPages": 2
+        "lastStatus": 200
       }
     },
     {
       "label": "pc: first practice read 1 unit file",
       "ok": true,
       "detail": {
-        "reads": 4,
-        "cacheHits": 0,
+        "reads": 2,
+        "cacheHits": 2,
         "mpCatalog": 1,
         "lastStatus": 200,
-        "mpCatalogPages": 2,
         "mpUnits": 1
       }
     },
@@ -113,11 +201,10 @@
       "label": "pc: same unit re-practice read 0 more",
       "ok": true,
       "detail": {
-        "reads": 4,
-        "cacheHits": 0,
+        "reads": 2,
+        "cacheHits": 2,
         "mpCatalog": 1,
         "lastStatus": 200,
-        "mpCatalogPages": 2,
         "mpUnits": 1
       }
     },
@@ -209,15 +296,15 @@
     {
       "label": "pc: class learning status",
       "ok": true,
-      "detail": "クラスの学習状況開始 終了 学習状況を読み込む学習記録を読み込みました。取組 1人／利用可 1人・総演習 11問（生徒の端末で未送信の分は含みません）番号氏名演習数正答率最終日7合成 生徒pc110%2026-12-14"
+      "detail": "クラスの学習状況開始 終了 学習状況を読み込む学習記録を読み込みました。取組 2人／利用可 2人・総演習 14問（生徒の端末で未送信の分は含みません）番号氏名演習数正答率最終日7合成 生徒pc110%2026-12-148合成 重複3100"
     },
     {
       "label": "pc: class status re-read asks only for records created since the first read",
       "ok": true,
       "detail": {
         "queries": 1,
-        "reads": 4,
-        "fetched": 4,
+        "reads": 5,
+        "fetched": 5,
         "mode": "diff"
       }
     },
@@ -257,8 +344,17 @@
       "ok": true
     },
     {
-      "label": "tablet: application is pending",
+      "label": "tablet: unknown class code names no class",
       "ok": true
+    },
+    {
+      "label": "tablet: application is pending and says it starts on approval",
+      "ok": true
+    },
+    {
+      "label": "tablet: application takes seconds, not minutes",
+      "ok": true,
+      "detail": 260
     },
     {
       "label": "tablet: pending student not in student view",
@@ -273,37 +369,116 @@
       "ok": true
     },
     {
+      "label": "tablet: corrected number accepted",
+      "ok": true
+    },
+    {
+      "label": "tablet: teacher sees the class code",
+      "ok": true
+    },
+    {
       "label": "tablet: teacher sees applicant name",
       "ok": true
     },
     {
-      "label": "tablet: teacher approval saved",
+      "label": "tablet: roster counts registrations",
+      "ok": true,
+      "detail": "E2E tablet：登録 2人（承認待ち 2・利用可 0）。出席番号の重複はありません。未登録の番号：1, 2, 3, 4, 5, 6"
+    },
+    {
+      "label": "tablet: teacher bulk approval saved",
       "ok": true
     },
     {
-      "label": "tablet: approved student enters",
+      "label": "tablet: approval starts the waiting students",
+      "ok": true
+    },
+    {
+      "label": "tablet: teacher 5min Review range lists the published units",
+      "ok": true,
+      "detail": [
+        " 場合の数（6問）",
+        " 確率の基本性質（6問）"
+      ]
+    },
+    {
+      "label": "tablet: teacher 5min Review range saved",
+      "ok": true,
+      "detail": {
+        "enabled": {
+          "booleanValue": true
+        },
+        "units": {
+          "arrayValue": {
+            "values": [
+              {
+                "stringValue": "場合の数"
+              }
+            ]
+          }
+        },
+        "count": {
+          "integerValue": "3"
+        }
+      }
+    },
+    {
+      "label": "tablet: 5min Review shows the 5-minute clock",
+      "ok": true
+    },
+    {
+      "label": "tablet: 5min Review shows the explanation",
+      "ok": true
+    },
+    {
+      "label": "tablet: 5min Review uses the teacher's count",
+      "ok": true,
+      "detail": [
+        "次の問題へ →",
+        "次の問題へ →",
+        "演習を終了する"
+      ]
+    },
+    {
+      "label": "tablet: 5min Review shows the result at the end",
+      "ok": true,
+      "detail": "5分チャレンジ終了3 / 3 問正解（100%）場合の数：3 / 3回答は学習記録に保存されます。間違えた問題は「今日の解き直し」で復習でき、次回の5分チャレンジでも優先して出題されます。閉じる"
+    },
+    {
+      "label": "tablet: 5min Review answers saved as daily5",
+      "ok": true,
+      "detail": [
+        "daily5",
+        "daily5",
+        "daily5"
+      ]
+    },
+    {
+      "label": "tablet: 5min Review once a day per material",
+      "ok": true
+    },
+    {
+      "label": "tablet: approved student enters without the class code again",
       "ok": true
     },
     {
       "label": "tablet: login read 0 unit files",
       "ok": true,
       "detail": {
-        "reads": 2,
-        "cacheHits": 0,
+        "reads": 1,
+        "cacheHits": 2,
         "mpCatalog": 1,
-        "lastStatus": 200,
-        "mpCatalogPages": 1
+        "lastStatus": 200
       }
     },
     {
       "label": "tablet: first practice read 1 unit file",
       "ok": true,
       "detail": {
-        "reads": 4,
-        "cacheHits": 0,
+        "reads": 2,
+        "cacheHits": 2,
         "mpCatalog": 1,
         "lastStatus": 200,
-        "mpCatalogPages": 2,
         "mpUnits": 1
       }
     },
@@ -320,11 +495,10 @@
       "label": "tablet: same unit re-practice read 0 more",
       "ok": true,
       "detail": {
-        "reads": 4,
-        "cacheHits": 0,
+        "reads": 2,
+        "cacheHits": 2,
         "mpCatalog": 1,
         "lastStatus": 200,
-        "mpCatalogPages": 2,
         "mpUnits": 1
       }
     },
@@ -353,15 +527,15 @@
     {
       "label": "tablet: class learning status",
       "ok": true,
-      "detail": "クラスの学習状況開始 終了 学習状況を読み込む学習記録を読み込みました。取組 1人／利用可 1人・総演習 3問（生徒の端末で未送信の分は含みません）番号氏名演習数正答率最終日7合成 生徒tablet30%2026-12-14"
+      "detail": "クラスの学習状況開始 終了 学習状況を読み込む学習記録を読み込みました。取組 2人／利用可 2人・総演習 6問（生徒の端末で未送信の分は含みません）番号氏名演習数正答率最終日7合成 生徒tablet30%2026-12-148合成 重複31"
     },
     {
       "label": "tablet: class status re-read asks only for records created since the first read",
       "ok": true,
       "detail": {
         "queries": 1,
-        "reads": 1,
-        "fetched": 1,
+        "reads": 2,
+        "fetched": 2,
         "mode": "diff"
       }
     },
@@ -405,8 +579,17 @@
       "ok": true
     },
     {
-      "label": "phone: application is pending",
+      "label": "phone: unknown class code names no class",
       "ok": true
+    },
+    {
+      "label": "phone: application is pending and says it starts on approval",
+      "ok": true
+    },
+    {
+      "label": "phone: application takes seconds, not minutes",
+      "ok": true,
+      "detail": 218
     },
     {
       "label": "phone: pending student not in student view",
@@ -421,37 +604,121 @@
       "ok": true
     },
     {
+      "label": "phone: corrected number accepted",
+      "ok": true
+    },
+    {
+      "label": "phone: teacher sees the class code",
+      "ok": true
+    },
+    {
       "label": "phone: teacher sees applicant name",
       "ok": true
     },
     {
-      "label": "phone: teacher approval saved",
+      "label": "phone: roster counts registrations",
+      "ok": true,
+      "detail": "E2E phone：登録 2人（承認待ち 2・利用可 0）。出席番号の重複はありません。未登録の番号：1, 2, 3, 4, 5, 6"
+    },
+    {
+      "label": "phone: teacher bulk approval saved",
       "ok": true
     },
     {
-      "label": "phone: approved student enters",
+      "label": "phone: approval starts the waiting students",
+      "ok": true
+    },
+    {
+      "label": "phone: teacher 5min Review range lists the published units",
+      "ok": true,
+      "detail": [
+        " 場合の数（6問）",
+        " 確率の基本性質（6問）"
+      ]
+    },
+    {
+      "label": "phone: teacher 5min Review range saved",
+      "ok": true,
+      "detail": {
+        "enabled": {
+          "booleanValue": true
+        },
+        "units": {
+          "arrayValue": {
+            "values": [
+              {
+                "stringValue": "場合の数"
+              }
+            ]
+          }
+        },
+        "count": {
+          "integerValue": "3"
+        }
+      }
+    },
+    {
+      "label": "phone: 5min Review shows the 5-minute clock",
+      "ok": true
+    },
+    {
+      "label": "phone: 5min Review shows the explanation",
+      "ok": true
+    },
+    {
+      "label": "phone: 5min Review uses the teacher's count",
+      "ok": true,
+      "detail": [
+        "次の問題へ →",
+        "次の問題へ →",
+        "演習を終了する"
+      ]
+    },
+    {
+      "label": "phone: 5min Review shows the result at the end",
+      "ok": true,
+      "detail": "5分チャレンジ終了3 / 3 問正解（100%）場合の数：3 / 3回答は学習記録に保存されます。間違えた問題は「今日の解き直し」で復習でき、次回の5分チャレンジでも優先して出題されます。閉じる"
+    },
+    {
+      "label": "phone: 5min Review answers saved as daily5",
+      "ok": true,
+      "detail": [
+        "daily5",
+        "daily5",
+        "daily5"
+      ]
+    },
+    {
+      "label": "phone: 5min Review once a day per material",
+      "ok": true
+    },
+    {
+      "label": "phone: 5min Review stops at five minutes and shows the result",
+      "ok": true,
+      "detail": "5分経過！0 / 1 問正解（0%）場合の数：0 / 1回答は学習記録に保存されます。間違えた問題は「今日の解き直し」で復習でき、次回の5分チャレンジでも優先して出題されます。閉じる"
+    },
+    {
+      "label": "phone: approved student enters without the class code again",
       "ok": true
     },
     {
       "label": "phone: login read 0 unit files",
       "ok": true,
       "detail": {
-        "reads": 2,
-        "cacheHits": 0,
+        "reads": 1,
+        "cacheHits": 2,
         "mpCatalog": 1,
-        "lastStatus": 200,
-        "mpCatalogPages": 1
+        "lastStatus": 200
       }
     },
     {
       "label": "phone: first practice read 1 unit file",
       "ok": true,
       "detail": {
-        "reads": 4,
-        "cacheHits": 0,
+        "reads": 2,
+        "cacheHits": 2,
         "mpCatalog": 1,
         "lastStatus": 200,
-        "mpCatalogPages": 2,
         "mpUnits": 1
       }
     },
@@ -468,11 +735,10 @@
       "label": "phone: same unit re-practice read 0 more",
       "ok": true,
       "detail": {
-        "reads": 4,
-        "cacheHits": 0,
+        "reads": 2,
+        "cacheHits": 2,
         "mpCatalog": 1,
         "lastStatus": 200,
-        "mpCatalogPages": 2,
         "mpUnits": 1
       }
     },
@@ -501,15 +767,15 @@
     {
       "label": "phone: class learning status",
       "ok": true,
-      "detail": "クラスの学習状況開始 終了 学習状況を読み込む学習記録を読み込みました。取組 1人／利用可 1人・総演習 3問（生徒の端末で未送信の分は含みません）番号氏名演習数正答率最終日7合成 生徒phone30%2026-12-14"
+      "detail": "クラスの学習状況開始 終了 学習状況を読み込む学習記録を読み込みました。取組 3人／利用可 3人・総演習 7問（生徒の端末で未送信の分は含みません）番号氏名演習数正答率最終日7合成 生徒phone30%2026-12-148合成 重複310"
     },
     {
       "label": "phone: class status re-read asks only for records created since the first read",
       "ok": true,
       "detail": {
         "queries": 1,
-        "reads": 1,
-        "fetched": 1,
+        "reads": 3,
+        "fetched": 3,
         "mode": "diff"
       }
     },
@@ -547,6 +813,10 @@
       "label": "phone: no page errors (teacher)",
       "ok": true,
       "detail": []
+    },
+    {
+      "label": "admin: a new class gets a class code at once",
+      "ok": true
     },
     {
       "label": "admin: emergency stop closes student and teacher sessions",

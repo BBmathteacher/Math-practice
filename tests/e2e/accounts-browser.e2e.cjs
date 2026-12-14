@@ -558,6 +558,13 @@ async function run(browser, name, viewport, classId) {
   await a.page.click('[data-tab="insights"]');
   await a.page.waitForSelector("#account-panel .account-admin:not([hidden]) >> button:text-is(\"緊急停止（生徒・教員の利用を止める）\")");
   await a.page.screenshot({path: path.join(OUT, "pc-admin-panel.png"), fullPage: true});
+  // A class created by the administrator gets its class code at once.
+  await a.page.fill('#account-panel input[placeholder="例：2-3"]', "e2e-new");
+  await a.page.fill('#account-panel input[placeholder="例：2年3組"]', "E2E 新クラス");
+  await a.page.click('#account-panel button:text-is("クラスを追加")');
+  await a.page.waitForFunction(() => /^[A-HJKMNP-Z2-9]{6}$/.test(document.querySelector("#account-panel .join-code")?.textContent || "")
+    && /E2E 新クラス/.test(document.querySelector("#account-panel [role=status]")?.textContent || ""), null, {timeout: 10000});
+  check("admin: a new class gets a class code at once", true);
   await a.page.click("#account-panel >> button:text-is(\"緊急停止（生徒・教員の利用を止める）\")");
   await s.page.waitForSelector("#welcome-view:not(.hidden)", {timeout: 15000});
   await t.page.waitForSelector("#welcome-view:not(.hidden)", {timeout: 15000});

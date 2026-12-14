@@ -1,0 +1,138 @@
+{
+  "date": "2026-12-14T07:53:19.094Z",
+  "kind": "measured on the emulator (client-side counts; Rules lookups not included)",
+  "environment": "Firebase emulators (Auth + Firestore), Node.js, firebase JS SDK 10.14.1",
+  "students": 40,
+  "applied": 40,
+  "pendingSeenByTeacher": 40,
+  "rosterEvents": 37,
+  "duplicateNumbersRefused": 5,
+  "integrity": {
+    "answers": 200,
+    "records": 40,
+    "missing": 0,
+    "duplicates": 0,
+    "wrongMode": 0
+  },
+  "teacherView": {
+    "queries": 1,
+    "reads": 40,
+    "fetched": 40,
+    "mode": "full"
+  },
+  "wallSeconds": 10,
+  "phases": {
+    "teacherIssuesCode": {
+      "reads": 0,
+      "writes": 1,
+      "requests": 1,
+      "errors": 0,
+      "ms": 325,
+      "errorCodes": {},
+      "p50": 325,
+      "p95": 325,
+      "max": 325,
+      "operations": 1
+    },
+    "signIn40": {
+      "reads": 0,
+      "writes": 0,
+      "requests": 40,
+      "errors": 0,
+      "ms": 134,
+      "errorCodes": {},
+      "p50": 87,
+      "p95": 132,
+      "max": 133,
+      "operations": 40
+    },
+    "codeLookupAndApply40": {
+      "reads": 80,
+      "writes": 80,
+      "requests": 40,
+      "errors": 0,
+      "ms": 2025,
+      "errorCodes": {},
+      "p50": 1876,
+      "p95": 2023,
+      "max": 2024,
+      "operations": 40
+    },
+    "duplicateNumberRefused": {
+      "reads": 0,
+      "writes": 0,
+      "requests": 0,
+      "errors": 0,
+      "ms": 133,
+      "errorCodes": {},
+      "refused": 5,
+      "p50": null,
+      "p95": null,
+      "max": null,
+      "operations": 0
+    },
+    "teacherBulkApprove40": {
+      "reads": 0,
+      "writes": 40,
+      "requests": 2,
+      "errors": 0,
+      "ms": 554,
+      "errorCodes": {},
+      "studentsStarted": 40,
+      "startP50": 504,
+      "startMax": 504,
+      "p50": 329,
+      "p95": 329,
+      "max": 329,
+      "operations": 2
+    },
+    "firstLogin40": {
+      "reads": 240,
+      "writes": 0,
+      "requests": 240,
+      "errors": 0,
+      "ms": 588,
+      "errorCodes": {},
+      "p50": 45,
+      "p95": 251,
+      "max": 359,
+      "operations": 240
+    },
+    "fiveMinuteReview40": {
+      "reads": 0,
+      "writes": 40,
+      "requests": 40,
+      "errors": 0,
+      "ms": 3861,
+      "errorCodes": {},
+      "p50": 12,
+      "p95": 25,
+      "max": 29,
+      "operations": 40
+    },
+    "teacherClassStatus": {
+      "reads": 40,
+      "writes": 0,
+      "requests": 1,
+      "errors": 0,
+      "ms": 45,
+      "errorCodes": {},
+      "p50": 43,
+      "p95": 43,
+      "max": 43,
+      "operations": 1
+    },
+    "integrityCheck": {
+      "reads": 0,
+      "writes": 0,
+      "requests": 0,
+      "errors": 0,
+      "ms": 265,
+      "errorCodes": {},
+      "p50": null,
+      "p95": null,
+      "max": null,
+      "operations": 0
+    }
+  }
+}

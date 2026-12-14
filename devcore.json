@@ -5,7 +5,7 @@
   "version": "2.0.0-rc（開発版・専用Firebase）",
   "stage": "検証待ち",
   "publicUrl": "https://bbmathteacher.github.io/Math-practice/",
-  "updatedAt": "2026-12-15T09:00:00+09:00",
+  "updatedAt": "2026-12-15T18:00:00+09:00",
   "features": [
     {
       "id": "auth-roles",
@@ -128,6 +128,38 @@
       "evidence": "同上。エミュレータ検証のみ（2026-12-14）。本番未適用・未デプロイ"
     },
     {
+      "id": "class-code",
+      "title": "クラスコードによる申請（教員承認は必須）・承認待ちからの自動開始・2回目以降コード不要",
+      "implemented": true,
+      "verified": true,
+      "released": false,
+      "evidence": "tests/e2e/account-access.py 171/171、tests/e2e/accounts-browser.e2e.cjs 139/139、40人同時 docs/load-test-class-start-2026-12-15.json（2026-12-15）。エミュレータ検証のみ。本番未適用・未デプロイ"
+    },
+    {
+      "id": "bulk-approval",
+      "title": "名簿のライブ表示・登録人数と未登録番号・複数選択の一括承認（20件ずつ）",
+      "implemented": true,
+      "verified": true,
+      "released": false,
+      "evidence": "同上。40人の一括承認で全員が約0.5秒で自動開始（エミュレータ）"
+    },
+    {
+      "id": "daily5-ready",
+      "title": "5min Review：配信済み公開単元からの範囲設定・終了時の結果・履歴に基づく出題順",
+      "implemented": true,
+      "verified": true,
+      "released": false,
+      "evidence": "tests/e2e/accounts-browser.e2e.cjs 139/139（範囲設定・初回生徒・解説・結果・記録・5分で終了）、40人同時 docs/load-test-class-start-2026-12-15.json（2026-12-15）。エミュレータ検証のみ"
+    },
+    {
+      "id": "material-registration",
+      "title": "公開時に教材文書のない教材を報告し、--create-materials で非公開作成（既存は不変）",
+      "implemented": true,
+      "verified": true,
+      "released": false,
+      "evidence": "tests/admin-scripts.e2e.cjs 42/42（2026-12-15）。エミュレータ検証のみ"
+    },
+    {
       "id": "emergency-stop",
       "title": "管理者の緊急停止と解除（ログイン中の画面にも反映）",
       "implemented": true,
@@ -241,6 +273,12 @@
     }
   ],
   "tasks": [
+    {
+      "id": "first-lesson",
+      "title": "授業での利用開始：クラスコード登録・5min Review・数学Ⅱフリー演習（docs/first-lesson-2026-12-15.md。本番は管理者承認待ち）",
+      "status": "検証待ち",
+      "priority": "高"
+    },
     {
       "id": "merge-stack",
       "title": "PR #13〜#18・integration-ready・#19 の順にレビュー・マージ（問題の公開後）",
@@ -356,11 +394,11 @@
     }
   ],
   "tests": {
-    "lastRunAt": "2026-12-15T09:00:00+09:00",
-    "passed": 345,
+    "lastRunAt": "2026-12-15T18:00:00+09:00",
+    "passed": 415,
     "failed": 0,
     "skipped": 0,
-    "source": "単体63（node --test）＋learning-migration、Rules 148（account-access.py）＋役割行列（final-access.py）、ブラウザ95（accounts-browser.e2e.cjs）、管理スクリプト39。すべてエミュレータ。負荷 docs/load-test-batch-2026-12-14.json、推計 docs/read-model-2026-12-14.json"
+    "source": "単体63（node --test）＋learning-migration、Rules 171（account-access.py）＋役割行列（final-access.py）、ブラウザ139（accounts-browser.e2e.cjs）、管理スクリプト42。すべてエミュレータ。負荷 docs/load-test-class-start-2026-12-15.json（40人）、docs/load-test-batch-2026-12-14.json（100人）"
   },
   "deploy": {
     "status": "success",
