@@ -137,13 +137,15 @@ service cloud.firestore {
 
     // Question delivery. Pages and unit files are content-addressed (document ID = SHA-256 of body) and are
     // written only from the trusted environment (scripts/publish-bank.cjs); no client can create or change them.
-    // The catalog (root and pages) holds IDs, unit names and counts only. Question bodies (mpUnits) are
-    // readable only by approved users, and not at all during an emergency stop (except administrators).
+    // The catalog (root and pages) holds IDs, unit names and counts only; question bodies are in mpUnits.
+    // All three are readable only by approved users, and not at all during an emergency stop (except
+    // administrators). The app reads the root from the server at every start, so a suspended or stopped
+    // account cannot open question bodies left in the device cache either.
     match /mpCatalog/current {
-      allow get: if signedIn();
+      allow get: if student() || staff();
     }
     match /mpCatalogPages/{hash} {
-      allow get: if signedIn() && hash.matches('^[a-f0-9]{64}$');
+      allow get: if (student() || staff()) && hash.matches('^[a-f0-9]{64}$');
     }
     match /mpUnits/{hash} {
       allow get: if (student() || staff()) && hash.matches('^[a-f0-9]{64}$');
@@ -160,20 +162,57 @@ service cloud.firestore {
       allow read, create, update, delete: if staff();
     }
     // Learning records are append-only. Teachers read only records tagged with their own classes.
+    // Two shapes are accepted: a legacy document holding one answer, and (v: 2) one document holding
+    // up to five answers of the same day, sent together from the device's queue. Every answer of a
+    // batch is validated field by field. Create only: a resend of the same batch ID is refused.
     match /mathPracticeAttempts/{id} {
+      function rec() { return request.resource.data; }
+      // Rules stop after 1,000 evaluated expressions, so one answer is checked with few expressions.
+      // A map of exactly 15 entries whose 15 named fields can all be read has no other field; joining the
+      // text fields fails unless every one of them is a string.
+      function answerOk(a, answerId, lo, hi) {
+        return a.size() == 15
+          && a.id == answerId && answerId.matches('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')
+          && a.questionId != '' && a.materialId != ''
+          && (a.materialId + a.questionId + a.materialTitle + a.subject + a.chapter + a.section + a.subunit
+              + a.problemNumber + a.kind + a.practiceMode + a.reviewKey).size() <= 2000
+          && a.correct is bool && a.selected is int && a.selected >= 0 && a.selected <= 3
+          // Answered on the device: not in the future (10 min clock skew) and queued at most 400 days.
+          && a.answeredAt is int && a.answeredAt <= hi && a.answeredAt >= lo;
+      }
+      function answersOk(r) {
+        let n = r.n;
+        let hi = request.time.toMillis() + 600000;
+        let lo = request.time.toMillis() - 34560000000;
+        return n is int && n >= 1 && n <= 5
+          && r.ids is list && r.ids.size() == n && r.ids.toSet().size() == n
+          && r.answers is list && r.answers.size() == n
+          && answerOk(r.answers[0], r.ids[0], lo, hi)
+          && (n < 2 || answerOk(r.answers[1], r.ids[1], lo, hi))
+          && (n < 3 || answerOk(r.answers[2], r.ids[2], lo, hi))
+          && (n < 4 || answerOk(r.answers[3], r.ids[3], lo, hi))
+          && (n < 5 || answerOk(r.answers[4], r.ids[4], lo, hi));
+      }
+      function common(r) {
+        return student() && own(r.uid) && fresh()
+          && id.matches('^[0-9a-f-]{36}$')
+          && nonempty(r.classId, 60)
+          && r.classId == account().get('classId', '')
+          && r.get('studentEmail', '') == request.auth.token.get('email', '');
+      }
       allow read: if admin() || (student() && own(resource.data.uid)) || teaches(resource.data.classId);
-      allow create: if student() && own(request.resource.data.uid) && fresh()
-        && id.matches('^[0-9a-f-]{36}$')
-        && request.resource.data.keys().hasOnly([
-          'uid','classId','studentEmail','date','materialId','materialTitle','questionId','subject','chapter',
-          'section','subunit','problemNumber','kind','correct','selected','practiceMode','reviewKey','createdAt'])
-        && nonempty(request.resource.data.classId, 60)
-        && request.resource.data.classId == account().get('classId', '')
-        && nonempty(request.resource.data.questionId, 200) && nonempty(request.resource.data.materialId, 200)
-        && request.resource.data.get('studentEmail', '') == request.auth.token.get('email', '')
-        && request.resource.data.correct is bool
-        && request.resource.data.selected is int
-        && request.resource.data.selected >= 0 && request.resource.data.selected <= 3;
+      allow create: if common(rec()) && (
+        (rec().get('v', 1) == 2
+          && rec().keys().hasOnly(['uid','classId','studentEmail','date','v','n','ids','answers','createdAt'])
+          && rec().date is string && rec().date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && answersOk(rec()))
+        || (!('v' in rec())
+          && rec().keys().hasOnly([
+            'uid','classId','studentEmail','date','materialId','materialTitle','questionId','subject','chapter',
+            'section','subunit','problemNumber','kind','correct','selected','practiceMode','reviewKey','createdAt'])
+          && nonempty(rec().questionId, 200) && nonempty(rec().materialId, 200)
+          && rec().correct is bool
+          && rec().selected is int && rec().selected >= 0 && rec().selected <= 3));
     }
     match /mathPracticeReports/{id} {
       function report() { return request.resource.data; }

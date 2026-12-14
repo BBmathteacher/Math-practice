@@ -198,6 +198,61 @@ expect(commit(s1_token, create(f"mathPracticeAttempts/{rec}", attempt(s1_uid, s1
 expect(commit(s1_token, create(f"mathPracticeAttempts/{uuid4()}", attempt(s1_uid, s1_email, C), ("createdAt",))), False, "save tagged with other class")
 expect(commit(s1_token, put(f"mathPracticeAttempts/{rec}", {"correct": False}, (), ["correct"])), False, "record cannot be rewritten")
 expect(commit(s1_token, delete(f"mathPracticeAttempts/{rec}")), False, "record cannot be deleted")
+
+# Batched records (v: 2): up to five answers of one day in one document, each answer validated.
+import time as _time
+def answer(**over):
+    row = {"id": str(uuid4()), "materialId": "m", "materialTitle": "教材", "questionId": "q", "subject": "数学A",
+           "chapter": "c", "section": "s", "subunit": "u", "problemNumber": "1", "kind": "類題",
+           "correct": True, "selected": 1, "practiceMode": "normal", "reviewKey": "",
+           "answeredAt": int(_time.time() * 1000)}
+    row.update(over)
+    return {k: v for k, v in row.items() if v is not None}
+def batch(uid, email, class_id, answers, **over):
+    row = {"uid": uid, "classId": class_id, "studentEmail": email, "date": "2026-12-14", "v": 2,
+           "n": len(answers), "ids": [a["id"] for a in answers], "answers": answers}
+    row.update(over)
+    return row
+def save_batch(token, row, doc=None):
+    return commit(token, create(f"mathPracticeAttempts/{doc or uuid4()}", row, ("createdAt",)))
+five = [answer() for _ in range(5)]
+bid = str(uuid4())
+expect(save_batch(s1_token, batch(s1_uid, s1_email, A, five), bid), True, "batch of five answers saved as one record")
+expect(save_batch(s1_token, batch(s1_uid, s1_email, A, five), bid), False, "same batch cannot be stored twice (retry is refused)")
+expect(get(f"mathPracticeAttempts/{bid}", s1_token), True, "student reads own batch (retry confirmation)")
+expect(get(f"mathPracticeAttempts/{bid}", teacher_token), True, "teacher reads batch of own class")
+expect(get(f"mathPracticeAttempts/{bid}", other_teacher_token), False, "teacher cannot read batch of other class")
+expect(save_batch(s1_token, batch(s1_uid, s1_email, A, [answer()])), True, "partial batch (1 answer) at practice end")
+expect(save_batch(s1_token, batch(s1_uid, s1_email, A, [answer() for _ in range(6)])), False, "more than five answers refused")
+expect(save_batch(s1_token, batch(s1_uid, s1_email, A, [])), False, "empty batch refused")
+expect(save_batch(s1_token, batch(s1_uid, s1_email, A, five[:2], n=3)), False, "count must match answers")
+dup = answer()
+expect(save_batch(s1_token, batch(s1_uid, s1_email, A, [dup, dup])), False, "same answer twice in one batch refused")
+ids_bad = batch(s1_uid, s1_email, A, [answer(), answer()])
+ids_bad["ids"] = list(reversed(ids_bad["ids"]))
+expect(save_batch(s1_token, ids_bad), False, "answer IDs must match the ID list")
+for i, (label, over) in enumerate([
+        ("answer with invalid choice", {"selected": 4}),
+        ("answer with non-boolean result", {"correct": "yes"}),
+        ("answer without question", {"questionId": ""}),
+        ("answer with unknown field", {"score": 100}),
+        ("answer dated in the future", {"answeredAt": int(_time.time() * 1000) + 3600000}),
+        ("answer queued for over 400 days", {"answeredAt": int(_time.time() * 1000) - 401 * 86400000}),
+        ("answer with oversized text", {"materialTitle": "x" * 2001}),
+        ("answer missing a field", {"reviewKey": None}),
+        ("answer with non-text field", {"subunit": 3})]):
+    # The faulty answer is the last of five, so every position of the batch is checked.
+    rows = [answer() for _ in range(4)] + [answer(**over)]
+    expect(save_batch(s1_token, batch(s1_uid, s1_email, A, rows)), False, label + " refused (5th position)")
+expect(save_batch(s1_token, batch(s1_uid, s1_email, A, [answer(), answer(selected=-1)])), False, "invalid 2nd answer refused")
+expect(save_batch(s1_token, batch(s2_uid, s2_email, A, [answer()])), False, "batch for another student refused")
+expect(save_batch(s1_token, batch(s1_uid, s1_email, C, [answer()])), False, "batch tagged with other class refused")
+expect(save_batch(s1_token, batch(s1_uid, s1_email, A, [answer()], date="12/14")), False, "batch with malformed date refused")
+expect(save_batch(s1_token, batch(s1_uid, s1_email, A, [answer()], v=3)), False, "unknown record version refused")
+expect(save_batch(s1_token, batch(s1_uid, s1_email, A, [answer()], extra=1)), False, "batch with unknown field refused")
+expect(commit(s1_token, put(f"mathPracticeAttempts/{bid}", {"n": 1}, (), ["n"])), False, "batch cannot be rewritten")
+expect(commit(s1_token, delete(f"mathPracticeAttempts/{bid}")), False, "batch cannot be deleted")
+expect(save_batch(s2_token, batch(s2_uid, s2_email, A, [answer()])), False, "pending student cannot save batch")
 expect(commit(s2_token, create(f"mathPracticeAttempts/{uuid4()}", attempt(s2_uid, s2_email, A), ("createdAt",))), False, "pending student cannot save")
 expect(get(f"mathPracticeAttempts/{rec}", teacher_token), True, "teacher reads own class record")
 expect(get(f"mathPracticeAttempts/{rec}", other_teacher_token), False, "teacher cannot read other class record")
@@ -209,6 +264,7 @@ expect(query(s2_token, "mathPracticeAttempts", {"classId": A}, 100)[0], False, "
 # --- Suspension / resume --------------------------------------------------------------------------
 expect(review(s1_uid, teacher_token, teacher_uid, status="suspended"), True, "teacher suspends")
 expect(commit(s1_token, create(f"mathPracticeAttempts/{uuid4()}", attempt(s1_uid, s1_email, A), ("createdAt",))), False, "suspended session cannot save")
+expect(save_batch(s1_token, batch(s1_uid, s1_email, A, [answer()])), False, "suspended session cannot send queued batch")
 expect(get(f"mathPracticeAttempts/{rec}", s1_token), False, "suspended session cannot read history")
 expect(review(s1_uid, teacher_token, teacher_uid, status="approved"), True, "teacher resumes")
 expect(get(f"mathPracticeAttempts/{rec}", s1_token), True, "resumed session reads history")
@@ -249,10 +305,12 @@ expect(pause(s1_token, s1_uid, True), False, "student cannot set emergency stop"
 expect(pause(admin_token, teacher_uid, True), False, "emergency stop records the real administrator")
 expect(pause(admin_token, admin_uid, True), True, "administrator sets emergency stop")
 expect(get(f"mathPracticeAttempts/{rec}", s1_token), False, "emergency stop blocks students")
+expect(save_batch(s1_token, batch(s1_uid, s1_email, B, [answer()])), False, "emergency stop blocks queued batch")
 expect(query(teacher_token, "mpAccess", {"classId": A, "role": "student"}, 100)[0], False, "emergency stop blocks teachers")
 expect(get(f"mpAccess/{s1_uid}", admin_token), True, "administrator keeps access during stop")
 expect(pause(admin_token, admin_uid, False), True, "administrator lifts emergency stop")
 expect(get(f"mathPracticeAttempts/{rec}", s1_token), True, "access restored after stop")
+expect(save_batch(s1_token, batch(s1_uid, s1_email, B, [answer() for _ in range(5)])), True, "five-answer batch within the Rules expression limit while the stop setting exists")
 
 # --- Question delivery (content-addressed catalog and unit files) ---------------------------------
 H = "a" * 64
@@ -261,8 +319,11 @@ seed(f"mpCatalogPages/{H}", {"body": "{}"})
 seed(f"mpUnits/{H}", {"body": "[]"})
 seed("mpReleases/r1", {"body": "{}", "count": 1})
 outsider_uid, outsider_token, _ = google("outsider")
-expect(get("mpCatalog/current", outsider_token), True, "signed-in Google user reads catalog root (no bodies)")
-expect(get(f"mpCatalogPages/{H}", outsider_token), True, "signed-in Google user reads catalog page (no bodies)")
+expect(get("mpCatalog/current", outsider_token), False, "unregistered user cannot read catalog root")
+expect(get(f"mpCatalogPages/{H}", outsider_token), False, "unregistered user cannot read catalog page")
+expect(get("mpCatalog/current", s1_token), True, "approved student reads catalog root")
+expect(get(f"mpCatalogPages/{H}", s1_token), True, "approved student reads catalog page")
+expect(get("mpCatalog/current", s3_token), False, "pending or rejected applicant cannot read catalog root")
 expect(get(f"mpUnits/{H}", outsider_token), False, "unregistered user cannot read question bodies")
 expect(get("mpCatalog/current", anon_token), False, "anonymous cannot read catalog")
 expect(get(f"mpUnits/{H}", anon_token), False, "anonymous cannot read question bodies")
@@ -277,9 +338,14 @@ expect(get("mpReleases/r1", admin_token), True, "administrator reads release his
 expect(get("mpReleases/r1", teacher_token), False, "teacher cannot read release history")
 expect(review(s1_uid, teacher_token, teacher_uid, status="suspended"), True, "suspend for delivery check")
 expect(get(f"mpUnits/{H}", s1_token), False, "suspended student cannot read question bodies")
+expect(get("mpCatalog/current", s1_token), False, "suspended student cannot read catalog root (device cache unusable)")
+expect(get(f"mpCatalogPages/{H}", s1_token), False, "suspended student cannot read catalog page")
 expect(review(s1_uid, teacher_token, teacher_uid, status="approved"), True, "resume after delivery check")
 expect(pause(admin_token, admin_uid, True), True, "stop for delivery check")
 expect(get(f"mpUnits/{H}", s1_token), False, "emergency stop blocks question bodies")
+expect(get("mpCatalog/current", s1_token), False, "emergency stop blocks catalog root (device cache unusable)")
+expect(get("mpCatalog/current", teacher_token), False, "emergency stop blocks catalog root for teachers")
+expect(get("mpCatalog/current", admin_token), True, "administrator reads catalog root during stop")
 expect(get(f"mpUnits/{H}", admin_token), True, "administrator reads question bodies during stop")
 expect(pause(admin_token, admin_uid, False), True, "lift stop after delivery check")
 

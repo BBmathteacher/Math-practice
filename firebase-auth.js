@@ -206,6 +206,8 @@
   document.getElementById("auth-signup").addEventListener("click", () => setMode(mode === "login" ? "signup" : "login"));
   document.getElementById("auth-close").addEventListener("click", () => dialog.close());
   document.getElementById("auth-logout")?.addEventListener("click", async () => {
+    // Unsent answers are sent first; if some remain the student decides (they stay on this device).
+    if (window.mathPracticeBeforeLogout && !(await window.mathPracticeBeforeLogout())) return;
     window.MathPracticeHistoryCache?.clearAll();window.MathPracticeQuestionSource?.clear();
     if (auth) await auth.signOut();
     location.reload();

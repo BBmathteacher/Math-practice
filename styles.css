@@ -219,3 +219,7 @@ body:has(#auth-logout[hidden]) .topbar:has(#auth-logout){display:none!important}
 .account-table{width:100%;border-collapse:collapse;font-size:14px}
 .account-table th,.account-table td{padding:6px 8px;border-bottom:1px solid #dce5ef;text-align:left}
 .account-learning{overflow-x:auto}
+/* Unsent learning records (device queue) */
+/* The top bar is dark navy (#142c50): light amber and light red keep enough contrast. */
+#save-status[data-state="pending"]{color:#ffd58a}
+#save-status[data-state="error"]{color:#ffb3a8;font-weight:700}

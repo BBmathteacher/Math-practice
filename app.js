@@ -17,6 +17,19 @@
   let bank, practiceVersion = 0, staffInventoryLoaded = false, staffQuestionRequest, staffHistoryLoaded = false;
   const studentHistory = new Map();
   let historyCursor = null, historyInitialized = false, historyIndexAvailable = true;
+  // Unsent answers of the signed-in student (attempt-outbox.js); one queue per account on this device.
+  let outbox = null;
+  const stampOf = ms => firebase.firestore.Timestamp.fromMillis(ms);
+  const byTime = (a,b) => window.MathPracticeOutbox.byAnswerTime(a,b);
+  function refreshHistory() { data.history = [...studentHistory.values()].sort(byTime); }
+  // Answers still in the device queue are shown and used by every feature at once, marked as unsent.
+  function mergePending() {
+    if (!outbox) return;
+    for (const row of outbox.rows()) if (!studentHistory.has(row.id) || studentHistory.get(row.id).pending) {
+      studentHistory.set(row.id, {...row, createdAt: stampOf(row.answeredAt), localTime: true,
+        questionText: row.problemNumber || row.questionId || ""});
+    }
+  }
 
   // Overlap when resuming from the on-device cache, so records committed around the boundary are not missed.
   const HISTORY_OVERLAP_MS = 5 * 60 * 1000;
@@ -31,7 +44,8 @@
     historyInitialized = true;
   }
   function persistHistory() {
-    if (cloudRole === "student" && cloudUser) window.MathPracticeHistoryCache?.save(cloudUser.uid, [...studentHistory.values()]);
+    if (cloudRole === "student" && cloudUser) window.MathPracticeHistoryCache?.save(cloudUser.uid,
+      [...studentHistory.values()].filter(row => !row.pending && !row.localTime));
   }
   async function historySnapshot(db, staff) {
     const attempts = db.collection("mathPracticeAttempts");
@@ -77,7 +91,8 @@
         }
         return previews.get(id);
       }
-      const history = historyDocs.map(d => { const a=d.data(); return { ...a, subunit:reviewedUnit(a,a.subunit), id:d.id, questionText:a.questionText || (staff ? questionPreview(a.questionId) : a.problemNumber || a.questionId || "") }; });
+      // A record holds one answer (legacy) or up to five (v: 2); features work on per-answer rows.
+      const history = historyDocs.flatMap(d => window.MathPracticeOutbox.expand(d.id, d.data())).map(a => ({ ...a, subunit:reviewedUnit(a,a.subunit), questionText:a.questionText || (staff ? questionPreview(a.questionId) : a.problemNumber || a.questionId || "") }));
       if (!staff) {
         for (const item of history) {
           const millis = item.createdAt?.toMillis?.();
@@ -86,15 +101,19 @@
         }
         historyInitialized = true;
         persistHistory();
+        // Batches whose acknowledgement was lost but which the server holds leave the queue here.
+        outbox?.reconcile(new Set(history.map(row => row.id)));
+        mergePending();
       }
       data.history = staff ? history : [...studentHistory.values()];
-      data.history.sort((a,b)=>(a.createdAt?.toMillis?.()||0)-(b.createdAt?.toMillis?.()||0)); cloudReady = true;
+      data.history.sort(byTime); cloudReady = true;
       if (cloudRole === "student") renderStudent();
       else renderTeacher();
       if (["teacher","admin"].includes(cloudRole)) setCloudStatus("ログイン中 · "+(cloudRole==="admin"?"管理者":"教員"));
       if (!staff) $("retry-catalog").hidden = catalog !== null;
       else $("retry-catalog").hidden = true;
       if (!staff) setCloudStatus(catalog === null ? catalogError() : "生徒としてログイン中");
+      if (!staff && outbox?.count()) syncAnswers({all:true});
     } catch (e) { if (current !== loadVersion) return; console.error("Firestore load failed",e); setCloudStatus("Firebase接続済み・データ権限を確認"); }
   }
   // Weekly challenge destinations: the teacher's own classes, or every active class for an administrator.
@@ -129,7 +148,7 @@
   const richHTML = (q, text) => isMath(q) ? window.MathPracticeMath.render(text, q.mathFormat) : escapeHTML(text);
   const plainText = (q, text) => isMath(q) ? window.MathPracticeMath.plain(text, q.mathFormat) : String(text ?? "");
   function show(view) {
-    if (view !== "practice-view") { pendingAnswer = null; practiceVersion++; }
+    if (view !== "practice-view") { pendingAnswer = null; practiceVersion++; if (outbox?.count()) syncAnswers({all:true}); }
     ["welcome-view","student-view","teacher-view","teacher-home-view","practice-view"].forEach(id => $(id).classList.toggle("hidden", id !== view));
     window.scrollTo({ top: 0, behavior: view === "practice-view" || matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
   }
@@ -157,7 +176,7 @@
       const count = publishedQuestions(m.id).length;
       return '<article class="material-card"><span class="material-tag">' + escapeHTML(m.unit) + '</span><h3>' + escapeHTML(m.title) + '</h3><p>公開問題 ' + count + '問</p><button class="primary-button" data-start="' + escapeHTML(m.id) + '" ' + (count ? "" : "disabled") + '>演習を始める →</button></article>';
     }).join("") : '<div class="panel empty-state">現在公開されている教材はありません。</div>';
-    $("student-history").innerHTML = data.history.length ? [...data.history].reverse().slice(0, 10).map(h => '<div class="history-row"><div><strong>' + escapeHTML(h.materialTitle) + '</strong><small>' + escapeHTML(h.date) + ' · ' + escapeHTML(h.questionText.slice(0, 42)) + '</small></div><span class="' + (h.correct ? "good" : "bad") + '">' + (h.correct ? "正解" : "不正解") + '</span></div>').join("") : "まだ学習記録がありません。教材を選んで演習を始めましょう。";
+    $("student-history").innerHTML = data.history.length ? [...data.history].reverse().slice(0, 10).map(h => '<div class="history-row"><div><strong>' + escapeHTML(h.materialTitle) + '</strong><small>' + escapeHTML(h.date) + ' · ' + escapeHTML(h.questionText.slice(0, 42)) + (h.pending ? ' · 未送信' : '') + '</small></div><span class="' + (h.correct ? "good" : "bad") + '">' + (h.correct ? "正解" : "不正解") + '</span></div>').join("") : "まだ学習記録がありません。教材を選んで演習を始めましょう。";
   }
   function renderTeacher() {
     for(const [id,count] of [["overview-materials",data.materials.length],["overview-questions",data.questions.length],["overview-published",data.questions.filter(q=>q.published===true).length]]){
@@ -230,44 +249,50 @@
     const choices = $("question-choices").querySelectorAll("button");
     answerButton.disabled = true;
     choices.forEach(button => { button.disabled = true; });
-    message.textContent = "回答を保存しています。";
     const current = session;
     const retry = Boolean(pendingAnswer);
     const attempt = pendingAnswer ??= {
       id: crypto.randomUUID(), record: {
-        uid: cloudUser.uid, classId: window.mathPracticeProfile?.classId || "", studentEmail: cloudUser.email || "", date: today(),
-        materialId: activeMaterial.id, materialTitle: activeMaterial.title, questionId: q.id,
+        id: "", date: today(),
+        materialId: activeMaterial.id, materialTitle: activeMaterial.title || "", questionId: q.id,
         subject: q.subject || "数学A", chapter: q.chapter || "場合の数と確率",
         section: q.section || "未分類", subunit: q.subunit || "未分類",
         problemNumber: q.problemNumber || "", kind: q.kind || "未分類",
         correct, selected: selectedChoice, practiceMode: reviewMode, reviewKey: reviewTags.get(q.id) || "",
-        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        answeredAt: Date.now()
       }
     };
     const {id, record} = attempt;
-    try {
-      const confirmed = await window.MathPracticeAnswerSave.save(
-        cloud().collection("mathPracticeAttempts").doc(id), record, {
-          retry,
-          isCurrent: () => current === session,
-        }
-      );
-      if (current !== session) return;
-      const savedRow = {...confirmed, id, questionText: plainText(q, q.text)};
-      studentHistory.set(id, savedRow);
-      persistHistory();
-      data.history = [...studentHistory.values()].sort((a,b) =>
-        (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0));
-      setCloudStatus("Firebase保存済み");
-      if (pendingAnswer !== attempt && !$("student-view").classList.contains("hidden")) renderStudent();
-    } catch {
-      if (current !== session || pendingAnswer !== attempt) return;
-      answered = false;
-      message.textContent = "保存を確認できませんでした。同じ回答の保存を再試行できます。";
-      answerButton.disabled = false;
-      setCloudStatus("同期エラー");
-      return;
+    record.id = id;
+    if (!retry) {
+      // Stored on the device first (survives a reload or a forced close), then sent five at a time.
+      try { outbox.add(record); }
+      catch {
+        if (pendingAnswer === attempt) pendingAnswer = null;
+        answered = false;
+        message.textContent = "回答を記録できませんでした。未送信の記録が多すぎるか、端末の保存領域が不足しています。通信できる場所で開き直してください。";
+        answerButton.disabled = false;
+        choices.forEach(button => { button.disabled = false; });
+        return;
+      }
+      studentHistory.set(id, {...record, uid: cloudUser.uid, pending: true, localTime: true,
+        createdAt: stampOf(record.answeredAt), questionText: plainText(q, q.text)});
+      refreshHistory();
     }
+    if (!outbox.durable) {
+      // This browser cannot keep data (for example a private window with storage blocked): the answer
+      // would be lost on closing, so the explanation waits for the server as before.
+      message.textContent = "この端末には記録を残せないため、送信しています。";
+      await syncAnswers({all:true});
+      if (current !== session || pendingAnswer !== attempt) return;
+      if (outbox.rows().some(row => row.id === id)) {
+        answered = false;
+        message.textContent = "送信できませんでした。通信を確認して、もう一度「解答する」を押してください。";
+        answerButton.disabled = false;
+        return;
+      }
+    } else if (outbox.count() >= window.MathPracticeOutbox.BATCH_SIZE) syncAnswers();
+    else syncState();
     if (pendingAnswer !== attempt) return;
     const result = correct ? "正解！" : "もう一歩。正解は " + "ABCD"[q.answer] + " です。";
     feedback.className = "feedback " + (correct ? "correct" : "incorrect");
@@ -285,6 +310,58 @@
     $("next-question").classList.remove("hidden");
   }
 
+  // Sends queued answers (five per record; everything when `all`). Never throws.
+  let lastSyncError = null;
+  async function syncAnswers({all = false} = {}) {
+    const queue = outbox, current = session;
+    if (!queue || !cloudUser || cloudRole !== "student" || !cloud()) return {confirmed: [], pending: queue?.count() || 0};
+    let result;
+    try {
+      result = await queue.flush({db: cloud(), classId: window.mathPracticeProfile?.classId || "",
+        studentEmail: cloudUser.email || "", serverTimestamp: () => firebase.firestore.FieldValue.serverTimestamp(),
+        isCurrent: () => current === session && outbox === queue}, {all});
+    } catch { result = {confirmed: [], error: "network", pending: queue.count()}; }
+    if (current !== session || outbox !== queue) return result;
+    for (const row of result.confirmed) {
+      const shown = studentHistory.get(row.id);
+      if (shown) studentHistory.set(row.id, {...shown, pending: false, batchId: row.batchId});
+    }
+    if (result.confirmed.length) refreshHistory();
+    lastSyncError = result.error;
+    syncState();
+    if (result.confirmed.length && !$("student-view").classList.contains("hidden")) renderStudent();
+    return result;
+  }
+  // Tells the student whether every answer is on the server, and what happens to the rest.
+  function syncState() {
+    if (cloudRole !== "student" || !outbox) return;
+    const n = outbox.count(), el = $("save-status");
+    if (!n) { setCloudStatus("学習記録はすべて保存済み"); return; }
+    const text = lastSyncError === "denied" ? "未送信 "+n+"問：保存が許可されていません（利用停止・緊急停止中など）。この端末に残し、利用再開後に送信します。"
+      : lastSyncError ? "未送信 "+n+"問：通信できません。この端末に保存済みで、接続後に自動で再送します。"
+      : "未送信 "+n+"問（この端末に保存済み・5問ごとに送信）";
+    if (el) { el.textContent = text; el.dataset.state = lastSyncError ? "error" : "pending"; }
+  }
+  // Logout: try to send first; if answers remain, say what happens to them and let the student decide.
+  window.mathPracticeBeforeLogout = async () => {
+    if (!outbox?.count()) return true;
+    await syncAnswers({all:true});
+    const n = outbox?.count() || 0;
+    if (!n) return true;
+    return confirm("サーバーに保存されていない学習記録が "+n+" 問あります。\n\n"
+      + "通信できる場所でもう一度ログアウトを押すと、送信してからログアウトします。\n"
+      + "このままログアウトすると、記録はこの端末に残り、次に同じアカウントでこの端末からログインしたときに送信されます。"
+      + "その前にこの端末のブラウザデータを消すと失われます。\n\nこのままログアウトしますか？");
+  };
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") syncAnswers({all:true}); });
+  window.addEventListener("pagehide", () => syncAnswers({all:true}));
+  window.addEventListener("online", () => syncAnswers({all:true}));
+  // Retry in the background; during practice only full batches are sent.
+  setInterval(() => {
+    if (!outbox?.count()) return;
+    syncAnswers({all: $("practice-view").classList.contains("hidden")});
+  }, 60000);
+
   window.addEventListener("mathpractice-access-revoked", () => {
     session++;
     loadVersion++;
@@ -293,6 +370,8 @@
     bank = null;
     activeQuestions = [];
     activeMaterial = pendingAnswer = null;
+    outbox = null; // unsent answers stay on this device and are sent once access is restored
+    window.MathPracticeQuestionSource?.clear(); // no question bodies stay on a suspended device
     studentHistory.clear();
     data = {materials:[],questions:[],history:[]};
     resetStaffPages();
@@ -321,6 +400,8 @@
     }
     cloudUser = e.detail.user;
     cloudRole = role;
+    lastSyncError = null;
+    outbox = role === "student" ? window.MathPracticeOutbox.open(cloudUser.uid) : null;
     // Question bodies come from Firestore (approved users only, cached on the device by content hash).
     // A static directory is used only when a page explicitly opts in, e.g. for local tests with synthetic data.
     const staticBank = document.querySelector('meta[name="math-practice-catalog"]')?.content;
@@ -402,7 +483,12 @@
       return row;
     });
   const staffAttemptPage = staffPage($("staff-attempt-page"),"uid","mathPracticeAttempts",
-    (id,a) => [a.date,a.materialTitle,a.correct?"正解":"不正解"].filter(Boolean).join(" · "));
+    (id,a) => {
+      const rows = window.MathPracticeOutbox.expand(id,a);
+      if (rows.length === 1 && !a.answers) return [a.date,a.materialTitle,a.correct?"正解":"不正解"].filter(Boolean).join(" · ");
+      return [a.date,rows.length+"問まとめ","正解 "+rows.filter(r=>r.correct).length+"問",
+        [...new Set(rows.map(r=>r.materialTitle).filter(Boolean))].join("・")].filter(Boolean).join(" · ");
+    });
   function resetStaffPages() {
     staffQuestionPage();
     staffAttemptPage();
@@ -416,11 +502,11 @@
     try {
       const snapshot = await cloud().collection("mathPracticeAttempts").get({source:"server"});
       if (current !== session) return;
-      data.history = snapshot.docs.map(doc => {
-        const row = doc.data(), q = data.questions.find(q=>q.id===row.questionId);
-        return {...row,id:doc.id,subunit:reviewedUnit(row,row.subunit),
+      data.history = snapshot.docs.flatMap(doc => window.MathPracticeOutbox.expand(doc.id, doc.data())).map(row => {
+        const q = data.questions.find(q=>q.id===row.questionId);
+        return {...row,subunit:reviewedUnit(row,row.subunit),
           questionText:row.questionText || (q ? plainText(q,q.text) : row.questionId || "")};
-      }).sort((a,b)=>(a.createdAt?.toMillis?.()||0)-(b.createdAt?.toMillis?.()||0));
+      }).sort(byTime);
       staffHistoryLoaded = true;
       renderTeacher();
     } catch {

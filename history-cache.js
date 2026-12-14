@@ -5,7 +5,7 @@
   const PREFIX = "mp-history-v1:";
   const MAX_ROWS = 20000;
   const FIELDS = ["uid","classId","date","materialId","materialTitle","questionId","subject","chapter","section",
-    "subunit","problemNumber","kind","correct","selected","practiceMode","reviewKey"];
+    "subunit","problemNumber","kind","correct","selected","practiceMode","reviewKey","answeredAt","batchId"];
   const millisOf = row => row?.createdAt?.toMillis?.() ?? (Number.isFinite(row?.createdAtMillis) ? row.createdAtMillis : NaN);
   const stamp = ms => ({toMillis: () => ms, seconds: Math.floor(ms / 1000), nanoseconds: (ms % 1000) * 1e6});
 
@@ -47,7 +47,11 @@
   function clearAll(store) {
     const s = storage(store);
     if (!s) return;
-    for (let i = s.length - 1; i >= 0; i--) { const k = s.key(i); if (k && k.startsWith(PREFIX)) s.removeItem(k); }
+    // Also the teachers' class summaries (class-records.js).
+    for (let i = s.length - 1; i >= 0; i--) {
+      const k = s.key(i);
+      if (k && (k.startsWith(PREFIX) || k.startsWith("mp-class-records-v1:"))) s.removeItem(k);
+    }
   }
   const api = {load, save, clearAll, PREFIX};
   root.MathPracticeHistoryCache = api;

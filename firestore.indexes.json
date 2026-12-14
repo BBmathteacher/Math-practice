@@ -27,6 +27,20 @@
           "order": "ASCENDING"
         }
       ]
+    },
+    {
+      "collectionGroup": "mathPracticeAttempts",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "classId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "ASCENDING"
+        }
+      ]
     }
   ],
   "fieldOverrides": [
@@ -138,6 +152,26 @@
     {
       "collectionGroup": "mathPracticeAttempts",
       "fieldPath": "reviewKey",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "mathPracticeAttempts",
+      "fieldPath": "v",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "mathPracticeAttempts",
+      "fieldPath": "n",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "mathPracticeAttempts",
+      "fieldPath": "ids",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "mathPracticeAttempts",
+      "fieldPath": "answers",
       "indexes": []
     },
     {
