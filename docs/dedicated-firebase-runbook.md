@@ -39,6 +39,8 @@ npx -y firebase-tools@15 deploy --only firestore:rules --project pc-challenge-72
 ```
 
 - 適用されるRules：`firestore.math-practice.rules`（全文はこのファイル）。索引と除外設定：`firestore.indexes.json`。
+- 2026-12-14 版で追加：索引 `mathPracticeAttempts (classId ↑, createdAt ↑)`（教員画面の差分取得）と、まとめ記録の `v`・`n`・`ids`・`answers` を索引から外す設定。**必ず 索引 → Rules → アプリ の順に適用します。** 新しいアプリは5問まとめの記録（v:2）を書くため、先に Rules が必要です。旧アプリの1問1文書の記録も、新しい Rules で引き続き保存できます。
+- 同じ版から、問題の目次（`mpCatalog`・`mpCatalogPages`）を読めるのは、承認済みの生徒と教職員だけです（停止中・緊急停止中は読めません。緊急停止中も管理者は読めます）。
 - 戻す場合（全面遮断へ）：`npx -y firebase-tools@15 deploy --only firestore:rules --config firebase.lockdown.json --project pc-challenge-7245a`
 - Console の「ルール」画面の履歴からも直前の版に戻せます。
 
@@ -129,6 +131,8 @@ UIDの対応付け：生徒が専用プロジェクトで申請・承認され�
 6. 公開：同じコマンドに `--apply`。書き込み後に全件を読み戻して照合し、最後に公開中の版を切り替える。
 7. 確認：`node scripts/publish-bank.cjs --project pc-challenge-7245a --status`（公開中の版と件数）
 8. 戻す：`--rollback 2026.12.20-1`（dry-run）→ `--rollback 2026.12.20-1 --apply`。公開済みのファイルは削除されない。
+
+1単元だけで試験運用する手順は `docs/unit-trial-release-2026-12-14.md` にあります（BB QUANTUM の単元別エクスポートを `--from-unit-bank` で取り込みます）。
 
 **正式運用開始時の順序**
 

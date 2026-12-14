@@ -5,7 +5,7 @@
   "version": "2.0.0-rc（開発版・専用Firebase）",
   "stage": "検証待ち",
   "publicUrl": "https://bbmathteacher.github.io/Math-practice/",
-  "updatedAt": "2026-12-14T23:00:00+09:00",
+  "updatedAt": "2026-12-15T09:00:00+09:00",
   "features": [
     {
       "id": "auth-roles",
@@ -173,7 +173,7 @@
       "implemented": true,
       "verified": true,
       "released": false,
-      "evidence": "tests/question-release.test.cjs 4/4、tests/admin-scripts.e2e.cjs 39/39（エミュレータ）。本番の問題一覧・台帳との照合は未実施"
+      "evidence": "tests/question-release.test.cjs 6/6（QUANTUM 単元別エクスポートの取込2件を含む）、tests/admin-scripts.e2e.cjs 39/39（エミュレータ）。本番の問題一覧・台帳との照合は未実施。教員承認済みは0問"
     },
     {
       "id": "auth-delivery",
@@ -181,7 +181,7 @@
       "implemented": true,
       "verified": true,
       "released": false,
-      "evidence": "account-access.py 108/108、accounts-browser.e2e.cjs 79/79、tests/question-source.test.cjs 3/3。本番未適用"
+      "evidence": "account-access.py 148/148、accounts-browser.e2e.cjs 95/95、tests/question-source.test.cjs 4/4（停止後は端末キャッシュも使えず消去）。本番未適用"
     },
     {
       "id": "hierarchy-catalog",
@@ -214,6 +214,30 @@
       "verified": true,
       "released": false,
       "evidence": "tests/public-repo-guard.cjs。旧体験版ファイル2件を削除"
+    },
+    {
+      "id": "answer-queue",
+      "title": "解答の送信待ちキュー（端末保存・5問まとめ送信・再送・二重保存防止）",
+      "implemented": true,
+      "verified": true,
+      "released": false,
+      "evidence": "tests/attempt-outbox.test.cjs 12/12、account-access.py 148/148、accounts-browser.e2e.cjs 95/95（5問で読み取り0・書き込み1）、tests/load/load-batch-100.cjs（19,000回答で欠損・重複0）。エミュレータのみ（docs/answer-queue-2026-12-14.md）"
+    },
+    {
+      "id": "class-records-cache",
+      "title": "教員のクラス学習状況の端末保存と差分取得",
+      "implemented": true,
+      "verified": true,
+      "released": false,
+      "evidence": "tests/class-records.test.cjs 4/4、accounts-browser.e2e.cjs（2回目は差分・1クエリ）。エミュレータのみ"
+    },
+    {
+      "id": "monthly-checkpoint",
+      "title": "学習記録の月次集約の計算（苦手克服・間隔反復と一致、書き込みなし）",
+      "implemented": true,
+      "verified": true,
+      "released": false,
+      "evidence": "tests/learning-monthly.test.cjs 5/5（全件計算との一致、変異4件を検出）。保存先・切り替えは未実装、元データ削除は未承認"
     }
   ],
   "tasks": [
@@ -267,20 +291,20 @@
     },
     {
       "id": "reads-reduction",
-      "title": "読み取り削減案A〜D（保存確認の廃止・まとめ送信・記録の統合・教員表示のキャッシュ）の判断と実装",
-      "status": "未着手",
+      "title": "読み取り削減案A〜D（採用・実装済み。本番の使用量で推計を照合）",
+      "status": "検証待ち",
       "priority": "高"
     },
     {
       "id": "monthly-aggregate",
-      "title": "古い学習記録の月次集約（元データは削除しない）",
-      "status": "未着手",
+      "title": "古い学習記録の月次集約（計算は実装済み。保存先・切り替え・元データの扱いは未承認）",
+      "status": "開発中",
       "priority": "中"
     },
     {
       "id": "trial-history",
-      "title": "旧体験版の問題ファイルが公開リポジトリの履歴に残る件の判断",
-      "status": "未着手",
+      "title": "旧体験版ファイルの履歴の書き換え（調査済み・保留。docs/trial-banks-2026-12-14.md §5）",
+      "status": "保留",
       "priority": "中"
     },
     {
@@ -297,7 +321,19 @@
     },
     {
       "id": "storage-plan",
-      "title": "学習記録の容量対策（月次集約・記録の統合、またはBlaze判断）",
+      "title": "学習記録の容量対策（改修後も30問/日・100人で3年目に1 GiB 超の推計。月次集約の保存・アーカイブ、またはBlaze判断）",
+      "status": "未着手",
+      "priority": "中"
+    },
+    {
+      "id": "unit-trial",
+      "title": "1単元の試験運用（QUANTUM で設計確認・評価・教員承認 → 取込 → 公開。docs/unit-trial-release-2026-12-14.md）",
+      "status": "保留",
+      "priority": "高"
+    },
+    {
+      "id": "math2-duplicates",
+      "title": "数学Ⅱ 内容重複22組と QUANTUM「同値重複0」の食い違いを QUANTUM 側で確認",
       "status": "未着手",
       "priority": "中"
     }
@@ -320,11 +356,11 @@
     }
   ],
   "tests": {
-    "lastRunAt": "2026-12-14T23:00:00+09:00",
-    "passed": 266,
+    "lastRunAt": "2026-12-15T09:00:00+09:00",
+    "passed": 345,
     "failed": 0,
     "skipped": 0,
-    "source": "単体40（node --test）、Rules 108（account-access.py）＋役割行列（final-access.py）、ブラウザ79（accounts-browser.e2e.cjs）、管理スクリプト39。すべてエミュレータ。配信時間 docs/delivery-timing-2026-12-14.json、読み取りモデル docs/read-model-2026-12-14.json"
+    "source": "単体63（node --test）＋learning-migration、Rules 148（account-access.py）＋役割行列（final-access.py）、ブラウザ95（accounts-browser.e2e.cjs）、管理スクリプト39。すべてエミュレータ。負荷 docs/load-test-batch-2026-12-14.json、推計 docs/read-model-2026-12-14.json"
   },
   "deploy": {
     "status": "success",
@@ -356,12 +392,12 @@
     {
       "app": "BB QUANTUM",
       "status": "implemented",
-      "kind": "承認済み単元別JSON（schemaVersion 2）を question-bank/ に配置して配信"
+      "kind": "単元別エクスポート（unit-bank、schemaVersion 2）を --from-unit-bank で取り込み、Firestore に公開。承認済みは現在0問"
     }
   ],
   "resources": {
     "firebaseProject": "pc-challenge-7245a",
-    "notes": "専用プロジェクト（Spark）。本番の読み書き・容量は未取得（null）。推計：現行設計で1人30問/日 約23,700読み取り/日、100問/日 約72,700（無料枠超過）。削減案A＋B＋C＋Dで100問/日 約8,500（docs/firestore-reads-2026-12-14.md）。共有プロジェクト bb-education-cf310 は main の公開版が使用中"
+    "notes": "専用プロジェクト（Spark）。本番の読み書き・容量は未取得（null）。推計（100人・教員1人）：改修後の読み取り/日 30問 約5,440・100問 約11,040（改修前 23,734・72,734）、書き込み/日 30問 700・100問 2,100。容量は30問/日で3年 約1.05 GiB（docs/answer-queue-2026-12-14.md）。共有プロジェクト bb-education-cf310 は main の公開版が使用中"
   },
   "handover": "HANDOVER.md"
 }
