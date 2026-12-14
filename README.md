@@ -15,23 +15,10 @@ BB Education の数学演習プラットフォーム。
 
 ## Firebase
 
-Uses the BB Education Firebase project `bb-education-cf310` and the Math Practice web app configuration.
+Math Practiceは専用Firebaseプロジェクトを使用します。Webアプリ設定は Firebase Console の登録済みWebアプリから取得し、`firebase-config.js` に設定します。`firebase-target.js` が接続先を検証します。
 
-### Firestore collections
-
-- `users/{uid}` — account profile; role is `student` or `teacher`
-- `mathPracticeMaterials/{materialId}` — learning materials
-- `mathPracticeQuestions/{questionId}` — question bank
-- `mathPracticeAttempts/{attemptId}` — student attempts
-
-### Required console setup
-
-1. Confirm Email/Password is enabled in Firebase Authentication.
-2. Publish the repository's `firestore.rules` to the project's default Firestore database.
-3. Create teacher accounts in Authentication.
-4. For each teacher account, create `users/{uid}` with `role: "teacher"` in Firestore. Students self-register and receive `role: "student"`.
-
-The app cannot publish Firestore rules to the Firebase project automatically. Until the rules are published, cloud reads/writes may be denied.
+- [専用Firestore Rulesの候補](firestore.math-practice.rules)
+- [アプリとFirestoreの権限判定](docs/math-practice-access.md)
 
 ## Files
 
@@ -40,7 +27,7 @@ The app cannot publish Firestore rules to the Firebase project automatically. Un
 - `app.js` — practice flow and Firestore data sync
 - `firebase-config.js` — Math Practice Firebase web configuration
 - `firebase-auth.js` — authentication and role checks
-- `firestore.rules` — initial Firestore security rules
+- `firestore.math-practice.rules` — 専用Firestore用の候補Rules
 
 ## Current limitations
 
@@ -52,7 +39,7 @@ PDF import and the question-generation/verification engine are not yet connected
 2. Import the verified Math A "場合の数と確率" question data from the question-generation engine.
 3. Add original-question / generated-variant modes.
 4. Add weak-area review and spaced repetition.
-5. Add class-level learning analytics and BB Education roster integration.
+5. Add class-level learning analytics after access boundaries are approved.
 
 ## 複数教材・数学Ⅱ（開発版 1.0.0）
 

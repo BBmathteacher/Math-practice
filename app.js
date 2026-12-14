@@ -347,9 +347,75 @@
   function resetStaffPages() {
     staffQuestionPage();
     staffAttemptPage();
+    resetAccessPage();
     $("staff-attempt-page").reset();
     $("staff-question-page").reset();
   }
+  const accessForm = $("staff-access-page");
+  const accessSelect = accessForm.elements.accessStatus;
+  const accessSave = accessForm.querySelector("[data-save-access]");
+  const accessLookup = accessForm.querySelector('button[type="submit"]');
+  const accessMessage = accessForm.querySelector("[role=status]");
+  const statusNames = {pending:"承認待ち",approved:"利用可",suspended:"利用停止"};
+  let accessSelection, accessVersion = 0;
+  function resetAccessPage() {
+    accessVersion++;
+    accessForm.reset();
+    accessMessage.textContent = "";
+    accessLookup.disabled = false;
+    accessSelect.disabled = accessSave.disabled = true;
+    accessSelection = null;
+  }
+  accessForm.elements.uid.oninput = () => {
+    const uid = accessForm.elements.uid.value;
+    resetAccessPage();
+    accessForm.elements.uid.value = uid;
+  };
+  accessForm.onsubmit = async event => {
+    event.preventDefault();
+    if (!cloudReady || !["teacher","admin"].includes(cloudRole)) return;
+    const uid = accessForm.elements.uid.value.trim(), version = ++accessVersion;
+    if (!uid || uid.includes("/")) return;
+    accessLookup.disabled = accessSelect.disabled = accessSave.disabled = true;
+    accessSelection = null;
+    try {
+      const ref = cloud().collection("mpAccess").doc(uid);
+      const snapshot = await ref.get({source:"server"});
+      const student = snapshot.data();
+      if (version !== accessVersion) return;
+      if (student?.role !== "student" || !Object.hasOwn(statusNames,student.status)) {
+        accessMessage.textContent = "対象の生徒情報を確認できませんでした。";
+        return;
+      }
+      accessSelection = {ref,status:student.status};
+      accessSelect.value = student.status;
+      accessMessage.textContent = "現在は「"+statusNames[student.status]+"」です。";
+      accessSelect.disabled = accessSave.disabled = false;
+    } catch {
+      if (version === accessVersion) accessMessage.textContent = "生徒情報を照会できません。担当・権限・接続を確認してください。";
+    } finally {
+      if (version === accessVersion) accessLookup.disabled = false;
+    }
+  };
+  accessSave.onclick = async () => {
+    if (!cloudReady || !["teacher","admin"].includes(cloudRole) || !accessSelection) return;
+    const {ref,status} = accessSelection, target = accessSelect.value, version = ++accessVersion;
+    if (status === target || !Object.hasOwn(statusNames,target)) return;
+    accessLookup.disabled = accessSelect.disabled = accessSave.disabled = true;
+    accessSelection = null;
+    try {
+      await cloud().runTransaction(async transaction => {
+        const snapshot = await transaction.get(ref);
+        if (version !== accessVersion || snapshot.data()?.status !== status) throw new Error("Status changed");
+        transaction.update(ref,{status:target});
+      });
+      if (version === accessVersion) accessMessage.textContent = "「"+statusNames[target]+"」に更新しました。";
+    } catch {
+      if (version === accessVersion) accessMessage.textContent = "更新できませんでした。現在の状態を再照会してください。";
+    } finally {
+      if (version === accessVersion) accessLookup.disabled = false;
+    }
+  };
   $("load-staff-history").onclick = async event => {
     if (!cloudReady || cloudRole !== "admin") return;
     const current = session, button = event.currentTarget;

@@ -10,7 +10,8 @@ service cloud.firestore {
     function approved(roles) {
       return request.auth != null && account().status == 'approved' && account().role in roles;
     }
-    function student() { return approved(['student']) && request.auth.token.firebase.sign_in_provider == 'password'; }
+    function studentProvider() { return request.auth.token.firebase.sign_in_provider in ['google.com','password']; }
+    function student() { return approved(['student']) && studentProvider(); }
     function staff() { return approved(['teacher', 'admin']); }
     function admin() { return approved(['admin']); }
     function visible() { return student() && resource.data.published == true; }
@@ -20,14 +21,18 @@ service cloud.firestore {
     // This candidate is a complete policy for a dedicated test database.
     // Do not replace the shared policy with this file.
     match /mpAccess/{uid} {
-      allow get: if own(uid) || admin();
+      function reviewer() {
+        return approved(['teacher']) && resource.data.role == 'student'
+          && resource.data.get('reviewerUid', '') == request.auth.uid;
+      }
+      allow get: if own(uid) || admin() || reviewer();
       allow list: if admin();
       allow create: if own(uid)
         && request.resource.data.keys().hasOnly(['role', 'status', 'createdAt'])
         && request.resource.data.role == 'student'
         && request.resource.data.status == 'pending'
-        && request.auth.token.firebase.sign_in_provider == 'password' && fresh();
-      allow update: if admin() && resource.data.role == 'student'
+        && studentProvider() && fresh();
+      allow update: if (admin() || reviewer()) && resource.data.role == 'student'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
         && request.resource.data.status in ['pending', 'approved', 'suspended'];
     }

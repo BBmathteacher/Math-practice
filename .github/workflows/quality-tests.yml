@@ -12,8 +12,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - run: node --check app.js && node --check firebase-auth.js
-      - run: node --test tests/unit.test.js tests/question-bank.test.cjs tests/answer-save.test.cjs tests/question-catalog.test.cjs
+      - run: node --check app.js && node --check firebase-auth.js && node --check firebase-target.js
+      - run: node --test tests/unit.test.js tests/question-bank.test.cjs tests/answer-save.test.cjs tests/question-catalog.test.cjs tests/firebase-target.test.cjs
       - run: node learning-migration.test.cjs
   access-policy:
     runs-on: ubuntu-latest

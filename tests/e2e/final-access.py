@@ -1,6 +1,7 @@
 """Authorization matrix against the isolated demo emulator on ports 8288 and 9298."""
 import json
 from urllib.request import Request, urlopen
+from urllib.parse import urlencode
 from urllib.error import HTTPError
 from uuid import uuid4
 
@@ -135,4 +136,24 @@ expect(write(f"mpAccess/{uid}", actors["admin"][1], {"status": "approved"}, mask
 expect(call(db + "/mathPracticeMaterials/" + tag, token)[0], True, "new approval applies with same token")
 expect(write(f"mpAccess/{uid}", actors["admin"][1], {"status": "suspended"}, mask=["status"]), True, "suspend student")
 expect(call(db + "/mathPracticeMaterials/" + tag, token)[0], False, "suspension applies with same token")
-print(json.dumps({"matrix": expected, "extraChecks": 11}))
+# Auth Emulator produces a Google provider session from this synthetic identity.
+google_email = f"{uuid4()}@example.invalid"
+status, google = call(auth.replace("signUp","signInWithIdp"), method="POST", body={
+    "requestUri":"http://localhost",
+    "postBody":urlencode({"providerId":"google.com","id_token":json.dumps({
+        "sub":str(uuid4()),"email":google_email,"email_verified":True
+    })})
+})
+assert status == 200, status
+google_uid, google_token = google["localId"], google["idToken"]
+expect(write(f"mpAccess/{google_uid}", google_token, {"role":"student","status":"pending"}, True), True, "Google registration")
+expect(write(f"mpAccess/{google_uid}", google_token, {"status":"approved"}, mask=["status"]), False, "Google cannot self-approve")
+expect(write(f"mpAccess/{google_uid}", actors["approved_teacher"][1], {"status":"approved"}, mask=["status"]), False, "unassigned teacher denied")
+seed("mpAccess/"+google_uid, encode({"role":"student","status":"pending","reviewerUid":teacher}))
+expect(write(f"mpAccess/{google_uid}", actors["approved_teacher"][1], {"role":"admin"}, mask=["role"]), False, "assigned teacher cannot change role")
+expect(write(f"mpAccess/{google_uid}", actors["approved_teacher"][1], {"reviewerUid":"other"}, mask=["reviewerUid"]), False, "assigned teacher cannot change delegation")
+for state, allowed in (("approved",True), ("suspended",False), ("approved",True)):
+    expect(write(f"mpAccess/{google_uid}", actors["approved_teacher"][1], {"status":state}, mask=["status"]), True, "assigned teacher "+state)
+    expect(call(db + "/mathPracticeMaterials/" + tag, google_token)[0], allowed, "Google student "+state)
+expect(call(db + "/rankings/fixture", google_token)[0], False, "legacy rankings closed by default")
+print(json.dumps({"matrix": expected, "extraChecks": 23}))

@@ -80,7 +80,7 @@
           <button class="role-card teacher-role" data-role="teacher"><img class="role-art" src="teacher-card.webp" width="590" height="309" decoding="async" alt="教員用はこちら"></button>
           <button class="role-card admin-role" id="admin-mode-card" data-role="admin"><img class="role-art" src="admin-card.webp" width="587" height="309" decoding="async" alt="管理者用はこちら"></button>
         </div>
-        <p class="welcome-foot">BB Educationアカウントでログインして学習を始めましょう。</p>
+        <p class="welcome-foot">Math Practiceでログインして学習を始めましょう。</p>
       </section>
 
       <section id="student-view" class="workspace hidden">
@@ -174,6 +174,15 @@
         </div>
         <div id="teacher-reports-tab" class="teacher-tab hidden"><div id="admin-reports"></div></div><div id="teacher-insights-tab" class="teacher-tab hidden">
           <div class="section-heading"><div><span class="eyebrow">LEARNING INSIGHTS</span><h2>学習状況</h2></div></div>
+          <form id="staff-access-page" class="panel staff-page">
+            <label>利用承認・停止・再開 <input name="uid" aria-label="対象生徒のUID" autocomplete="off" maxlength="128" required></label>
+            <button type="submit" class="secondary-button">現在の状態を照会</button>
+            <label>新しい状態 <select name="accessStatus" disabled>
+              <option value="pending">承認待ち</option><option value="approved">利用可</option><option value="suspended">利用停止</option>
+            </select></label>
+            <button type="button" class="secondary-button" data-save-access disabled>状態を更新</button>
+            <p role="status"></p>
+          </form>
           <form id="staff-attempt-page" data-admin-only class="panel staff-page">
             <label>生徒UID <input name="scope" autocomplete="off" required></label>
             <button type="submit" class="secondary-button">検索</button>
@@ -218,7 +227,7 @@
   </dialog>
   <dialog id="auth-dialog" class="editor-dialog auth-dialog">
     <form id="auth-form">
-      <div class="dialog-heading"><div><span class="eyebrow">BB EDUCATION ACCOUNT</span><h2 id="auth-role">ログイン</h2></div><button type="button" id="auth-close" class="icon-button">×</button></div>
+      <div class="dialog-heading"><div><span class="eyebrow">MATH PRACTICE ACCOUNT</span><h2 id="auth-role">ログイン</h2></div><button type="button" id="auth-close" class="icon-button">×</button></div>
       <p id="auth-mode-label" class="auth-mode-label">ログイン</p>
       <label>メールアドレス<input name="email" type="email" autocomplete="username" required placeholder="name@example.com"></label>
       <label>パスワード<input name="password" type="password" autocomplete="current-password" minlength="6" required placeholder="6文字以上"></label>
@@ -231,14 +240,15 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="firebase-config.js"></script>
-  <script src="firebase-auth.js?v=approved-accounts2"></script>
+  <script src="firebase-config.js?v=dedicated1"></script>
+  <script src="firebase-target.js?v=1"></script>
+  <script src="firebase-auth.js?v=dedicated1"></script>
   <script src="import-check.js?v=100"></script>
 <script src="math-render.js?v=practice-quality1"></script>
 <script src="learning-aggregate.js?v=1"></script>
 <script src="question-bank.js?v=practice-quality4-retry"></script>
 <script src="question-catalog.js?v=practice-quality4-retry"></script>
 <script src="answer-save.js?v=1"></script>
-<script src="app.js?v=approved-accounts1"></script>
+<script src="app.js?v=dedicated1"></script>
 </body>
 </html>
