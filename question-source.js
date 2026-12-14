@@ -31,7 +31,8 @@
     return [...new Uint8Array(await subtle.digest("SHA-256", bytes))].map(b => b.toString(16).padStart(2, "0")).join("");
   }
 
-  function create(db, {cache = localCache(), subtle = root.crypto.subtle, stats = {reads: 0, cacheHits: 0}} = {}) {
+  function create(db, {cache = localCache(), subtle = root.crypto.subtle, stats = {reads: 0, cacheHits: 0},
+    purge = () => clear()} = {}) {
     async function fetcher(url, options = {}) {
       const path = url.pathname || String(url);
       try {
@@ -62,8 +63,12 @@
         return new Response(body);
       } catch (error) {
         // permission-denied (not approved, suspended, emergency stop) and network errors surface as unavailable.
-        stats.lastStatus = error?.code === "permission-denied" ? 403 : 503;
-        return new Response(error?.code || "error", {status: error?.code === "permission-denied" ? 403 : 503});
+        const denied = error?.code === "permission-denied";
+        stats.lastStatus = denied ? 403 : 503;
+        // Refused by the Rules: no question bodies stay on this device (also when the suspension or the
+        // emergency stop happened while the app was closed and the revoke event never fired).
+        if (denied) { stats.purged = (stats.purged || 0) + 1; await purge(); }
+        return new Response(error?.code || "error", {status: denied ? 403 : 503});
       }
     }
     return {fetcher, stats, base: new URL("https://mp-bank.invalid/")};

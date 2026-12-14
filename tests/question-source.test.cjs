@@ -82,3 +82,20 @@ test("no release, refused access and missing files surface as errors with a stat
   assert.equal(denied.stats.lastStatus, 403);
   assert.ok(empty);
 });
+
+test("a suspended or stopped account cannot open questions left in the device cache, and the cache is purged", async () => {
+  const { rows, ledger } = inventory(UNITS);
+  const { files } = buildRelease(rows, ledger, UNITS.map(u => u.slice(0, 5)), "r1");
+  const cache = memoryCache();
+  await firstPractice(fakeDb(files), cache);
+  assert.ok(cache.map.size > 0, "warm device cache");
+  let purged = 0;
+  const source = create(fakeDb(files, { deny: new Set(["mpCatalog", "mpCatalogPages", "mpUnits"]) }),
+    { cache, purge: async () => { purged++; cache.map.clear(); } });
+  const bank = catalog.create(source.base, { fetcher: source.fetcher });
+  await assert.rejects(bank.open(), /unavailable/, "the live root is always read from the server first");
+  assert.equal(source.stats.lastStatus, 403);
+  assert.equal(source.stats.cacheHits, 0, "nothing was served from the device cache");
+  assert.equal(purged, 1);
+  assert.equal(cache.map.size, 0);
+});
