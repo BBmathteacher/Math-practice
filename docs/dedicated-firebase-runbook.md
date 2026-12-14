@@ -105,7 +105,7 @@ node scripts/legacy-audit.cjs verify --project pc-challenge-7245a --plan legacy-
 | 学習履歴（mathPracticeAttempts） | 必要なら移行 | 新UIDとの対応が確定した生徒だけ。`classId` を付与し、元の文書IDを保持して重複を防ぐ |
 | 苦手克服・間隔反復 | 学習履歴から再計算 | アプリは履歴から算出しており、専用の保存データはない |
 | 週次チャレンジ成績 | 該当データなし（生徒側の受信は準備中） | mpTrialClasses（お試しクラス）は終了済み |
-| 教材（mathPracticeMaterials・Questions） | 承認済み教材は単元別JSONで配信 | 問題本文はFirestoreから配らない。公開設定の教材文書だけ再作成 |
+| 教材（mathPracticeMaterials・Questions） | 承認済み問題は 8 節の公開手順で mpUnits に配信 | 公開設定の教材文書を再作成。非公開の問題は教材管理用として登録 |
 | 教員設定（5min Review・単元確認テスト設定） | 教材文書の設定として再設定 | 件数が少ない |
 
 UIDの対応付け：生徒が専用プロジェクトで申請・承認された後、①Googleアカウントのメールアドレス（認証済み）が共有側の記録と一致し、②担当教員が氏名・クラス・出席番号を確認した組だけを対応表に載せます。対応表と移行ログは非公開領域に置き、リポジトリには入れません。
@@ -116,3 +116,27 @@ UIDの対応付け：生徒が専用プロジェクトで申請・承認され�
 
 - Dev Core の Resource Monitor は、このプロジェクトの読み取り・書き込み・容量を Cloud Monitoring から読む想定です（Firestoreの文書を読まないため、監視自体はFirestore読み取りを発生させません）。設定値は Dev Core 側の台帳に記録します。
 - 無料枠の目安と推計は `docs/load-test-2026-12-14.md`。
+
+## 8. 問題の公開（承認済み問題だけ。管理者が実施）
+
+仕組みと要件は `docs/question-delivery-2026-12-14.md` にあります。作業は Cloud Shell などの管理環境で行います。出力フォルダには問題本文が入るため、リポジトリの外（例：`~/mp-release/`）に作り、コミットしないでください。
+
+1. 非公開の問題一覧（`mathPracticeQuestions` の書き出し）と、検証・承認台帳（BB QUANTUM の検証結果と教員承認。各問題の snapshotHash と品質7項目）を用意する。
+2. 公開する単元を `[科目, 教材ID, 章, 節, 単元]` の一覧として JSON に書く。
+3. 版を作る：`node question-bank-build.cjs --release 問題一覧.json 台帳.json 単元一覧.json 2026.12.20-1 ~/mp-release/2026.12.20-1`
+4. `~/mp-release/2026.12.20-1.report.json` で単元ごとの件数を確認する（合格・不合格・未検証・内容不一致・承認済み・公開数・重複保留数）。台帳の件数と一致しない場合は公開しない。
+5. dry-run：`node scripts/publish-bank.cjs --project pc-challenge-7245a --dir ~/mp-release/2026.12.20-1 --report ~/mp-release/2026.12.20-1.report.json`
+6. 公開：同じコマンドに `--apply`。書き込み後に全件を読み戻して照合し、最後に公開中の版を切り替える。
+7. 確認：`node scripts/publish-bank.cjs --project pc-challenge-7245a --status`（公開中の版と件数）
+8. 戻す：`--rollback 2026.12.20-1`（dry-run）→ `--rollback 2026.12.20-1 --apply`。公開済みのファイルは削除されない。
+
+**正式運用開始時の順序**
+
+1. 索引を適用する。
+2. Rules を適用する。
+3. 管理者を登録する（3節）。
+4. 問題を公開し、`--status` で件数が0でないことを確認する。
+5. テスト生徒で確認する（4節）。
+6. main にマージする。
+
+公開前に main をマージすると、生徒の画面には「公開中の問題がまだありません」と表示されます。

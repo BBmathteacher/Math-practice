@@ -1,0 +1,268 @@
+{
+ "assumptions": {
+  "students": 100,
+  "classes": 3,
+  "materials": 10,
+  "teacherClassViewsPerDay": 2,
+  "batch": 5,
+  "schoolDaysPerMonth": 20,
+  "mainHistoryDays": 60,
+  "unitPricesToConfirm": {
+   "readsPer100k": 0.038,
+   "writesPer100k": 0.115,
+   "storageGiBMonth": 0.18
+  }
+ },
+ "main": {
+  "30": {
+   "readsPerDay": 578968,
+   "readsPerAnswer": 192.99,
+   "writesPerDay": 3000,
+   "withinFreeReads": false,
+   "withinFreeWrites": true,
+   "storageGiBAfter1Year": 3.58,
+   "egressGiBPerMonth": 0.04,
+   "monthlyCostUSDIfBlaze": 4.48
+  },
+  "50": {
+   "readsPerDay": 818968,
+   "readsPerAnswer": 163.79,
+   "writesPerDay": 5000,
+   "withinFreeReads": false,
+   "withinFreeWrites": true,
+   "storageGiBAfter1Year": 5.96,
+   "egressGiBPerMonth": 0.07,
+   "monthlyCostUSDIfBlaze": 6.74
+  },
+  "100": {
+   "readsPerDay": 1418968,
+   "readsPerAnswer": 141.9,
+   "writesPerDay": 10000,
+   "withinFreeReads": false,
+   "withinFreeWrites": true,
+   "storageGiBAfter1Year": 11.92,
+   "egressGiBPerMonth": 0.13,
+   "monthlyCostUSDIfBlaze": 12.37
+  },
+  "200": {
+   "readsPerDay": 2618968,
+   "readsPerAnswer": 130.95,
+   "writesPerDay": 20000,
+   "withinFreeReads": false,
+   "withinFreeWrites": true,
+   "storageGiBAfter1Year": 23.84,
+   "egressGiBPerMonth": 0.26,
+   "monthlyCostUSDIfBlaze": 23.64
+  }
+ },
+ "pr19": {
+  "30": {
+   "readsPerDay": 23034,
+   "readsPerAnswer": 7.68,
+   "writesPerDay": 3000,
+   "withinFreeReads": true,
+   "withinFreeWrites": true,
+   "storageGiBAfter1Year": 0.92,
+   "egressGiBPerMonth": 0.12,
+   "monthlyCostUSDIfBlaze": 0.0
+  },
+  "50": {
+   "readsPerDay": 37034,
+   "readsPerAnswer": 7.41,
+   "writesPerDay": 5000,
+   "withinFreeReads": true,
+   "withinFreeWrites": true,
+   "storageGiBAfter1Year": 1.53,
+   "egressGiBPerMonth": 0.2,
+   "monthlyCostUSDIfBlaze": 0.09
+  },
+  "100": {
+   "readsPerDay": 72034,
+   "readsPerAnswer": 7.2,
+   "writesPerDay": 10000,
+   "withinFreeReads": false,
+   "withinFreeWrites": true,
+   "storageGiBAfter1Year": 3.05,
+   "egressGiBPerMonth": 0.39,
+   "monthlyCostUSDIfBlaze": 0.54
+  },
+  "200": {
+   "readsPerDay": 142034,
+   "readsPerAnswer": 7.1,
+   "writesPerDay": 20000,
+   "withinFreeReads": false,
+   "withinFreeWrites": true,
+   "storageGiBAfter1Year": 6.11,
+   "egressGiBPerMonth": 0.78,
+   "monthlyCostUSDIfBlaze": 1.62
+  }
+ },
+ "pr21": {
+  "30": {
+   "readsPerDay": 23734,
+   "readsPerAnswer": 7.91,
+   "writesPerDay": 3000,
+   "withinFreeReads": true,
+   "withinFreeWrites": true,
+   "storageGiBAfter1Year": 0.92,
+   "egressGiBPerMonth": 0.12,
+   "monthlyCostUSDIfBlaze": 0.0
+  },
+  "50": {
+   "readsPerDay": 37734,
+   "readsPerAnswer": 7.55,
+   "writesPerDay": 5000,
+   "withinFreeReads": true,
+   "withinFreeWrites": true,
+   "storageGiBAfter1Year": 1.53,
+   "egressGiBPerMonth": 0.2,
+   "monthlyCostUSDIfBlaze": 0.09
+  },
+  "100": {
+   "readsPerDay": 72734,
+   "readsPerAnswer": 7.27,
+   "writesPerDay": 10000,
+   "withinFreeReads": false,
+   "withinFreeWrites": true,
+   "storageGiBAfter1Year": 3.05,
+   "egressGiBPerMonth": 0.39,
+   "monthlyCostUSDIfBlaze": 0.54
+  },
+  "200": {
+   "readsPerDay": 142734,
+   "readsPerAnswer": 7.14,
+   "writesPerDay": 20000,
+   "withinFreeReads": false,
+   "withinFreeWrites": true,
+   "storageGiBAfter1Year": 6.11,
+   "egressGiBPerMonth": 0.78,
+   "monthlyCostUSDIfBlaze": 1.62
+  }
+ },
+ "p1_noconf": {
+  "30": {
+   "readsPerDay": 11540,
+   "readsPerAnswer": 3.85,
+   "writesPerDay": 3000,
+   "withinFreeReads": true,
+   "withinFreeWrites": true,
+   "storageGiBAfter1Year": 0.92,
+   "egressGiBPerMonth": 0.04,
+   "monthlyCostUSDIfBlaze": 0.0
+  },
+  "50": {
+   "readsPerDay": 17540,
+   "readsPerAnswer": 3.51,
+   "writesPerDay": 5000,
+   "withinFreeReads": true,
+   "withinFreeWrites": true,
+   "storageGiBAfter1Year": 1.53,
+   "egressGiBPerMonth": 0.07,
+   "monthlyCostUSDIfBlaze": 0.09
+  },
+  "100": {
+   "readsPerDay": 32540,
+   "readsPerAnswer": 3.25,
+   "writesPerDay": 10000,
+   "withinFreeReads": true,
+   "withinFreeWrites": true,
+   "storageGiBAfter1Year": 3.05,
+   "egressGiBPerMonth": 0.13,
+   "monthlyCostUSDIfBlaze": 0.37
+  },
+  "200": {
+   "readsPerDay": 62540,
+   "readsPerAnswer": 3.13,
+   "writesPerDay": 20000,
+   "withinFreeReads": false,
+   "withinFreeWrites": true,
+   "storageGiBAfter1Year": 6.11,
+   "egressGiBPerMonth": 0.26,
+   "monthlyCostUSDIfBlaze": 1.02
+  }
+ },
+ "p1_batch": {
+  "30": {
+   "readsPerDay": 6740,
+   "readsPerAnswer": 2.25,
+   "writesPerDay": 3000,
+   "withinFreeReads": true,
+   "withinFreeWrites": true,
+   "storageGiBAfter1Year": 0.92,
+   "egressGiBPerMonth": 0.04,
+   "monthlyCostUSDIfBlaze": 0.0
+  },
+  "50": {
+   "readsPerDay": 9540,
+   "readsPerAnswer": 1.91,
+   "writesPerDay": 5000,
+   "withinFreeReads": true,
+   "withinFreeWrites": true,
+   "storageGiBAfter1Year": 1.53,
+   "egressGiBPerMonth": 0.07,
+   "monthlyCostUSDIfBlaze": 0.09
+  },
+  "100": {
+   "readsPerDay": 16540,
+   "readsPerAnswer": 1.65,
+   "writesPerDay": 10000,
+   "withinFreeReads": true,
+   "withinFreeWrites": true,
+   "storageGiBAfter1Year": 3.05,
+   "egressGiBPerMonth": 0.13,
+   "monthlyCostUSDIfBlaze": 0.37
+  },
+  "200": {
+   "readsPerDay": 30540,
+   "readsPerAnswer": 1.53,
+   "writesPerDay": 20000,
+   "withinFreeReads": true,
+   "withinFreeWrites": true,
+   "storageGiBAfter1Year": 6.11,
+   "egressGiBPerMonth": 0.26,
+   "monthlyCostUSDIfBlaze": 0.92
+  }
+ },
+ "p1_chunk": {
+  "30": {
+   "readsPerDay": 4340,
+   "readsPerAnswer": 1.45,
+   "writesPerDay": 600,
+   "withinFreeReads": true,
+   "withinFreeWrites": true,
+   "storageGiBAfter1Year": 0.26,
+   "egressGiBPerMonth": 0.01,
+   "monthlyCostUSDIfBlaze": 0.0
+  },
+  "50": {
+   "readsPerDay": 5540,
+   "readsPerAnswer": 1.11,
+   "writesPerDay": 1000,
+   "withinFreeReads": true,
+   "withinFreeWrites": true,
+   "storageGiBAfter1Year": 0.44,
+   "egressGiBPerMonth": 0.01,
+   "monthlyCostUSDIfBlaze": 0.0
+  },
+  "100": {
+   "readsPerDay": 8540,
+   "readsPerAnswer": 0.85,
+   "writesPerDay": 2000,
+   "withinFreeReads": true,
+   "withinFreeWrites": true,
+   "storageGiBAfter1Year": 0.88,
+   "egressGiBPerMonth": 0.03,
+   "monthlyCostUSDIfBlaze": 0.0
+  },
+  "200": {
+   "readsPerDay": 14540,
+   "readsPerAnswer": 0.73,
+   "writesPerDay": 4000,
+   "withinFreeReads": true,
+   "withinFreeWrites": true,
+   "storageGiBAfter1Year": 1.75,
+   "egressGiBPerMonth": 0.06,
+   "monthlyCostUSDIfBlaze": 0.14
+  }
+ }
+}

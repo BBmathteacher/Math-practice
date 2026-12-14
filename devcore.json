@@ -5,7 +5,7 @@
   "version": "2.0.0-rc（開発版・専用Firebase）",
   "stage": "検証待ち",
   "publicUrl": "https://bbmathteacher.github.io/Math-practice/",
-  "updatedAt": "2026-12-14T18:00:00+09:00",
+  "updatedAt": "2026-12-14T23:00:00+09:00",
   "features": [
     {
       "id": "auth-roles",
@@ -166,12 +166,60 @@
       "verified": true,
       "released": false,
       "evidence": "tests/admin-scripts.e2e.cjs 26/26。本番未実行"
+    },
+    {
+      "id": "question-release",
+      "title": "承認済み問題の出力・件数照合・公開・ロールバック（管理環境）",
+      "implemented": true,
+      "verified": true,
+      "released": false,
+      "evidence": "tests/question-release.test.cjs 4/4、tests/admin-scripts.e2e.cjs 39/39（エミュレータ）。本番の問題一覧・台帳との照合は未実施"
+    },
+    {
+      "id": "auth-delivery",
+      "title": "問題本文の認証付き配信（Firestore＋Rules＋端末キャッシュ）",
+      "implemented": true,
+      "verified": true,
+      "released": false,
+      "evidence": "account-access.py 108/108、accounts-browser.e2e.cjs 79/79、tests/question-source.test.cjs 3/3。本番未適用"
+    },
+    {
+      "id": "hierarchy-catalog",
+      "title": "階層目録の標準化と先読み",
+      "implemented": true,
+      "verified": true,
+      "released": false,
+      "evidence": "docs/delivery-timing-2026-12-14.json（エミュレータ・合成320問）。合成10万問でルート258バイト"
+    },
+    {
+      "id": "weekly-formal-class",
+      "title": "ウィークリー設定の保存先を正式クラスへ（生徒側は準備中）",
+      "implemented": true,
+      "verified": true,
+      "released": false,
+      "evidence": "final-access.py・account-access.py"
+    },
+    {
+      "id": "import-transaction",
+      "title": "一括取込の同時実行対策（#11 から移植）",
+      "implemented": true,
+      "verified": true,
+      "released": false,
+      "evidence": "tests/import-transaction.test.cjs 2/2"
+    },
+    {
+      "id": "public-repo-guard",
+      "title": "公開リポジトリに問題本文を入れない検査（CI）",
+      "implemented": true,
+      "verified": true,
+      "released": false,
+      "evidence": "tests/public-repo-guard.cjs。旧体験版ファイル2件を削除"
     }
   ],
   "tasks": [
     {
       "id": "merge-stack",
-      "title": "PR #13〜#18・integration-ready・Ver.2.0 PR の順にレビュー・マージ",
+      "title": "PR #13〜#18・integration-ready・#19・問題配信PR の順にレビュー・マージ（問題の公開後）",
       "status": "検証待ち",
       "priority": "高"
     },
@@ -200,12 +248,6 @@
       "priority": "中"
     },
     {
-      "id": "storage-plan",
-      "title": "学習記録の容量対策（アーカイブ設計またはBlaze判断）",
-      "status": "未着手",
-      "priority": "中"
-    },
-    {
       "id": "weak-review",
       "title": "苦手分野の復習・間隔反復（エミュレータで画面確認済み、本番未確認）",
       "status": "検証待ち",
@@ -216,15 +258,73 @@
       "title": "BB Education 共通名簿・生徒カルテとの連携",
       "status": "未着手",
       "priority": "低"
+    },
+    {
+      "id": "publish-first-release",
+      "title": "承認済み問題の最初の版を公開（runbook 8、本番の件数照合を含む）",
+      "status": "保留",
+      "priority": "高"
+    },
+    {
+      "id": "reads-reduction",
+      "title": "読み取り削減案A〜D（保存確認の廃止・まとめ送信・記録の統合・教員表示のキャッシュ）の判断と実装",
+      "status": "未着手",
+      "priority": "高"
+    },
+    {
+      "id": "monthly-aggregate",
+      "title": "古い学習記録の月次集約（元データは削除しない）",
+      "status": "未着手",
+      "priority": "中"
+    },
+    {
+      "id": "trial-history",
+      "title": "旧体験版の問題ファイルが公開リポジトリの履歴に残る件の判断",
+      "status": "未着手",
+      "priority": "中"
+    },
+    {
+      "id": "weekly-student",
+      "title": "ウィークリーの生徒側（正式クラス・1日1回・順位）",
+      "status": "未着手",
+      "priority": "低"
+    },
+    {
+      "id": "sync-boundary-test",
+      "title": "履歴差分の境界試験を #10 から移植",
+      "status": "未着手",
+      "priority": "低"
+    },
+    {
+      "id": "storage-plan",
+      "title": "学習記録の容量対策（月次集約・記録の統合、またはBlaze判断）",
+      "status": "未着手",
+      "priority": "中"
     }
   ],
-  "bugs": [],
+  "bugs": [
+    {
+      "id": "no-delivery-files",
+      "title": "積み重ねのままでは問題配信ファイルがなく生徒に問題が出ない（問題配信PRで修正。最初の版の公開は未実施）",
+      "status": "fixed"
+    },
+    {
+      "id": "trial-banks-public",
+      "title": "旧体験版の問題ファイルが公開URLから取得可能（ツリーから削除（マージで反映）。履歴は残存）",
+      "status": "open"
+    },
+    {
+      "id": "prefetch-selection-reset",
+      "title": "目録の先読み完了時に単元選択が全選択に戻る（低速回線）（低速回線で発生。修正済み）",
+      "status": "fixed"
+    }
+  ],
   "tests": {
-    "lastRunAt": "2026-12-14T18:00:00+09:00",
-    "passed": 211,
+    "lastRunAt": "2026-12-14T23:00:00+09:00",
+    "passed": 266,
     "failed": 0,
     "skipped": 0,
-    "source": "単体31（node --test）、Rules 81（account-access.py）＋役割行列（final-access.py）、ブラウザ73（accounts-browser.e2e.cjs）、管理スクリプト26。すべてエミュレータ。負荷試験は docs/load-test-2026-12-14.md"
+    "source": "単体40（node --test）、Rules 108（account-access.py）＋役割行列（final-access.py）、ブラウザ79（accounts-browser.e2e.cjs）、管理スクリプト39。すべてエミュレータ。配信時間 docs/delivery-timing-2026-12-14.json、読み取りモデル docs/read-model-2026-12-14.json"
   },
   "deploy": {
     "status": "success",
@@ -261,7 +361,7 @@
   ],
   "resources": {
     "firebaseProject": "pc-challenge-7245a",
-    "notes": "専用プロジェクト（Spark）。本番の読み書き・容量は未取得（null）。推計は docs/load-test-2026-12-14.md。共有プロジェクト bb-education-cf310 は main の公開版が使用中"
+    "notes": "専用プロジェクト（Spark）。本番の読み書き・容量は未取得（null）。推計：現行設計で1人30問/日 約23,700読み取り/日、100問/日 約72,700（無料枠超過）。削減案A＋B＋C＋Dで100問/日 約8,500（docs/firestore-reads-2026-12-14.md）。共有プロジェクト bb-education-cf310 は main の公開版が使用中"
   },
   "handover": "HANDOVER.md"
 }

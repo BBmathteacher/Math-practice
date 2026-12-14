@@ -1,0 +1,202 @@
+{
+  "date": "2026-12-14T05:29:50.706Z",
+  "environment": "Firestore/Auth emulator, Chromium, synthetic 320 questions in 8 units",
+  "sizes": {
+    "rootBytes": 156,
+    "flatManifestBytes": 13633,
+    "unitBytesAvg": 14727
+  },
+  "profiles": {
+    "pc": {
+      "cpuSlowdown": 1,
+      "rttMs": 0,
+      "downKbps": null
+    },
+    "phone4g": {
+      "cpuSlowdown": 4,
+      "rttMs": 150,
+      "downKbps": 1600
+    },
+    "slow3g": {
+      "cpuSlowdown": 4,
+      "rttMs": 400,
+      "downKbps": 400
+    }
+  },
+  "results": {
+    "pc": {
+      "static-v2": {
+        "login": 870,
+        "firstQuestion": 138,
+        "loginFetches": 1,
+        "fetchesToFirstQuestion": 2,
+        "firestoreReads": 0,
+        "cacheHits": 0,
+        "checkedBeforeStart": 1,
+        "byCollection": {
+          "root": 0,
+          "pages": 0,
+          "units": 0
+        }
+      },
+      "static-v3": {
+        "login": 264,
+        "firstQuestion": 131,
+        "loginFetches": 3,
+        "fetchesToFirstQuestion": 4,
+        "firestoreReads": 0,
+        "cacheHits": 0,
+        "checkedBeforeStart": 1,
+        "byCollection": {
+          "root": 0,
+          "pages": 0,
+          "units": 0
+        }
+      },
+      "firestore-v3-cold": {
+        "login": 256,
+        "firstQuestion": 203,
+        "loginFetches": 0,
+        "fetchesToFirstQuestion": 4,
+        "firestoreReads": 4,
+        "cacheHits": 0,
+        "checkedBeforeStart": 1,
+        "byCollection": {
+          "root": 1,
+          "pages": 2,
+          "units": 1
+        }
+      },
+      "firestore-v3-warm": {
+        "login": 255,
+        "firstQuestion": 154,
+        "loginFetches": 0,
+        "fetchesToFirstQuestion": 1,
+        "firestoreReads": 1,
+        "cacheHits": 3,
+        "checkedBeforeStart": 1,
+        "byCollection": {
+          "root": 1,
+          "pages": 0,
+          "units": 0
+        }
+      }
+    },
+    "phone4g": {
+      "static-v2": {
+        "login": 1485,
+        "firstQuestion": 547,
+        "loginFetches": 1,
+        "fetchesToFirstQuestion": 2,
+        "firestoreReads": 0,
+        "cacheHits": 0,
+        "checkedBeforeStart": 1,
+        "byCollection": {
+          "root": 0,
+          "pages": 0,
+          "units": 0
+        }
+      },
+      "static-v3": {
+        "login": 1163,
+        "firstQuestion": 768,
+        "loginFetches": 2,
+        "fetchesToFirstQuestion": 4,
+        "firestoreReads": 0,
+        "cacheHits": 0,
+        "checkedBeforeStart": 1,
+        "byCollection": {
+          "root": 0,
+          "pages": 0,
+          "units": 0
+        }
+      },
+      "firestore-v3-cold": {
+        "login": 1155,
+        "firstQuestion": 1212,
+        "loginFetches": 0,
+        "fetchesToFirstQuestion": 4,
+        "firestoreReads": 4,
+        "cacheHits": 0,
+        "checkedBeforeStart": 1,
+        "byCollection": {
+          "root": 1,
+          "pages": 2,
+          "units": 1
+        }
+      },
+      "firestore-v3-warm": {
+        "login": 1470,
+        "firstQuestion": 266,
+        "loginFetches": 0,
+        "fetchesToFirstQuestion": 1,
+        "firestoreReads": 1,
+        "cacheHits": 3,
+        "checkedBeforeStart": 1,
+        "byCollection": {
+          "root": 1,
+          "pages": 0,
+          "units": 0
+        }
+      }
+    },
+    "slow3g": {
+      "static-v2": {
+        "login": 2533,
+        "firstQuestion": 1031,
+        "loginFetches": 1,
+        "fetchesToFirstQuestion": 2,
+        "firestoreReads": 0,
+        "cacheHits": 0,
+        "checkedBeforeStart": 1,
+        "byCollection": {
+          "root": 0,
+          "pages": 0,
+          "units": 0
+        }
+      },
+      "static-v3": {
+        "login": 2483,
+        "firstQuestion": 1778,
+        "loginFetches": 2,
+        "fetchesToFirstQuestion": 4,
+        "firestoreReads": 0,
+        "cacheHits": 0,
+        "checkedBeforeStart": 1,
+        "byCollection": {
+          "root": 0,
+          "pages": 0,
+          "units": 0
+        }
+      },
+      "firestore-v3-cold": {
+        "login": 2483,
+        "firstQuestion": 1784,
+        "loginFetches": 0,
+        "fetchesToFirstQuestion": 4,
+        "firestoreReads": 4,
+        "cacheHits": 0,
+        "checkedBeforeStart": 1,
+        "byCollection": {
+          "root": 1,
+          "pages": 2,
+          "units": 1
+        }
+      },
+      "firestore-v3-warm": {
+        "login": 2495,
+        "firstQuestion": 285,
+        "loginFetches": 0,
+        "fetchesToFirstQuestion": 1,
+        "firestoreReads": 1,
+        "cacheHits": 3,
+        "checkedBeforeStart": 1,
+        "byCollection": {
+          "root": 1,
+          "pages": 0,
+          "units": 0
+        }
+      }
+    }
+  }
+}

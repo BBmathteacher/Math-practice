@@ -1,5 +1,7 @@
 # 教材目録と演習
 
+> **2026-12-14 更新：** 本番の配信は Firestore（承認済み利用者のみ・端末キャッシュ）に変更しました。詳細は `docs/question-delivery-2026-12-14.md`。以下は経緯として残します。静的ディレクトリは、合成データでの試験のときに `<meta name="math-practice-catalog" content="/試験用ディレクトリ/">` で指定する場合だけ使います。
+
 既定の取得先は question-bank/manifest.json。階層目録を試す環境では HTML の head に次の設定を追加し、公開可能な合成教材を配信する。
 
 ```html
