@@ -180,7 +180,9 @@
         throw new Error((messages[profile?.status] || (studentSession ? "利用承認をお待ちください。"
           : "教員・管理者の権限は管理者が登録します。登録済みのGoogleアカウントでログインしてください。")) + detail);
       }
-      const canEnter = role === "student" ? profile.role === "student" && studentSession
+      // A teacher or administrator may open the student screen to try it; answers are not saved (preview).
+      const preview = studentSession && ["admin","teacher"].includes(profile.role);
+      const canEnter = role === "student" ? (profile.role === "student" || preview) && studentSession
         : role === "teacher" ? ["admin","teacher"].includes(profile.role) : profile.role === "admin";
       if (!canEnter) throw new Error("選択した画面の利用権限がありません。");
       const gate = db.collection("mpSettings").doc("access");
@@ -190,7 +192,7 @@
       if (auth.currentUser?.uid !== user.uid) return;
       watchAccess(user,profile,access,gate);
       window.mathPracticeProfile = profile;
-      window.dispatchEvent(new CustomEvent("mathpractice-authenticated", {detail:{user,profile,viewRole:role}}));
+      window.dispatchEvent(new CustomEvent("mathpractice-authenticated", {detail:{user,profile,viewRole:role,preview}}));
       dialog.close();
     } catch (error) {
       if (!dialog.open) openAuth(role);

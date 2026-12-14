@@ -19,6 +19,9 @@
   let historyCursor = null, historyInitialized = false, historyIndexAvailable = true;
   // Unsent answers of the signed-in student (attempt-outbox.js); one queue per account on this device.
   let outbox = null;
+  // A teacher or administrator trying the student screen: everything works, nothing is saved or sent.
+  let preview = false;
+  const PREVIEW_NOTE = "教員の試用中：回答は保存されません";
   const stampOf = ms => firebase.firestore.Timestamp.fromMillis(ms);
   const byTime = (a,b) => window.MathPracticeOutbox.byAnswerTime(a,b);
   function refreshHistory() { data.history = [...studentHistory.values()].sort(byTime); }
@@ -44,12 +47,12 @@
     historyInitialized = true;
   }
   function persistHistory() {
-    if (cloudRole === "student" && cloudUser) window.MathPracticeHistoryCache?.save(cloudUser.uid,
+    if (cloudRole === "student" && cloudUser && !preview) window.MathPracticeHistoryCache?.save(cloudUser.uid,
       [...studentHistory.values()].filter(row => !row.pending && !row.localTime));
   }
   async function historySnapshot(db, staff) {
     const attempts = db.collection("mathPracticeAttempts");
-    if (staff) return [];
+    if (staff || preview) return [];
     hydrateHistory();
     const owned = attempts.where("uid", "==", cloudUser.uid);
     if (historyInitialized && historyCursor && historyIndexAvailable) {
@@ -107,6 +110,11 @@
       }
       data.history = staff ? history : [...studentHistory.values()];
       data.history.sort(byTime); cloudReady = true;
+      for (const view of ["student-view", "practice-view"]) {
+        let note = document.querySelector("#" + view + " > .preview-note");
+        if (!note) { note = document.createElement("p"); note.className = "preview-note"; note.setAttribute("role", "status"); note.textContent = PREVIEW_NOTE + "（生徒の画面と同じ内容です）"; $(view).prepend(note); }
+        note.hidden = !preview;
+      }
       if (cloudRole === "student") renderStudent();
       else renderTeacher();
       if (["teacher","admin"].includes(cloudRole)) setCloudStatus("ログイン中 · "+(cloudRole==="admin"?"管理者":"教員"));
@@ -318,6 +326,7 @@
   let lastSyncError = null;
   async function syncAnswers({all = false} = {}) {
     const queue = outbox, current = session;
+    if (preview) return {confirmed: [], pending: 0};
     if (!queue || !cloudUser || cloudRole !== "student" || !cloud()) return {confirmed: [], pending: queue?.count() || 0};
     let result;
     try {
@@ -339,6 +348,7 @@
   // Tells the student whether every answer is on the server, and what happens to the rest.
   function syncState() {
     if (cloudRole !== "student" || !outbox) return;
+    if (preview) { setCloudStatus(PREVIEW_NOTE); return; }
     const n = outbox.count(), el = $("save-status");
     if (!n) { setCloudStatus("学習記録はすべて保存済み"); return; }
     const text = lastSyncError === "denied" ? "未送信 "+n+"問：保存が許可されていません（利用停止・緊急停止中など）。この端末に残し、利用再開後に送信します。"
@@ -348,7 +358,7 @@
   }
   // Logout: try to send first; if answers remain, say what happens to them and let the student decide.
   window.mathPracticeBeforeLogout = async () => {
-    if (!outbox?.count()) return true;
+    if (preview || !outbox?.count()) return true;
     await syncAnswers({all:true});
     const n = outbox?.count() || 0;
     if (!n) return true;
@@ -405,7 +415,11 @@
     cloudUser = e.detail.user;
     cloudRole = role;
     lastSyncError = null;
-    outbox = role === "student" ? window.MathPracticeOutbox.open(cloudUser.uid) : null;
+    preview = role === "student" && e.detail.preview === true;
+    // In a preview the queue lives in memory only and is never sent (syncAnswers returns at once).
+    const memory = new Map(), previewStore = {getItem: k => (memory.has(k) ? memory.get(k) : null), setItem: (k, v) => void memory.set(k, String(v)),
+      removeItem: k => void memory.delete(k), key: i => [...memory.keys()][i] ?? null, get length() { return memory.size; }};
+    outbox = role === "student" ? window.MathPracticeOutbox.open(cloudUser.uid, preview ? {store: previewStore, locks: null} : undefined) : null;
     // Question bodies come from Firestore (approved users only, cached on the device by content hash).
     // A static directory is used only when a page explicitly opts in, e.g. for local tests with synthetic data.
     const staticBank = document.querySelector('meta[name="math-practice-catalog"]')?.content;
@@ -849,7 +863,7 @@
       activeMaterial = data.materials.find(m => m.id === activeQuestions[0].materialId);
       renderQuestion();
       show("practice-view");
-      setCloudStatus("生徒としてログイン中");
+      setCloudStatus(preview ? PREVIEW_NOTE : "生徒としてログイン中");
       return true;
     } catch {
       if (current === session && version === practiceVersion) setCloudStatus("単元を読み込めませんでした。再試行してください。");

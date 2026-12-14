@@ -373,6 +373,41 @@ async function run(browser, name, viewport, classId) {
   check(`${name}: 5min Review once a day per material`, (await dailyButton.textContent()) === "取り組み済み");
   await d.context.close();
 
+  // The teacher tries the student screen: 5min Review and free practice work, nothing is saved.
+  await t.page.locator("#teacher-view:not(.hidden) [data-back]").first().click();
+  await t.page.click("[data-role=student]");
+  await t.page.waitForSelector("#student-view:not(.hidden)");
+  check(`${name}: teacher can open the student screen as a trial`, await t.page.locator("#student-view > .preview-note").isVisible());
+  await t.page.waitForFunction(() => [...document.querySelectorAll("h3")].find(h => h.textContent === "授業前5分チャレンジ")
+    ?.closest(".student-mode, article")?.querySelector("button")?.textContent === "チャレンジ開始", null, {timeout: 15000});
+  const tDaily = t.page.locator(".student-mode, article").filter({has: t.page.locator('h3:text-is("授業前5分チャレンジ")')}).first().locator("button").first();
+  if (await tDaily.isHidden()) await t.page.locator("details.student-extra > summary").click();
+  await tDaily.click();
+  await t.page.waitForSelector("#practice-view:not(.hidden) .choice-button");
+  for (let i = 0; i < 3; i++) {
+    await t.page.click(".choice-button[data-choice='0']");
+    await t.page.click("#check-answer");
+    await t.page.waitForSelector("#next-question:not(.hidden)");
+    await t.page.click("#next-question");
+  }
+  await t.page.waitForSelector("dialog.set-result[open]");
+  check(`${name}: teacher trial 5min Review shows the result`, /3 \/ 3 問正解/.test(await t.page.locator("dialog.set-result").textContent()));
+  await t.page.locator("dialog.set-result button").click();
+  await startFree(t.page);
+  await t.page.click(".choice-button[data-choice='0']");
+  await t.page.click("#check-answer");
+  await t.page.waitForSelector("#next-question:not(.hidden)");
+  check(`${name}: teacher trial free practice shows the explanation`, /解説/.test(await t.page.locator("#answer-feedback").textContent()));
+  await t.page.click("#back-to-student");
+  await t.page.waitForSelector("#student-view:not(.hidden)");
+  await t.page.waitForTimeout(800);
+  check(`${name}: teacher trial saves nothing`, (await query("mathPracticeAttempts", "uid", teacherUid)).length === 0
+    && /保存されません/.test(await t.page.locator("#save-status").textContent()));
+  await t.page.locator("#student-view [data-back]").first().click();
+  await t.page.click("[data-role=teacher]");
+  await t.page.waitForSelector("#teacher-home-view:not(.hidden)");
+  check(`${name}: teacher returns to the teacher screen`, true);
+
   if (name === "phone") {
     // The 5-minute limit: time is moved forward in the page; answering stops and the result is shown.
     const late = await openPage(browser, viewport);

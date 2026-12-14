@@ -239,3 +239,5 @@ body:has(#auth-logout[hidden]) .topbar:has(#auth-logout){display:none!important}
 .account-row.is-pending{background:#fff8e6}
 .auth-error.is-waiting{background:#eef7ee;color:#1f5f2a;font-size:14px;font-weight:700}
 .set-result-score{font-size:28px;font-weight:800;color:#2358ac;margin:8px 0}
+.preview-note{background:#fff4d6;color:#6b4a00;font-weight:700;padding:10px 14px;border-radius:10px;margin:0 0 12px}
+.preview-note[hidden]{display:none}

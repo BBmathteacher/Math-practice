@@ -133,7 +133,7 @@
       "implemented": true,
       "verified": true,
       "released": false,
-      "evidence": "tests/e2e/account-access.py 171/171、tests/e2e/accounts-browser.e2e.cjs 139/139、40人同時 docs/load-test-class-start-2026-12-15.json（2026-12-15）。エミュレータ検証のみ。本番未適用・未デプロイ"
+      "evidence": "tests/e2e/account-access.py 171/171、tests/e2e/accounts-browser.e2e.cjs 154/154、40人同時 docs/load-test-class-start-2026-12-15.json（2026-12-15）。エミュレータ検証のみ。本番未適用・未デプロイ"
     },
     {
       "id": "bulk-approval",
@@ -149,7 +149,7 @@
       "implemented": true,
       "verified": true,
       "released": false,
-      "evidence": "tests/e2e/accounts-browser.e2e.cjs 139/139（範囲設定・初回生徒・解説・結果・記録・5分で終了）、40人同時 docs/load-test-class-start-2026-12-15.json（2026-12-15）。エミュレータ検証のみ"
+      "evidence": "tests/e2e/accounts-browser.e2e.cjs 154/154（範囲設定・初回生徒・解説・結果・記録・5分で終了）、40人同時 docs/load-test-class-start-2026-12-15.json（2026-12-15）。エミュレータ検証のみ"
     },
     {
       "id": "material-registration",
@@ -270,6 +270,14 @@
       "verified": true,
       "released": false,
       "evidence": "tests/learning-monthly.test.cjs 5/5（全件計算との一致、変異4件を検出）。保存先・切り替えは未実装、元データ削除は未承認"
+    },
+    {
+      "id": "teacher-trial",
+      "title": "教員・管理者が生徒用画面を試用（5min Review・フリー演習。回答は保存しない）",
+      "implemented": true,
+      "verified": true,
+      "released": false,
+      "evidence": "tests/e2e/accounts-browser.e2e.cjs 154/154（PC・タブレット・スマホ、教員の記録0件を確認）。エミュレータ検証のみ（2026-12-15）"
     }
   ],
   "tasks": [
@@ -395,10 +403,10 @@
   ],
   "tests": {
     "lastRunAt": "2026-12-15T18:00:00+09:00",
-    "passed": 415,
+    "passed": 430,
     "failed": 0,
     "skipped": 0,
-    "source": "単体63（node --test）＋learning-migration、Rules 171（account-access.py）＋役割行列（final-access.py）、ブラウザ139（accounts-browser.e2e.cjs）、管理スクリプト42。すべてエミュレータ。負荷 docs/load-test-class-start-2026-12-15.json（40人）、docs/load-test-batch-2026-12-14.json（100人）"
+    "source": "単体63（node --test）＋learning-migration、Rules 171（account-access.py）＋役割行列（final-access.py）、ブラウザ154（accounts-browser.e2e.cjs）、管理スクリプト42。すべてエミュレータ。負荷 docs/load-test-class-start-2026-12-15.json（40人）、docs/load-test-batch-2026-12-14.json（100人）"
   },
   "deploy": {
     "status": "success",

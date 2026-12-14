@@ -1,8 +1,8 @@
 {
-  "date": "2026-12-14T07:55:12.157Z",
+  "date": "2026-12-14T08:03:16.954Z",
   "environment": "Firebase Auth/Firestore emulator (demo project), Chromium",
-  "passed": 139,
-  "total": 139,
+  "passed": 154,
+  "total": 154,
   "modes": {
     "pc": {
       "今日の苦手克服": "practice opened",
@@ -60,7 +60,7 @@
     {
       "label": "pc: application takes seconds, not minutes",
       "ok": true,
-      "detail": 478
+      "detail": 545
     },
     {
       "label": "pc: pending student not in student view",
@@ -161,6 +161,26 @@
     },
     {
       "label": "pc: 5min Review once a day per material",
+      "ok": true
+    },
+    {
+      "label": "pc: teacher can open the student screen as a trial",
+      "ok": true
+    },
+    {
+      "label": "pc: teacher trial 5min Review shows the result",
+      "ok": true
+    },
+    {
+      "label": "pc: teacher trial free practice shows the explanation",
+      "ok": true
+    },
+    {
+      "label": "pc: teacher trial saves nothing",
+      "ok": true
+    },
+    {
+      "label": "pc: teacher returns to the teacher screen",
       "ok": true
     },
     {
@@ -354,7 +374,7 @@
     {
       "label": "tablet: application takes seconds, not minutes",
       "ok": true,
-      "detail": 260
+      "detail": 314
     },
     {
       "label": "tablet: pending student not in student view",
@@ -455,6 +475,26 @@
     },
     {
       "label": "tablet: 5min Review once a day per material",
+      "ok": true
+    },
+    {
+      "label": "tablet: teacher can open the student screen as a trial",
+      "ok": true
+    },
+    {
+      "label": "tablet: teacher trial 5min Review shows the result",
+      "ok": true
+    },
+    {
+      "label": "tablet: teacher trial free practice shows the explanation",
+      "ok": true
+    },
+    {
+      "label": "tablet: teacher trial saves nothing",
+      "ok": true
+    },
+    {
+      "label": "tablet: teacher returns to the teacher screen",
       "ok": true
     },
     {
@@ -589,7 +629,7 @@
     {
       "label": "phone: application takes seconds, not minutes",
       "ok": true,
-      "detail": 218
+      "detail": 247
     },
     {
       "label": "phone: pending student not in student view",
@@ -690,6 +730,26 @@
     },
     {
       "label": "phone: 5min Review once a day per material",
+      "ok": true
+    },
+    {
+      "label": "phone: teacher can open the student screen as a trial",
+      "ok": true
+    },
+    {
+      "label": "phone: teacher trial 5min Review shows the result",
+      "ok": true
+    },
+    {
+      "label": "phone: teacher trial free practice shows the explanation",
+      "ok": true
+    },
+    {
+      "label": "phone: teacher trial saves nothing",
+      "ok": true
+    },
+    {
+      "label": "phone: teacher returns to the teacher screen",
       "ok": true
     },
     {
