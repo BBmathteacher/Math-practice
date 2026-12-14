@@ -156,4 +156,11 @@ for state, allowed in (("approved",True), ("suspended",False), ("approved",True)
     expect(write(f"mpAccess/{google_uid}", actors["approved_teacher"][1], {"status":state}, mask=["status"]), True, "assigned teacher "+state)
     expect(call(db + "/mathPracticeMaterials/" + tag, google_token)[0], allowed, "Google student "+state)
 expect(call(db + "/rankings/fixture", google_token)[0], False, "legacy rankings closed by default")
-print(json.dumps({"matrix": expected, "extraChecks": 23}))
+status, anonymous = call(auth, method="POST", body={"returnSecureToken":True})
+assert status == 200, status
+anon_uid, anon_token = anonymous["localId"], anonymous["idToken"]
+expect(write(f"mpAccess/{anon_uid}", anon_token, {"role":"student","status":"pending"}, True), False, "anonymous registration denied")
+seed("mpAccess/"+anon_uid, encode({"role":"admin","status":"approved"}))
+expect(call(db + "/mpAccess/" + anon_uid, anon_token)[0], False, "anonymous policy read denied")
+expect(call(db + "/mathPracticeQuestions/" + tag, anon_token)[0], False, "anonymous admin denied")
+print(json.dumps({"matrix": expected, "extraChecks": 26}))

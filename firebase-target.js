@@ -1,5 +1,7 @@
 (function (root) {
   const projectId = "pc-challenge-7245a";
+  const appId = "1:934399403639:web:244676621ff6c0da72c872";
+  const authDomain = projectId+".firebaseapp.com";
 
   function select(config, location) {
     const requested = new URLSearchParams(location.search).get("emulator") === "1";
@@ -10,6 +12,9 @@
       typeof value === "string" && value.trim())) throw new Error("専用FirebaseのWeb設定が必要です。");
     if (emulator ? !/^demo-[a-z0-9-]+$/.test(config.projectId) : config.projectId !== projectId) {
       throw new Error("許可されていないFirebaseプロジェクトです。");
+    }
+    if (!emulator && (config.appId !== appId || config.authDomain !== authDomain)) {
+      throw new Error("登録済みの専用Firebase Webアプリと設定が一致しません。");
     }
     return {config,emulator};
   }

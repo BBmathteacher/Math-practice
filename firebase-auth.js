@@ -99,9 +99,13 @@
     const user = auth.currentUser;
     if (!user) return;
     try {
+      const provider = (await user.getIdTokenResult()).signInProvider;
+      if (user.isAnonymous || !["google.com","password"].includes(provider)) {
+        throw new Error("Googleまたはメールアカウントでログインしてください。");
+      }
       const access = db.collection("mpAccess").doc(user.uid);
       let snap = await access.get({source:"server"});
-      const studentSession = role === "student" && ["google.com","password"].includes((await user.getIdTokenResult()).signInProvider);
+      const studentSession = role === "student";
       if (!snap.exists && studentSession) {
         await db.runTransaction(async transaction => {
           if (!(await transaction.get(access)).exists) {
