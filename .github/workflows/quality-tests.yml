@@ -12,8 +12,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - run: node --check app.js && node --check firebase-auth.js && node --check firebase-target.js && node --check account-admin.js && node --check history-cache.js
-      - run: node --test tests/unit.test.js tests/question-bank.test.cjs tests/answer-save.test.cjs tests/question-catalog.test.cjs tests/firebase-target.test.cjs tests/history-cache.test.cjs
+      - run: for f in app.js firebase-auth.js firebase-target.js account-admin.js history-cache.js question-source.js question-bank-build.cjs question-bank-verify.cjs question-bank-audit.cjs scripts/publish-bank.cjs; do node --check "$f"; done
+      - name: No question bodies in the public repository
+        run: node tests/public-repo-guard.cjs
+      - run: node --test tests/unit.test.js tests/question-bank.test.cjs tests/answer-save.test.cjs tests/question-catalog.test.cjs tests/firebase-target.test.cjs tests/history-cache.test.cjs tests/question-release.test.cjs tests/question-source.test.cjs tests/import-transaction.test.cjs
       - run: node learning-migration.test.cjs
   access-policy:
     runs-on: ubuntu-latest
@@ -49,7 +51,7 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/tools" --no-audit --no-fund firebase-tools@15.39.0 firebase-admin@13 playwright@1.63.0 firebase@10.14.1
           "$RUNNER_TEMP/tools/node_modules/.bin/playwright" install --with-deps chromium
-      - name: Administrator and legacy clean-up scripts (emulator)
+      - name: Administrator, legacy clean-up and question release scripts (emulator)
         env:
           NODE_PATH: ${{ runner.temp }}/tools/node_modules
         run: |
