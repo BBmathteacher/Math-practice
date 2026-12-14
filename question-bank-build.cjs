@@ -197,7 +197,9 @@ function fromUnitBank(bank, { expect, release }) {
   const signatures = new Map();
   for (const q of rows) {
     if (!variantKinds.has(q?.kind)) throw Error("Only variants may be released from BB QUANTUM: " + q?.id);
-    const sign = JSON.stringify([normal(q.text), [...(q.choices || [])].map(normal).sort(), normal(q.choices?.[q.answer])]);
+    // Same question and same correct answer is a duplicate even when the wrong choices differ
+    // (the 数学Ⅱ trial bank had 22 such pairs between generator forms).
+    const sign = JSON.stringify([normal(q.text), normal(q.choices?.[q.answer])]);
     if (signatures.has(sign)) throw Error(`Duplicate content: ${signatures.get(sign)} and ${q.id}`);
     signatures.set(sign, q.id);
   }

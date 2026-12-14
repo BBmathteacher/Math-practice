@@ -131,6 +131,8 @@ test("the unit-bank path refuses count mismatches, damage, duplicates, originals
   assert.throws(() => fromUnitBank(extra, { expect: 4, release: "r1" }), /not listed/);
   const twin = { ...variants[1], text: variants[0].text, choices: [...variants[0].choices].reverse(), answer: 3 };
   assert.throws(() => fromUnitBank(quantumUnitBank([variants[0], twin]), { expect: 2, release: "r1" }), /Duplicate content/);
+  const otherDistractors = { ...variants[1], text: variants[0].text, choices: variants[0].choices.map((c, i) => (i === variants[0].answer ? c : c + "+1")), answer: variants[0].answer };
+  assert.throws(() => fromUnitBank(quantumUnitBank([variants[0], otherDistractors]), { expect: 2, release: "r1" }), /Duplicate content/);
   const original = structuredClone(bank);
   const unit = original.manifest.units[0], qs = JSON.parse(original.files[unit.file]);
   qs[0].originalId = null;
