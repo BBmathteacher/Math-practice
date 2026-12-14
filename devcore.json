@@ -2,10 +2,10 @@
   "schemaVersion": 1,
   "app": "Math Practice",
   "repository": "BBmathteacher/Math-practice",
-  "version": "1.0.0（開発版）",
-  "stage": "開発中",
+  "version": "2.0.0-rc（開発版・専用Firebase）",
+  "stage": "検証待ち",
   "publicUrl": "https://bbmathteacher.github.io/Math-practice/",
-  "updatedAt": "2026-12-09T14:30:00+09:00",
+  "updatedAt": "2026-12-14T18:00:00+09:00",
   "features": [
     {
       "id": "auth-roles",
@@ -102,19 +102,113 @@
       "verified": false,
       "released": false,
       "evidence": "README「Next milestones」に記載（未実装）"
+    },
+    {
+      "id": "dedicated-firebase",
+      "title": "専用Firebase（pc-challenge-7245a）への接続と接続先の固定",
+      "implemented": true,
+      "verified": true,
+      "released": false,
+      "evidence": "tests/firebase-target.test.cjs、公開APIで apiKey・プロジェクト番号・承認済みドメインの一致を確認（2026-12-14）。本番未デプロイ"
+    },
+    {
+      "id": "student-application",
+      "title": "氏名・クラス・出席番号による利用申請と重複防止",
+      "implemented": true,
+      "verified": true,
+      "released": false,
+      "evidence": "tests/e2e/account-access.py 81/81、tests/e2e/accounts-browser.e2e.cjs 73/73。エミュレータ検証のみ（2026-12-14）。本番未適用・未デプロイ"
+    },
+    {
+      "id": "class-review",
+      "title": "担当クラス単位の承認・停止・再開・却下・クラス変更、管理者の卒業処理",
+      "implemented": true,
+      "verified": true,
+      "released": false,
+      "evidence": "同上。エミュレータ検証のみ（2026-12-14）。本番未適用・未デプロイ"
+    },
+    {
+      "id": "emergency-stop",
+      "title": "管理者の緊急停止と解除（ログイン中の画面にも反映）",
+      "implemented": true,
+      "verified": true,
+      "released": false,
+      "evidence": "account-access.py、accounts-browser.e2e.cjs、負荷試験で100セッション拒否。エミュレータ検証のみ（2026-12-14）。本番未適用・未デプロイ"
+    },
+    {
+      "id": "class-learning",
+      "title": "教員のクラス学習状況",
+      "implemented": true,
+      "verified": true,
+      "released": false,
+      "evidence": "accounts-browser.e2e.cjs。エミュレータ検証のみ（2026-12-14）。本番未適用・未デプロイ"
+    },
+    {
+      "id": "history-cache",
+      "title": "本人の学習記録の端末キャッシュと差分取得",
+      "implemented": true,
+      "verified": true,
+      "released": false,
+      "evidence": "tests/history-cache.test.cjs 7/7、accounts-browser.e2e.cjs、負荷試験（2回目ログインの履歴取得 9,000→100件）。エミュレータ検証のみ（2026-12-14）。本番未適用・未デプロイ"
+    },
+    {
+      "id": "staff-provisioning",
+      "title": "管理環境からの管理者・教員登録",
+      "implemented": true,
+      "verified": true,
+      "released": false,
+      "evidence": "tests/admin-scripts.e2e.cjs 26/26。本番未実行"
+    },
+    {
+      "id": "legacy-cleanup",
+      "title": "旧PC-challengeの匿名アカウント・rankings整理（dry-run付き）",
+      "implemented": true,
+      "verified": true,
+      "released": false,
+      "evidence": "tests/admin-scripts.e2e.cjs 26/26。本番未実行"
     }
   ],
   "tasks": [
     {
-      "id": "rules-prod",
-      "title": "firestore.rules の本番反映と生徒・教員アクセスの確認（README の手順）",
-      "status": "未着手",
+      "id": "merge-stack",
+      "title": "PR #13〜#18・integration-ready・Ver.2.0 PR の順にレビュー・マージ",
+      "status": "検証待ち",
       "priority": "高"
     },
     {
-      "id": "weak-review",
-      "title": "苦手分野の復習・間隔反復",
+      "id": "rules-prod",
+      "title": "専用プロジェクトへ索引・Rulesを適用（runbook 2、管理者承認待ち）",
+      "status": "保留",
+      "priority": "高"
+    },
+    {
+      "id": "admin-bootstrap",
+      "title": "管理者登録とテスト生徒での確認（runbook 3〜4、管理者承認待ち）",
+      "status": "保留",
+      "priority": "高"
+    },
+    {
+      "id": "legacy-audit",
+      "title": "旧匿名アカウント・rankings の audit と削除判断（runbook 5）",
       "status": "未着手",
+      "priority": "中"
+    },
+    {
+      "id": "migration",
+      "title": "共有Firebaseからの学習履歴移行スクリプト（方針は runbook 6）",
+      "status": "未着手",
+      "priority": "中"
+    },
+    {
+      "id": "storage-plan",
+      "title": "学習記録の容量対策（アーカイブ設計またはBlaze判断）",
+      "status": "未着手",
+      "priority": "中"
+    },
+    {
+      "id": "weak-review",
+      "title": "苦手分野の復習・間隔反復（エミュレータで画面確認済み、本番未確認）",
+      "status": "検証待ち",
       "priority": "中"
     },
     {
@@ -126,11 +220,11 @@
   ],
   "bugs": [],
   "tests": {
-    "lastRunAt": "2026-12-09T14:30:00+09:00",
-    "passed": 7,
+    "lastRunAt": "2026-12-14T18:00:00+09:00",
+    "passed": 211,
     "failed": 0,
     "skipped": 0,
-    "source": "node --test tests/unit.test.js（Dev Core 側で実行）。エミュレータ E2E は docs/e2e-2026-12-07（58/58）"
+    "source": "単体31（node --test）、Rules 81（account-access.py）＋役割行列（final-access.py）、ブラウザ73（accounts-browser.e2e.cjs）、管理スクリプト26。すべてエミュレータ。負荷試験は docs/load-test-2026-12-14.md"
   },
   "deploy": {
     "status": "success",
@@ -145,11 +239,6 @@
       "kind": "ポータルからのリンク（2026-12-09 確認）"
     },
     {
-      "app": "BB Education",
-      "status": "planned",
-      "kind": "共通名簿・生徒カルテ（同じ Firebase プロジェクトを使用）"
-    },
-    {
       "app": "Test Craft",
       "status": "planned",
       "kind": "定期テスト前の反復確認テスト（docs/test-craft-repeat-review.md、提案段階）"
@@ -158,11 +247,21 @@
       "app": "Class Reaction",
       "status": "planned",
       "kind": "自己申告と正答率の比較（docs/class-reaction-integration.md、実装待ち）"
+    },
+    {
+      "app": "BB Education",
+      "status": "planned",
+      "kind": "共通名簿・生徒カルテ（Firebaseは別プロジェクト。連携方式は未定）"
+    },
+    {
+      "app": "BB QUANTUM",
+      "status": "implemented",
+      "kind": "承認済み単元別JSON（schemaVersion 2）を question-bank/ に配置して配信"
     }
   ],
   "resources": {
-    "firebaseProject": "bb-education-cf310",
-    "notes": "容量・読み書き回数は Dev Core の Resource Monitor で管理。未取得の値は null"
+    "firebaseProject": "pc-challenge-7245a",
+    "notes": "専用プロジェクト（Spark）。本番の読み書き・容量は未取得（null）。推計は docs/load-test-2026-12-14.md。共有プロジェクト bb-education-cf310 は main の公開版が使用中"
   },
   "handover": "HANDOVER.md"
 }
