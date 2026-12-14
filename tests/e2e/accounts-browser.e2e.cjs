@@ -188,7 +188,13 @@ async function batchChecks(s, uid) {
   check(`${name}: unsent answers survive closing the tab`, (await queued(s.page, uid)).length === 2);
   await s.page.click("[data-role=student]");
   await s.page.waitForSelector("#student-view:not(.hidden)");
-  await s.page.waitForFunction(() => /すべて保存済み/.test(document.getElementById("save-status").textContent), null, {timeout: 20000});
+  try {
+    await s.page.waitForFunction(() => /すべて保存済み/.test(document.getElementById("save-status").textContent), null, {timeout: 20000});
+  } catch (cause) {
+    const remaining = (await queued(s.page, uid)).length;
+    const saved = (await serverAnswers(uid)).filter(row => kept.includes(row.id)).length;
+    throw new Error(`Answer recovery did not report completion: ${saved}/${kept.length} on server, ${remaining} queued, status: ${await s.page.locator("#save-status").textContent()}`, {cause});
+  }
   const restored = await serverAnswers(uid);
   check(`${name}: answers from the closed tab sent once at the next start`,
     kept.every(id => restored.filter(r => r.id === id).length === 1) && (await queued(s.page, uid)).length === 0);

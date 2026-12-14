@@ -96,6 +96,7 @@
       }
       // A record holds one answer (legacy) or up to five (v: 2); features work on per-answer rows.
       const history = historyDocs.flatMap(d => window.MathPracticeOutbox.expand(d.id, d.data())).map(a => ({ ...a, subunit:reviewedUnit(a,a.subunit), questionText:a.questionText || (staff ? questionPreview(a.questionId) : a.problemNumber || a.questionId || "") }));
+      const hadUnsentAnswers = !staff && Boolean(outbox?.count());
       if (!staff) {
         for (const item of history) {
           const millis = item.createdAt?.toMillis?.();
@@ -122,6 +123,7 @@
       else $("retry-catalog").hidden = true;
       if (!staff) setCloudStatus(catalog === null ? catalogError() : "生徒としてログイン中");
       if (!staff && outbox?.count()) syncAnswers({all:true});
+      else if (hadUnsentAnswers && catalog !== null) syncState();
     } catch (e) { if (current !== loadVersion) return; console.error("Firestore load failed",e); setCloudStatus("Firebase接続済み・データ権限を確認"); }
   }
   // Weekly challenge destinations: the teacher's own classes, or every active class for an administrator.
