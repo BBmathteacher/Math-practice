@@ -238,3 +238,4 @@ body:has(#auth-logout[hidden]) .topbar:has(#auth-logout){display:none!important}
 .account-who input{width:1.4rem;height:1.4rem}
 .account-row.is-pending{background:#fff8e6}
 .auth-error.is-waiting{background:#eef7ee;color:#1f5f2a;font-size:14px;font-weight:700}
+.set-result-score{font-size:28px;font-weight:800;color:#2358ac;margin:8px 0}

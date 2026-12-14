@@ -6,6 +6,11 @@
 //   node scripts/publish-bank.cjs --project pc-challenge-7245a --rollback RELEASE_VERSION [--apply]
 //   node scripts/publish-bank.cjs --project pc-challenge-7245a --status
 //
+// Students see a material only when mathPracticeMaterials/{materialId} exists with published: true. A publish
+// lists the release's materials that have no such document; with --create-materials (and --apply) it creates
+// them, create-only and unpublished (title "<章>（<科目>）"). Existing material documents are never changed;
+// making a material visible to students stays a separate step (the 公開 checkbox in the teacher screen).
+//
 // Layout (content-addressed, nothing is ever overwritten or deleted):
 //   mpCatalogPages/{sha256}  catalog pages (IDs, unit names, counts; no question bodies)
 //   mpUnits/{sha256}         unit files (question bodies), readable only by approved users
@@ -51,6 +56,19 @@ async function loadRelease(db, rootBody) {
     frontier = next.filter(n => n in files);
   }
   return files;
+}
+
+// Materials of a release (subject, ID, chapter) from its catalog pages.
+function releaseMaterials(files) {
+  const rows = [];
+  for (const subject of JSON.parse(files["manifest.json"]).subjects) {
+    for (const material of JSON.parse(files["index/" + subject.sha256 + ".json"]).materials) {
+      const page = JSON.parse(files["index/" + material.sha256 + ".json"]);
+      const chapters = [...new Set(page.units.map(unit => unit.key[2]).filter(Boolean))];
+      rows.push({id: material.id, subject: subject.id, chapter: chapters.length === 1 ? chapters[0] : "", count: material.count});
+    }
+  }
+  return rows;
 }
 
 async function switchRoot(db, FieldValue, {release, body, count}) {
@@ -102,9 +120,19 @@ async function main() {
   const missing = names.filter((n, i) => !snaps[i].exists);
   const conflicting = names.filter((n, i) => snaps[i].exists && snaps[i].get("body") !== files[n]);
   if (conflicting.length) throw new Error(conflicting.length + " stored files differ from their hash; stop and investigate.");
+  const materials = releaseMaterials(files);
+  const materialSnaps = await getAll(db, materials.map(m => db.collection("mathPracticeMaterials").doc(m.id)));
+  const unregistered = materials.filter((m, i) => !materialSnaps[i].exists);
+  const unpublished = materials.filter((m, i) => materialSnaps[i].exists && materialSnaps[i].get("published") !== true).map(m => m.id);
+  const createMaterials = Boolean(opt["create-materials"]);
+  if (createMaterials && unregistered.some(m => !m.chapter)) throw new Error("A material spans several chapters; register it by hand.");
   console.log(JSON.stringify({emulator, project: opt.project, release: check.release, from: current?.release || null,
     questions: check.total, subjects: check.subjects, files: names.length, alreadyStored: names.length - missing.length,
-    toWrite: missing.length, apply: Boolean(opt.apply)}, null, 2));
+    toWrite: missing.length, materials: materials.map(m => m.id), materialsNotRegistered: unregistered.map(m => m.id),
+    materialsNotPublished: unpublished, createMaterials, apply: Boolean(opt.apply)}, null, 2));
+  if (unregistered.length && !createMaterials) {
+    console.log("Students cannot see " + unregistered.map(m => m.id).join(", ") + " until a material document exists (--create-materials).");
+  }
   if (!opt.apply) { console.log("Dry run only. Re-run with --apply to publish."); return; }
 
   let batch = db.batch(), bytes = 0, pending = 0;
@@ -123,6 +151,14 @@ async function main() {
       previous: current?.release || null, createdAt: FieldValue.serverTimestamp(), createdBy: "admin-sdk"});
   }
   await switchRoot(db, FieldValue, {release: check.release, body: root, count: check.total});
+  if (createMaterials) {
+    for (const m of unregistered) {
+      // create() fails if the document appeared meanwhile, so an existing material is never overwritten.
+      await db.collection("mathPracticeMaterials").doc(m.id).create({title: m.chapter + "（" + m.subject + "）", subject: m.subject,
+        unit: m.subject, chapter: m.chapter, published: false, createdAt: FieldValue.serverTimestamp(), createdBy: "admin-sdk"});
+      console.log("Registered material " + m.id + " (unpublished). Tick 公開 in the teacher screen to show it to students.");
+    }
+  }
   console.log("Published release " + check.release + " (" + check.total + " questions). Previous: " + (current?.release || "none"));
 }
 

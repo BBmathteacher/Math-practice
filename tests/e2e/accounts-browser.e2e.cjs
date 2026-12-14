@@ -317,7 +317,86 @@ async function run(browser, name, viewport, classId) {
   await s.page.waitForSelector("#student-view:not(.hidden)", {timeout: 15000});
   await d.page.waitForSelector("#student-view:not(.hidden)", {timeout: 15000});
   check(`${name}: approval starts the waiting students`, true);
+
+  // 5min Review: the teacher sets the range from the delivered (published) units only.
+  await t.page.locator("#teacher-view:not(.hidden) [data-back]").first().click();
+  await t.page.click("[data-role=teacher]");
+  await t.page.waitForSelector("#teacher-home-view:not(.hidden)");
+  await t.page.locator("#teacher-home-view .material-card:has(h3:text-is('5min Review')) button").click();
+  await t.page.selectOption('[data-d="material"]', MATERIAL);
+  await t.page.waitForSelector('[data-d="units"] input');
+  const offered = await t.page.locator('[data-d="units"] label').allTextContents();
+  check(`${name}: teacher 5min Review range lists the published units`, offered.map(x => x.trim()).join("|") === "場合の数（6問）|確率の基本性質（6問）", offered);
+  await t.page.locator('[data-d="units"] input[value="確率の基本性質"]').setChecked(false);
+  await t.page.locator('[data-d="units"] input[value="場合の数"]').setChecked(true);
+  await t.page.fill('[data-d="count"]', "3");
+  await t.page.locator('[data-d="enabled"]').setChecked(true);
+  await t.page.click('[data-d="save"]');
+  await t.page.waitForTimeout(500);
+  const material = (await rest("GET", `mathPracticeMaterials/${MATERIAL}`)).fields.dailyChallenge.mapValue.fields;
+  check(`${name}: teacher 5min Review range saved`, material.count.integerValue === "3"
+    && material.units.arrayValue.values.map(x => x.stringValue).join() === "場合の数", material);
+
+  // A first-time student (no history) takes the 5min Review: timer, explanation, result, records.
+  await d.page.reload();
+  await d.page.waitForFunction(() => window.mathPracticeFirebase?.auth?.currentUser);
+  await d.page.click("[data-role=student]");
+  await d.page.waitForSelector("#student-view:not(.hidden)");
+  const dailyCard = d.page.locator(".student-mode, article").filter({has: d.page.locator('h3:text-is("授業前5分チャレンジ")')}).first();
+  const dailyButton = dailyCard.locator("button").first();
+  await d.page.waitForFunction(() => [...document.querySelectorAll("h3")].find(h => h.textContent === "授業前5分チャレンジ")
+    ?.closest(".student-mode, article")?.querySelector("button")?.textContent === "チャレンジ開始", null, {timeout: 15000});
+  if (await dailyButton.isHidden()) await d.page.locator("details.student-extra > summary").click();
+  await dailyButton.click();
+  await d.page.waitForSelector("#practice-view:not(.hidden) .choice-button");
+  check(`${name}: 5min Review shows the 5-minute clock`, /残り [45]:\d\d/.test(await d.page.locator("#practice-progress + div").textContent()));
+  const dailyUnits = [];
+  for (let i = 0; i < 3; i++) {
+    await d.page.click(".choice-button[data-choice='0']");
+    await d.page.click("#check-answer");
+    await d.page.waitForSelector("#next-question:not(.hidden)");
+    if (i === 0) check(`${name}: 5min Review shows the explanation`, /解説/.test(await d.page.locator("#answer-feedback").textContent()));
+    dailyUnits.push(await d.page.evaluate(() => document.getElementById("next-question").textContent));
+    await d.page.click("#next-question");
+  }
+  check(`${name}: 5min Review uses the teacher's count`, dailyUnits.at(-1) === "演習を終了する", dailyUnits);
+  await d.page.waitForSelector("dialog.set-result[open]");
+  const result = await d.page.locator("dialog.set-result").textContent();
+  check(`${name}: 5min Review shows the result at the end`, /3 \/ 3 問正解/.test(result) && /場合の数：3 \/ 3/.test(result), result);
+  await d.page.screenshot({path: path.join(OUT, `${name}-daily-result.png`)});
+  await d.page.locator("dialog.set-result button").click();
+  await d.page.waitForFunction(() => /すべて保存済み/.test(document.getElementById("save-status").textContent), null, {timeout: 20000});
+  const dUid = await d.page.evaluate(() => window.mathPracticeFirebase.auth.currentUser.uid);
+  const dRecords = await query("mathPracticeAttempts", "uid", dUid);
+  const dModes = dRecords.flatMap(doc => doc.fields.v?.integerValue === "2" ? doc.fields.answers.arrayValue.values.map(a => a.mapValue.fields.practiceMode.stringValue) : [doc.fields.practiceMode.stringValue]);
+  check(`${name}: 5min Review answers saved as daily5`, dModes.length === 3 && dModes.every(m => m === "daily5"), dModes);
+  check(`${name}: 5min Review once a day per material`, (await dailyButton.textContent()) === "取り組み済み");
   await d.context.close();
+
+  if (name === "phone") {
+    // The 5-minute limit: time is moved forward in the page; answering stops and the result is shown.
+    const late = await openPage(browser, viewport);
+    const lateUid = await signIn(late.page, "late");
+    await seed(`mpAccess/${lateUid}`, {role: "student", status: "approved", name: "合成 遅刻", classId, number: 30, code});
+    await late.page.click("[data-role=student]");
+    await late.page.waitForSelector("#student-view:not(.hidden)");
+    await late.page.waitForFunction(() => [...document.querySelectorAll("h3")].find(h => h.textContent === "授業前5分チャレンジ")
+      ?.closest(".student-mode, article")?.querySelector("button")?.textContent === "チャレンジ開始", null, {timeout: 15000});
+    const lateButton = late.page.locator(".student-mode, article").filter({has: late.page.locator('h3:text-is("授業前5分チャレンジ")')}).first().locator("button").first();
+    if (await lateButton.isHidden()) await late.page.locator("details.student-extra > summary").click();
+    await lateButton.click();
+    await late.page.waitForSelector("#practice-view:not(.hidden) .choice-button");
+    await late.page.click(".choice-button[data-choice='1']");
+    await late.page.click("#check-answer");
+    await late.page.waitForSelector("#next-question:not(.hidden)");
+    await late.page.click("#next-question");
+    await late.page.evaluate(() => { const now = Date.now; Date.now = () => now() + 301000; });
+    await late.page.waitForSelector("dialog.set-result[open]", {timeout: 5000});
+    const lateResult = await late.page.locator("dialog.set-result").textContent();
+    check("phone: 5min Review stops at five minutes and shows the result", /5分経過/.test(lateResult) && /0 \/ 1 問正解/.test(lateResult)
+      && await visible(late.page, "student-view"), lateResult);
+    await late.context.close();
+  }
 
   // Past learning (3 days ago, wrong) so spaced repetition and weak-point review become due.
   const past = new Date(Date.now() - 3 * 86400000);
@@ -412,7 +491,8 @@ async function run(browser, name, viewport, classId) {
   await t.page.click("#account-panel >> button:text-is(\"学習状況を読み込む\")");
   await t.page.waitForFunction(() => /取組 \d+人/.test(document.querySelector("#account-panel .account-learning")?.textContent || ""));
   const learning = await t.page.locator("#account-panel .account-learning").textContent();
-  check(`${name}: class learning status`, /取組 1人/.test(learning), learning.slice(0, 120));
+  // The practising student plus the 5min Review student(s) of this class.
+  check(`${name}: class learning status`, new RegExp("取組 " + (name === "phone" ? 3 : 2) + "人").test(learning), learning.slice(0, 120));
   // Plan D: a second look reads only records created since the first.
   await t.page.click("#account-panel >> button:text-is(\"学習状況を読み込む\")");
   await t.page.waitForFunction(() => /新しい学習記録/.test(document.querySelector("#account-panel .account-learning")?.textContent || ""));

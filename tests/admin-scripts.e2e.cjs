@@ -114,7 +114,12 @@ const ok = (label, cond, detail) => { results.push(label); assert.ok(cond, label
   const wrongCount = {...r2, report: path.join(work, "wrong.json")};
   fs.writeFileSync(wrongCount.report, JSON.stringify({...r2.built.report, released: 99}));
   ok("count mismatch with the approval ledger refused", publish(wrongCount, "--apply").code === 1);
-  ok("publish r2", publish(r2, "--apply").code === 0 && (await live()).release === "r2" && (await live()).count === 7);
+  ok("publish reports materials students cannot see yet", /"materialsNotRegistered": \[\s*"m1",\s*"m2"\s*\]/.test(publish(r2).out));
+  await db.collection("mathPracticeMaterials").doc("m1").set({title: "既存の教材", subject: "数学A", published: true, dailyChallenge: {enabled: true}});
+  ok("publish r2", publish(r2, "--apply", "--create-materials").code === 0 && (await live()).release === "r2" && (await live()).count === 7);
+  const m1 = (await db.collection("mathPracticeMaterials").doc("m1").get()).data(), m2 = (await db.collection("mathPracticeMaterials").doc("m2").get()).data();
+  ok("an existing material is left unchanged", m1.title === "既存の教材" && m1.published === true && m1.dailyChallenge.enabled === true);
+  ok("a missing material is created unpublished", m2.title === "c（数学Ⅱ）" && m2.subject === "数学Ⅱ" && m2.chapter === "c" && m2.published === false);
   const conflict = release("r1", [["数学A", "m1", "c", "s", "u9", 1]], "r1-other");
   ok("reusing a version for different content refused", publish(conflict, "--apply").code === 1 && (await live()).release === "r2");
   ok("rollback dry run keeps r2", run("publish-bank.cjs", "--project", PROJECT, "--rollback", "r1").code === 0 && (await live()).release === "r2");

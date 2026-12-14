@@ -221,7 +221,10 @@
     staffQuestionRequest = request;
     return request;
   }
+  // Answers of the set in progress, for the result shown at the end of a 5-minute challenge.
+  let setResults = [];
   function renderQuestion() {
+    if (activeIndex === 0) setResults = [];
     const q = activeQuestions[activeIndex];
     selectedChoice = null; answered = false; pendingAnswer = null;
     $("answer-status").textContent = "";
@@ -278,6 +281,7 @@
       studentHistory.set(id, {...record, uid: cloudUser.uid, pending: true, localTime: true,
         createdAt: stampOf(record.answeredAt), questionText: plainText(q, q.text)});
       refreshHistory();
+      setResults.push({unit: record.subunit, correct});
     }
     if (!outbox.durable) {
       // This browser cannot keep data (for example a private window with storage blocked): the answer
@@ -567,8 +571,24 @@
   $("next-question").addEventListener("click", () => {
     if ($("next-question").classList.contains("hidden")) return;
     if (activeIndex + 1 < activeQuestions.length) { activeIndex++; renderQuestion(); $("question-text").focus(); }
-    else { renderStudent(); show("student-view"); }
+    else { const daily = reviewMode === "daily5"; renderStudent(); show("student-view"); if (daily) showSetResult("5分チャレンジ終了"); }
   });
+  function showSetResult(title) {
+    const rows = setResults.slice(), n = rows.length, c = rows.filter(r => r.correct).length;
+    const units = new Map();
+    for (const r of rows) { const u = units.get(r.unit) || {n:0,c:0}; u.n++; if (r.correct) u.c++; units.set(r.unit, u); }
+    const dialog = document.createElement("dialog");
+    dialog.className = "editor-dialog set-result";
+    dialog.innerHTML = '<h2>' + escapeHTML(title) + '</h2><p class="set-result-score">' + c + ' / ' + n + ' 問正解'
+      + (n ? '（' + Math.round(c / n * 100) + '%）' : '') + '</p>'
+      + [...units].map(([u, x]) => '<p>' + escapeHTML(u) + '：' + x.c + ' / ' + x.n + '</p>').join("")
+      + '<p class="auth-note">' + (n ? '回答は学習記録に保存されます。間違えた問題は「今日の解き直し」で復習でき、次回の5分チャレンジでも優先して出題されます。' : '回答した問題はありません。') + '</p>'
+      + '<button type="button" class="primary-button">閉じる</button>';
+    document.body.append(dialog);
+    dialog.querySelector("button").onclick = () => dialog.close();
+    dialog.addEventListener("close", () => dialog.remove());
+    dialog.showModal();
+  }
   document.querySelectorAll("[data-tab]").forEach(button => button.addEventListener("click", () => {
     document.querySelectorAll("[data-tab]").forEach(b => b.classList.toggle("active", b === button));
     document.querySelectorAll(".teacher-tab").forEach(tab => tab.classList.add("hidden"));
@@ -839,14 +859,17 @@
   function dailySettings(){
     dailyPanel.innerHTML='<h3>授業前5分チャレンジ設定</h3><label>教材 <select data-d="material">'+data.materials.map(m=>'<option value="'+escapeHTML(m.id)+'">'+escapeHTML(m.title)+'</option>').join("")+'</select></label><div data-d="units" style="display:flex;flex-wrap:wrap;gap:12px;margin:12px 0"></div><label>問題数 <input data-d="count" type="number" min="1" max="30" value="5"></label> <label><input data-d="enabled" type="checkbox"> 配信する</label> <button data-d="save" class="primary-button">設定を保存</button><p>公開済み問題のみ出題。制限時間5分。</p>';
     const f=k=>dailyPanel.querySelector('[data-d="'+k+'"]');
-    function sync(){const m=data.materials.find(m=>m.id===f("material").value),cfg=m?.dailyChallenge||{};const units=[...new Set(data.questions.filter(q=>q.materialId===m?.id&&q.published).map(q=>q.subunit||"未分類"))];f("units").innerHTML=units.map(u=>'<label><input type="checkbox" value="'+escapeHTML(u)+'" '+(!cfg.units||cfg.units.includes(u)?"checked":"")+'> '+escapeHTML(u)+'</label>').join("");f("count").value=cfg.count||5;f("enabled").checked=!!cfg.enabled;f("save").disabled=!m;}
+    // Staff do not hold question data; the units come from the delivered catalog (IDs, unit names and the
+    // publication flag only, no question bodies). Only questions delivered as published can be chosen.
+    let syncing=0;
+    async function sync(){const current=++syncing,m=data.materials.find(m=>m.id===f("material").value),cfg=m?.dailyChallenge||{};f("count").value=cfg.count||5;f("enabled").checked=!!cfg.enabled;f("save").disabled=true;if(!m){f("units").textContent="";return;}f("units").textContent="単元を読み込み中…";let rows=data.questions.filter(q=>q.materialId===m.id);if(!rows.length&&bank){try{rows=await bank.load(normalizeSubject(m.subject||m.unit),m.id);}catch(error){rows=[];if(error.code!=="missing-catalog-scope"&&current===syncing){f("units").textContent="単元を読み込めませんでした。通信状態を確認して教材を選び直してください。";return;}}}if(current!==syncing)return;const count=new Map();for(const q of rows.filter(q=>q.published)){const u=reviewedUnit(q,q.subunit)||"未分類";count.set(u,(count.get(u)||0)+1);}const saved=(cfg.units||[]).filter(u=>!count.has(u));if(!count.size){f("units").textContent="この教材には配信済みの公開問題がまだありません（公開問題のみ出題されます）。";f("save").disabled=false;return;}f("units").innerHTML=[...count].map(([u,n])=>'<label><input type="checkbox" value="'+escapeHTML(u)+'" '+(!cfg.units||cfg.units.includes(u)?"checked":"")+'> '+escapeHTML(u)+'（'+n+'問）</label>').join("")+(saved.length?'<small>配信されていない単元（'+escapeHTML(saved.join("、"))+'）は保存時に外れます。</small>':"");f("save").disabled=false;}
     f("material").onchange=sync;sync();
     f("save").onclick=async()=>{if(!["teacher","admin"].includes(cloudRole)||!cloudReady)return;const m=data.materials.find(m=>m.id===f("material").value),units=[...f("units").querySelectorAll("input:checked")].map(x=>x.value),count=Number(f("count").value),enabled=f("enabled").checked;if(!m||!Number.isInteger(count)||count<1||count>30||(enabled&&!units.length))return alert("範囲と問題数を確認してください");const cfg={units,count,enabled};try{await writeCloud("mathPracticeMaterials",m.id,{dailyChallenge:cfg});m.dailyChallenge=cfg;alert("保存しました");}catch(e){alert(e.message);}};
   }
   function dailyOptions(){return data.materials.filter(m=>m.published&&m.dailyChallenge?.enabled).map(m=>({m,qs:publishedQuestions(m.id).filter(q=>m.dailyChallenge.units.includes(q.subunit||"未分類"))})).filter(x=>x.qs.length);}
   function stopDaily(){clearInterval(dailyTimer);dailyTimer=null;clock.hidden=true;dailyDeadline=0;}
-  function tickDaily(){if(reviewMode!=="daily5"||$("practice-view").classList.contains("hidden")){stopDaily();return;}const left=Math.max(0,Math.ceil((dailyDeadline-Date.now())/1000));clock.textContent="残り "+Math.floor(left/60)+":"+String(left%60).padStart(2,"0");if(!left){stopDaily();reviewMode="normal";show("student-view");renderStudent();alert("5分経過！ 保存済みの回答は学習履歴に残ります。");}}
-  function renderDaily(){const card=reviewCard("授業前5分チャレンジ");if(!card)return;const options=dailyOptions(),done=new Set(data.history.filter(h=>h.uid===cloudUser?.uid&&h.date===today()&&h.practiceMode==="daily5").map(h=>h.materialId));const available=options.filter(x=>!done.has(x.m.id));const b=card.querySelector("button");card.querySelector(".material-tag").textContent=available.length?"最大5分":options.length?"取り組み済み":"未配信";b.disabled=!available.length;b.textContent=available.length?"チャレンジ開始":options.length?"取り組み済み":"未配信";b.onclick=async()=>{if(!cloudReady||cloudRole!=="student")return;const x=available.length===1?available[0]:available[Number(prompt(available.map((x,i)=>(i+1)+": "+x.m.title).join("\\n")))-1];if(!x)return;const qs=x.qs.slice();for(let i=qs.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[qs[i],qs[j]]=[qs[j],qs[i]];}stopDaily();if(!await startReview(qs.slice(0,x.m.dailyChallenge.count),"daily5"))return;dailyDeadline=Date.now()+300000;clock.hidden=false;tickDaily();dailyTimer=setInterval(tickDaily,250);};}
+  function tickDaily(){if(reviewMode!=="daily5"||$("practice-view").classList.contains("hidden")){stopDaily();return;}const left=Math.max(0,Math.ceil((dailyDeadline-Date.now())/1000));clock.textContent="残り "+Math.floor(left/60)+":"+String(left%60).padStart(2,"0");if(!left){stopDaily();reviewMode="normal";show("student-view");renderStudent();showSetResult("5分経過！");}}
+  function renderDaily(){const card=reviewCard("授業前5分チャレンジ");if(!card)return;const options=dailyOptions(),done=new Set(data.history.filter(h=>h.uid===cloudUser?.uid&&h.date===today()&&h.practiceMode==="daily5").map(h=>h.materialId));const available=options.filter(x=>!done.has(x.m.id));const b=card.querySelector("button");card.querySelector(".material-tag").textContent=available.length?"最大5分":options.length?"取り組み済み":"未配信";b.disabled=!available.length;b.textContent=available.length?"チャレンジ開始":options.length?"取り組み済み":"未配信";b.onclick=async()=>{if(!cloudReady||cloudRole!=="student")return;const x=available.length===1?available[0]:available[Number(prompt(available.map((x,i)=>(i+1)+": "+x.m.title).join("\\n")))-1];if(!x)return;/* Random order, then questions last answered wrong first, unseen next, last answered right last. */const qs=x.qs.slice();for(let i=qs.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[qs[i],qs[j]]=[qs[j],qs[i]];}const last=new Map();for(const h of data.history){if(h.uid!==cloudUser?.uid)continue;const t=Number.isFinite(h.answeredAt)?h.answeredAt:h.createdAt?.toMillis?.()||0;if(!last.has(h.questionId)||t>=last.get(h.questionId).t)last.set(h.questionId,{t,correct:h.correct});}const rank=q=>{const h=last.get(q.id);return !h?1:h.correct?2:0;};qs.sort((a,b)=>rank(a)-rank(b));stopDaily();if(!await startReview(qs.slice(0,x.m.dailyChallenge.count),"daily5"))return;dailyDeadline=Date.now()+300000;clock.hidden=false;tickDaily();dailyTimer=setInterval(tickDaily,250);};}
   const rt06=renderTeacher,rs06=renderStudent,show06=show;
   renderTeacher=function(){rt06();if(["teacher","admin"].includes(cloudRole))dailySettings();};
   renderStudent=function(){rs06();if(cloudRole==="student")renderDaily();};
@@ -856,6 +879,9 @@
   for(const [panel,title,desc] of [[bulk,"単元の一括公開管理","公開範囲を選択"],[dailyPanel,"5min Review","授業前の復習を配信"],[testPanel,"単元確認テスト","出題範囲と問題数を設定"]]){
     const wrap=document.createElement("details");wrap.className="admin-setting-card";const head=document.createElement("summary");head.innerHTML="<strong>"+title+"</strong><small>"+desc+"</small>";wrap.append(head,panel);settingsGrid.append(wrap);panel.classList.add("admin-setting-body");
   }
+  // Teacher home: the 5min Review card opens the range settings (material, units, number of questions).
+  const dailyCard=[...document.querySelectorAll("#teacher-home-view .material-card")].find(c=>c.querySelector("h3")?.textContent==="5min Review"),dailyOpen=dailyCard?.querySelector("button");
+  if(dailyOpen){dailyOpen.disabled=false;dailyOpen.textContent="出題範囲を設定";dailyOpen.className="primary-button";dailyOpen.onclick=()=>{if(!["teacher","admin"].includes(cloudRole)||!cloudReady)return;show("teacher-view");document.querySelector('[data-tab="materials"]')?.click();const wrap=dailyPanel.closest("details");if(wrap){wrap.open=true;wrap.scrollIntoView({block:"start"});}};}
 
   const shuffle07=qs=>{const a=qs.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
   function testSettings(){
