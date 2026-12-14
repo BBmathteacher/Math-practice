@@ -1,11 +1,8 @@
-// Firebase Web App configuration for Math Practice.
-// This API key identifies the Firebase project; access is controlled by Authentication and Firestore Security Rules.
+// Firebase Web SDK configuration for the dedicated Math Practice project.
 window.MATH_PRACTICE_FIREBASE_CONFIG = {
-  apiKey: "AIzaSyApGPb4wOIsXeAaf_4Ntmoj0qjLLcYprHA",
-  authDomain: "bb-education-cf310.firebaseapp.com",
-  projectId: "bb-education-cf310",
-  storageBucket: "bb-education-cf310.firebasestorage.app",
-  messagingSenderId: "8790080888",
-  appId: "1:8790080888:web:aeb13482a24d031cb65c8d",
-  measurementId: "G-4C2D68BZC6"
+  apiKey: "AIzaSyD4ekOGj9eFWTHQ21f1NbaEVNHjOZrI3cg",
+  authDomain: "pc-challenge-7245a.firebaseapp.com",
+  projectId: "pc-challenge-7245a",
+  messagingSenderId: "934399403639",
+  appId: "1:934399403639:web:244676621ff6c0da72c872"
 };

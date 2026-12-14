@@ -29,7 +29,7 @@
     errorBox.classList.remove("hidden");
   }
   const googleButton=document.createElement("button");
-  googleButton.type="button";googleButton.textContent="Googleでログイン（教員・管理者）";googleButton.hidden=true;submit.after(googleButton);
+  googleButton.type="button";googleButton.textContent="Googleでログイン";googleButton.hidden=true;submit.after(googleButton);
   function openAuth(role) {
     googleButton.hidden=false;
     requestedRole = role;
@@ -52,12 +52,17 @@
   }
 
   try {
-    if (!config || !window.firebase) throw new Error("Firebase設定またはSDKが読み込まれていません。");
-    const app = firebase.apps.length ? firebase.app() : firebase.initializeApp(config);
+    const target = window.MathPracticeFirebaseTarget.select(config,location);
+    if (!window.firebase) throw new Error("Firebase SDKが読み込まれていません。");
+    const name = "math-practice";
+    const app = firebase.apps.find(candidate=>candidate.name===name) || firebase.initializeApp(target.config,name);
+    if (app.options.projectId !== target.config.projectId || app.options.appId !== target.config.appId ||
+        app.options.apiKey !== target.config.apiKey || app.options.authDomain !== target.config.authDomain) {
+      throw new Error("既存のFirebase接続が専用Webアプリと一致しません。");
+    }
     auth = firebase.auth(app);
     db = firebase.firestore(app);
-    // Local test environment only: Firebase emulators on this machine (never used on a public host).
-    if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).get("emulator") === "1") {
+    if (target.emulator) {
       auth.useEmulator("http://127.0.0.1:9099");
       db.useEmulator("127.0.0.1", 8080);
     }
@@ -94,10 +99,14 @@
     const user = auth.currentUser;
     if (!user) return;
     try {
+      const provider = (await user.getIdTokenResult()).signInProvider;
+      if (user.isAnonymous || !["google.com","password"].includes(provider)) {
+        throw new Error("Googleまたはメールアカウントでログインしてください。");
+      }
       const access = db.collection("mpAccess").doc(user.uid);
       let snap = await access.get({source:"server"});
-      const passwordSession = role === "student" && (await user.getIdTokenResult()).signInProvider === "password";
-      if (!snap.exists && passwordSession) {
+      const studentSession = role === "student";
+      if (!snap.exists && studentSession) {
         await db.runTransaction(async transaction => {
           if (!(await transaction.get(access)).exists) {
             transaction.set(access,{role:"student",status:"pending",createdAt:firebase.firestore.FieldValue.serverTimestamp()});
@@ -110,7 +119,7 @@
       if (!profile || profile.status !== "approved") {
         throw new Error(profile?.status === "suspended" ? "利用停止中です。" : "利用承認をお待ちください。");
       }
-      const canEnter = role === "student" ? profile.role === "student" && passwordSession
+      const canEnter = role === "student" ? profile.role === "student" && studentSession
         : role === "teacher" ? ["admin","teacher"].includes(profile.role) : profile.role === "admin";
       if (!canEnter) throw new Error("選択した画面の利用権限がありません。");
       window.mathPracticeProfile = profile;
