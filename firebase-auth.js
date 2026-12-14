@@ -11,6 +11,30 @@
   let auth = null, db = null, currentUser = null;
   let resolveReady; const authReady=new Promise(resolve=>{resolveReady=resolve;});
 
+  let stopAccessWatch = () => {};
+  function watchAccess(user, profile, access, gate) {
+    stopAccessWatch();
+    let active = true;
+    const unwatch = [];
+    function revoke() {
+      if (!active || auth.currentUser?.uid !== user.uid) return;
+      stopAccessWatch();
+      window.mathPracticeProfile = null;
+      window.dispatchEvent(new Event("mathpractice-access-revoked"));
+    }
+    stopAccessWatch = () => {
+      active = false;
+      unwatch.forEach(stop=>stop());
+    };
+    unwatch.push(access.onSnapshot({includeMetadataChanges:true},snapshot=>{
+      const record = snapshot.data();
+      if (!snapshot.metadata.fromCache && (record?.status !== "approved" || record.role !== profile.role)) revoke();
+    },revoke));
+    if (profile.role !== "admin") unwatch.push(gate.onSnapshot({includeMetadataChanges:true},snapshot=>{
+      if (!snapshot.metadata.fromCache && snapshot.data()?.paused === true) revoke();
+    },revoke));
+  }
+
   function setStatus(message, good = false) {
     if (!status) return;
     status.textContent = message;
@@ -75,7 +99,7 @@
       window.mathPracticeUser = user;
       window.mathPracticeProfile = null;
       document.getElementById("admin-mode-card").hidden=false;
-      if (!user) { setStatus("ログインしていません"); return; }
+      if (!user) { stopAccessWatch(); setStatus("ログインしていません"); return; }
       setStatus("ログイン済み・利用モードを選択してください", true);
     });
   } catch (e) {
@@ -122,6 +146,12 @@
       const canEnter = role === "student" ? profile.role === "student" && studentSession
         : role === "teacher" ? ["admin","teacher"].includes(profile.role) : profile.role === "admin";
       if (!canEnter) throw new Error("選択した画面の利用権限がありません。");
+      const gate = db.collection("mpSettings").doc("access");
+      if (profile.role !== "admin" && (await gate.get({source:"server"})).data()?.paused === true) {
+        throw new Error("現在は緊急停止中です。");
+      }
+      if (auth.currentUser?.uid !== user.uid) return;
+      watchAccess(user,profile,access,gate);
       window.mathPracticeProfile = profile;
       window.dispatchEvent(new CustomEvent("mathpractice-authenticated", {detail:{user,profile,viewRole:role}}));
       dialog.close();

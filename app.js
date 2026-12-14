@@ -250,6 +250,24 @@
     $("next-question").classList.remove("hidden");
   }
 
+  window.addEventListener("mathpractice-access-revoked", () => {
+    session++;
+    loadVersion++;
+    cloudReady = false;
+    cloudUser = null;
+    bank = null;
+    activeQuestions = [];
+    activeMaterial = pendingAnswer = null;
+    studentHistory.clear();
+    data = {materials:[],questions:[],history:[]};
+    resetStaffPages();
+    stopDaily();
+    if (weeklyDialog.open) weeklyClose();
+    document.querySelectorAll("dialog[open]").forEach(dialog=>dialog.close());
+    show("welcome-view");
+    setCloudStatus("利用権限が変更されました。管理者に確認してください。");
+  });
+
   window.addEventListener("mathpractice-authenticated", async e => {
     if (e.detail?.profile?.status !== "approved") return;
     const current = ++session;
@@ -257,6 +275,11 @@
     staffInventoryLoaded = false;
     staffHistoryLoaded = false;
     resetStaffPages();
+    const classSelect = $("staff-pending-page").elements.classId;
+    const rolesClasses = e.detail.profile.classIds;
+    const classes = Array.isArray(rolesClasses) ? rolesClasses.filter(value=>typeof value==="string" && value) : [];
+    classSelect.replaceChildren(...(e.detail.profile.role==="admin"
+      ? [new Option("全クラス","all")] : classes.map(value=>new Option(value,value))));
     staffQuestionRequest = null;
     const role = e.detail.viewRole === "student" ? "student" : e.detail.viewRole === "teacher" ? "teacher" : e.detail.profile.role;
     if (cloudUser?.uid !== e.detail.user.uid || cloudRole !== role) {
@@ -348,9 +371,65 @@
     staffQuestionPage();
     staffAttemptPage();
     resetAccessPage();
+    resetPendingPage();
     $("staff-attempt-page").reset();
     $("staff-question-page").reset();
   }
+  const pendingForm = $("staff-pending-page");
+  const pendingList = pendingForm.querySelector("ul");
+  const pendingStatus = pendingForm.querySelector("[role=status]");
+  const pendingNext = pendingForm.querySelector("[data-next-pending]");
+  const pendingSubmit = pendingForm.querySelector('button[type="submit"]');
+  let pendingCursor, pendingVersion = 0;
+  function resetPendingPage() {
+    pendingVersion++;
+    pendingCursor = null;
+    pendingList.replaceChildren();
+    pendingStatus.textContent = "";
+    pendingSubmit.disabled = false;
+    pendingNext.disabled = true;
+  }
+  async function fetchPending(cursor) {
+    if (!cloudReady || !["teacher","admin"].includes(cloudRole)) return;
+    const version = ++pendingVersion;
+    const classId = pendingForm.elements.classId.value;
+    if (cloudRole==="teacher" && !classId) return;
+    pendingSubmit.disabled = pendingNext.disabled = true;
+    pendingStatus.textContent = "読み込み中…";
+    try {
+      const base = cloud().collection("mpAccess").where("role","==","student").where("status","==","pending");
+      const scope = cloudRole==="teacher" ? base.where("reviewerUid","==",cloudUser.uid).where("classId","==",classId) : base;
+      let query = scope.orderBy(firebase.firestore.FieldPath.documentId()).limit(25);
+      if (cursor) query = query.startAfter(cursor);
+      const snapshot = await query.get({source:"server"});
+      if (version !== pendingVersion) return;
+      pendingCursor = snapshot.size===25 ? snapshot.docs.at(-1) : null;
+      pendingList.replaceChildren(...snapshot.docs.map(doc=>{
+        const row = document.createElement("li"), choose = document.createElement("button");
+        choose.type = "button";
+        choose.className = "secondary-button";
+        choose.textContent = doc.id;
+        choose.onclick = () => {
+          accessForm.elements.uid.value = doc.id;
+          accessForm.requestSubmit();
+        };
+        row.append(choose);
+        return row;
+      }));
+      pendingStatus.textContent = snapshot.empty ? "承認待ちの生徒はいません。" : snapshot.size+"件を表示";
+    } catch {
+      if (version === pendingVersion) pendingStatus.textContent = "一覧を取得できませんでした。担当クラスと接続を確認してください。";
+    } finally {
+      if (version === pendingVersion) {
+        pendingSubmit.disabled = false;
+        pendingNext.disabled = !pendingCursor;
+      }
+    }
+  }
+  pendingForm.onsubmit = event=>{event.preventDefault();resetPendingPage();fetchPending();};
+  pendingForm.elements.classId.onchange = resetPendingPage;
+  pendingNext.onclick = ()=>fetchPending(pendingCursor);
+
   const accessForm = $("staff-access-page");
   const accessSelect = accessForm.elements.accessStatus;
   const accessSave = accessForm.querySelector("[data-save-access]");
@@ -409,7 +488,10 @@
         if (version !== accessVersion || snapshot.data()?.status !== status) throw new Error("Status changed");
         transaction.update(ref,{status:target});
       });
-      if (version === accessVersion) accessMessage.textContent = "「"+statusNames[target]+"」に更新しました。";
+      if (version === accessVersion) {
+        accessMessage.textContent = "「"+statusNames[target]+"」に更新しました。";
+        if (pendingList.childElementCount) fetchPending();
+      }
     } catch {
       if (version === accessVersion) accessMessage.textContent = "更新できませんでした。現在の状態を再照会してください。";
     } finally {

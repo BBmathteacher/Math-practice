@@ -8,7 +8,12 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/mpAccess/$(request.auth.uid)).data;
     }
     function approved(roles) {
-      return request.auth != null && supportedProvider() && account().status == 'approved' && account().role in roles;
+      return request.auth != null && supportedProvider() && account().status == 'approved' && account().role in roles
+        && (account().role == 'admin' || !emergencyPaused());
+    }
+    function emergencyPaused() {
+      let settings = /databases/$(database)/documents/mpSettings/access;
+      return exists(settings) && get(settings).data.get('paused', false) == true;
     }
     function supportedProvider() { return request.auth.token.firebase.sign_in_provider in ['google.com','password']; }
     function student() { return approved(['student']); }
@@ -20,13 +25,18 @@ service cloud.firestore {
 
     // This candidate is a complete policy for a dedicated test database.
     // Do not replace the shared policy with this file.
+    match /mpSettings/access {
+      allow get: if request.auth != null && supportedProvider();
+    }
     match /mpAccess/{uid} {
       function reviewer() {
         return approved(['teacher']) && resource.data.role == 'student'
-          && resource.data.get('reviewerUid', '') == request.auth.uid;
+          && resource.data.get('reviewerUid', '') == request.auth.uid
+          && resource.data.get('classId', '') in account().get('classIds', []);
       }
       allow get: if (own(uid) && supportedProvider()) || admin() || reviewer();
-      allow list: if admin();
+      allow list: if (admin() || (reviewer() && resource.data.status == 'pending'))
+        && request.query.limit <= 25;
       allow create: if own(uid)
         && request.resource.data.keys().hasOnly(['role', 'status', 'createdAt'])
         && request.resource.data.role == 'student'

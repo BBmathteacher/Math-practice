@@ -174,6 +174,12 @@
         </div>
         <div id="teacher-reports-tab" class="teacher-tab hidden"><div id="admin-reports"></div></div><div id="teacher-insights-tab" class="teacher-tab hidden">
           <div class="section-heading"><div><span class="eyebrow">LEARNING INSIGHTS</span><h2>学習状況</h2></div></div>
+          <form id="staff-pending-page" class="panel staff-page">
+            <label>承認待ちのクラス <select name="classId" required></select></label>
+            <button type="submit" class="secondary-button">承認待ちを表示</button>
+            <button type="button" class="secondary-button" data-next-pending disabled>次の25件</button>
+            <p role="status"></p><ul></ul>
+          </form>
           <form id="staff-access-page" class="panel staff-page">
             <label>利用承認・停止・再開 <input name="uid" aria-label="対象生徒のUID" autocomplete="off" maxlength="128" required></label>
             <button type="submit" class="secondary-button">現在の状態を照会</button>
@@ -242,13 +248,13 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="firebase-config.js?v=dedicated2"></script>
   <script src="firebase-target.js?v=2"></script>
-  <script src="firebase-auth.js?v=dedicated2"></script>
+  <script src="firebase-auth.js?v=integration1"></script>
   <script src="import-check.js?v=100"></script>
 <script src="math-render.js?v=practice-quality1"></script>
 <script src="learning-aggregate.js?v=1"></script>
 <script src="question-bank.js?v=practice-quality4-retry"></script>
 <script src="question-catalog.js?v=practice-quality4-retry"></script>
 <script src="answer-save.js?v=1"></script>
-<script src="app.js?v=dedicated1"></script>
+<script src="app.js?v=integration1"></script>
 </body>
 </html>
