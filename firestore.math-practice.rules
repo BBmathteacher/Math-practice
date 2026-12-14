@@ -11,6 +11,7 @@ service cloud.firestore {
     function accessPath(uid) { return /databases/$(database)/documents/mpAccess/$(uid); }
     function rosterPath(key) { return /databases/$(database)/documents/mpRoster/$(key); }
     function classPath(id) { return /databases/$(database)/documents/mpClasses/$(id); }
+    function codePath(code) { return /databases/$(database)/documents/mpClassCodes/$(code); }
     function account() { return get(accessPath(request.auth.uid)).data; }
     function approved(roles) {
       return signedIn() && account().status == 'approved' && account().role in roles
@@ -51,7 +52,8 @@ service cloud.firestore {
     match /mpClasses/{classId} {
       function row() { return request.resource.data; }
       allow get: if signedIn();
-      allow list: if signedIn() && request.query.limit <= 100;
+      // Students do not browse classes: they enter the class code their teacher shows.
+      allow list: if staff() && request.query.limit <= 100;
       allow create, update: if admin() && classId.matches('^[0-9]{4}-[A-Za-z0-9_-]{1,40}$')
         && row().keys().hasOnly(['name', 'schoolYear', 'active', 'updatedAt'])
         && nonempty(row().name, 40)
@@ -75,6 +77,21 @@ service cloud.firestore {
           && schedule().end.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
           && schedule().start <= schedule().end;
       }
+    }
+
+    // Class codes (6 characters, no 0/O/1/I/L). Knowing a code only lets a student apply to that class;
+    // the teacher still approves every application. A code is retired by setting active to false.
+    match /mpClassCodes/{code} {
+      function c() { return request.resource.data; }
+      allow get: if signedIn() && resource.data.active == true;
+      allow list: if request.query.limit <= 20 && manages(resource.data.classId);
+      allow create: if code.matches('^[A-HJKMNP-Z2-9]{6}$')
+        && c().keys().hasOnly(['classId', 'active', 'createdAt', 'createdBy'])
+        && manages(c().classId) && activeClass(c().classId)
+        && c().active == true && c().createdAt == request.time && c().createdBy == request.auth.uid;
+      allow update: if manages(resource.data.classId)
+        && c().diff(resource.data).affectedKeys().hasOnly(['active', 'updatedAt', 'updatedBy'])
+        && c().active == false && c().updatedAt == request.time && c().updatedBy == request.auth.uid;
     }
 
     // One document per (class, attendance number). Creating an existing key is an update and fails,
@@ -108,10 +125,13 @@ service cloud.firestore {
       // Teachers list one of their classes at a time; administrators may list everything. Max 100 per page.
       allow list: if request.query.limit <= 100
         && (admin() || (resource.data.role == 'student' && teaches(resource.data.classId)));
-      // Self-service application: a pending student in an active class with the seat claimed atomically.
-      // Sign-in alone never grants use of Math Practice.
+      // Self-service application: a pending student in an active class, with a valid class code for that
+      // class and the seat claimed atomically. Sign-in alone, or a code alone, never grants use of Math Practice.
       allow create: if own(uid)
-        && next().keys().hasOnly(['role', 'status', 'name', 'classId', 'number', 'createdAt'])
+        && next().keys().hasOnly(['role', 'status', 'name', 'classId', 'number', 'code', 'createdAt'])
+        && next().code is string && next().code.matches('^[A-HJKMNP-Z2-9]{6}$')
+        && get(codePath(next().code)).data.classId == next().classId
+        && get(codePath(next().code)).data.active == true
         && next().role == 'student' && next().status == 'pending'
         && nonempty(next().name, 40)
         && nonempty(next().classId, 60) && activeClass(next().classId)

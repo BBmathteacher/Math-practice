@@ -14,46 +14,82 @@
   const validNumber = value => Number.isInteger(value) && value >= 1 && value <= 99;
   const seat = (classId, number) => classId + "_" + number;
 
-  async function activeClasses(db) {
-    const snapshot = await db.collection("mpClasses").where("active","==",true).limit(PAGE).get({source:"server"});
-    return snapshot.docs.map(doc => ({id:doc.id, ...doc.data()}))
-      .sort((a,b) => (b.schoolYear - a.schoolYear) || a.name.localeCompare(b.name,"ja"));
+  // Class codes: 6 characters without look-alikes (0/O, 1/I/L). A code only lets a student apply.
+  const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  const CODE = /^[A-HJKMNP-Z2-9]{6}$/;
+  const normalizeCode = value => String(value || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+  function newCode() {
+    const bytes = crypto.getRandomValues(new Uint8Array(6));
+    return [...bytes].map(b => CODE_CHARS[b % CODE_CHARS.length]).join("");
+  }
+  function joinLink(code) { return location.origin + location.pathname + "?code=" + code; }
+  // A code from the join link (?code=XXXXXX) is remembered for this browser tab until the application is sent.
+  const linkCode = (() => {
+    const fromUrl = normalizeCode(new URLSearchParams(location.search).get("code"));
+    if (CODE.test(fromUrl)) { try { sessionStorage.setItem("mp-join-code", fromUrl); } catch {} return fromUrl; }
+    try { return sessionStorage.getItem("mp-join-code") || ""; } catch { return ""; }
+  })();
+  async function lookupCode(db, code) {
+    const entry = await db.collection("mpClassCodes").doc(code).get({source:"server"});
+    const classId = entry.data()?.classId;
+    if (!classId) throw new Error("missing");
+    const row = await db.collection("mpClasses").doc(classId).get({source:"server"});
+    if (!row.exists || row.data().active !== true) throw new Error("inactive");
+    return {classId, name:row.data().name, schoolYear:row.data().schoolYear};
   }
 
   // ---- Student application -----------------------------------------------------------------------
   function apply(db, user) {
     return new Promise(resolve => {
       const message = el("p", {className:"auth-error hidden", role:"alert"});
+      const code = el("input", {name:"code", required:true, maxLength:6, autocomplete:"off", autocapitalize:"characters",
+        spellcheck:false, placeholder:"例：K7M2QX", className:"join-code-input", value:linkCode});
+      const found = el("p", {className:"join-class", role:"status"});
       const name = el("input", {name:"name", required:true, maxLength:40, autocomplete:"name", placeholder:"例：静岡 太郎"});
-      const classId = el("select", {name:"classId", required:true});
-      const number = el("input", {name:"number", type:"number", min:1, max:99, required:true, inputMode:"numeric"});
-      const submit = el("button", {className:"primary-button auth-submit", type:"submit", textContent:"利用を申請する"});
+      const number = el("input", {name:"number", type:"number", min:1, max:99, required:true, inputMode:"numeric", placeholder:"例：12"});
+      const submit = el("button", {className:"primary-button auth-submit", type:"submit", textContent:"申請する"});
       const cancel = el("button", {className:"secondary-button", type:"button", textContent:"やめる"});
       const form = el("form", {},
         el("div", {className:"dialog-heading"}, el("div", {},
           el("span", {className:"eyebrow", textContent:"FIRST REGISTRATION"}), el("h2", {textContent:"Math Practice 利用申請"}))),
-        el("p", {className:"auth-note", textContent:"先生が本人確認をして承認すると演習を始められます。申請内容は担当の先生と管理者だけが確認します。"}),
-        el("label", {}, "氏名", name), el("label", {}, "クラス", classId), el("label", {}, "出席番号", number),
+        el("p", {className:"auth-note", textContent:"先生が表示したクラスコードを入力してください。先生が承認すると演習を始められます。"}),
+        el("label", {}, "クラスコード（6文字）", code), found, el("label", {}, "氏名", name), el("label", {}, "出席番号", number),
         message, submit, cancel);
       const dialog = el("dialog", {className:"editor-dialog auth-dialog", id:"apply-dialog"}, form);
       document.body.append(dialog);
       const finish = value => { dialog.close(); dialog.remove(); resolve(value); };
       const fail = text => { message.textContent = text; message.classList.remove("hidden"); };
+      let target = null, lookup = 0;
+      async function check() {
+        const value = normalizeCode(code.value);
+        if (code.value !== value) code.value = value;
+        target = null;
+        found.textContent = "";
+        if (value.length < 6) return;
+        const current = ++lookup;
+        found.textContent = "確認中…";
+        try {
+          const row = await lookupCode(db, value);
+          if (current !== lookup) return;
+          target = {...row, code:value};
+          found.textContent = "クラス：" + row.name + "（" + row.schoolYear + "年度）";
+          if (!name.value) name.focus();
+        } catch {
+          if (current === lookup) found.textContent = "このクラスコードは見つかりません。先生が表示しているコードを確かめてください。";
+        }
+      }
+      code.oninput = check;
       cancel.onclick = () => finish(false);
       dialog.addEventListener("cancel", () => finish(false));
-      submit.disabled = true;
-      activeClasses(db).then(classes => {
-        classId.replaceChildren(el("option", {value:"", textContent:"クラスを選択"}),
-          ...classes.map(row => el("option", {value:row.id, textContent:row.name+"（"+row.schoolYear+"年度）"})));
-        submit.disabled = false;
-        if (!classes.length) fail("申請できるクラスがまだありません。先生に確認してください。");
-      }).catch(() => fail("クラス一覧を取得できませんでした。時間をおいて再度お試しください。"));
       form.onsubmit = async event => {
         event.preventDefault();
         message.classList.add("hidden");
-        const row = {role:"student", status:"pending", name:name.value.trim(), classId:classId.value, number:Number(number.value)};
-        if (!validName(row.name) || !row.classId || !validNumber(row.number)) {
-          fail("氏名・クラス・出席番号（1〜99）を入力してください。");
+        if (!target) await check();
+        if (!target) { fail("クラスコードを確かめてください。"); return; }
+        const row = {role:"student", status:"pending", name:name.value.trim().replace(/\s+/g, " "), classId:target.classId,
+          number:Number(number.value), code:target.code};
+        if (!validName(row.name) || !validNumber(row.number)) {
+          fail("氏名と出席番号（1〜99）を入力してください。");
           return;
         }
         submit.disabled = true;
@@ -62,15 +98,17 @@
           batch.set(db.collection("mpAccess").doc(user.uid), {...row, createdAt:stamp()});
           batch.set(db.collection("mpRoster").doc(seat(row.classId,row.number)), {uid:user.uid, classId:row.classId, number:row.number});
           await batch.commit();
+          try { sessionStorage.removeItem("mp-join-code"); } catch {}
           finish(true);
         } catch (error) {
           fail(error?.code === "permission-denied"
-            ? "このクラス・出席番号はすでに申請されています。番号を確かめ、誤りがなければ先生に相談してください。"
+            ? "この出席番号はすでに申請されています。番号を確かめ、誤りがなければ先生に伝えてください。"
             : "申請を送信できませんでした。通信状態を確認して再度お試しください。");
           submit.disabled = false;
         }
       };
       dialog.showModal();
+      if (linkCode) check(); else code.focus();
     });
   }
 
@@ -86,12 +124,17 @@
   const status = el("p", {role:"status"});
   const list = el("div", {className:"account-list"});
   const bulk = el("div", {className:"account-bulk", hidden:true});
+  const codesArea = el("div", {className:"account-codes"});
+  const approvalBar = el("div", {className:"account-approval"});
+  const selected = new Set();
+  let unwatch = null;
+  const stopWatch = () => { if (unwatch) { unwatch(); unwatch = null; } };
   const learning = el("div", {className:"account-learning"});
   const adminArea = el("div", {className:"account-admin", hidden:true});
   panel.append(el("h3", {textContent:"生徒アカウント管理"}),
-    el("p", {className:"auth-note", textContent:"担当クラスの申請を本人確認のうえ承認します。表示は最大100人／クラスです。"}),
+    el("p", {className:"auth-note", textContent:"クラスコードを生徒に示し、届いた申請を本人確認のうえ承認します。名簿は自動で更新されます（最大100人／クラス）。"}),
     el("div", {className:"account-controls"}, el("label", {}, "クラス ", classSelect), loadButton, search, statusFilter),
-    status, list, bulk, learning, adminArea);
+    codesArea, status, approvalBar, list, bulk, learning, adminArea);
 
   const isAdmin = () => ctx?.profile.role === "admin";
   const actor = () => ctx.user.uid;
@@ -112,27 +155,131 @@
     if (isAdmin()) renderClassAdmin();
   }
 
+  // The roster of the selected class is watched live, so applications appear while students register.
   async function loadRoster() {
     const classId = classSelect.value, current = ++version;
+    stopWatch();
+    selected.clear();
     if (!ctx || !classId) { status.textContent = "担当クラスが登録されていません。管理者に確認してください。"; return; }
-    loadButton.disabled = true;
     status.textContent = "読み込み中…";
+    renderCodes(classId, current);
+    let first = true;
+    unwatch = ctx.db.collection("mpAccess").where("classId","==",classId).where("role","==","student").limit(PAGE)
+      .onSnapshot(snapshot => {
+        if (current !== version) return;
+        roster = snapshot.docs.map(doc => ({uid:doc.id, ...doc.data()})).sort((a,b) => a.number - b.number);
+        for (const uid of [...selected]) if (!roster.some(row => row.uid === uid && row.status === "pending")) selected.delete(uid);
+        status.textContent = summary(classId, snapshot.size === PAGE);
+        renderRoster();
+        renderBulk();
+        if (first) { first = false; renderLearningControls(); }
+      }, () => {
+        if (current === version) status.textContent = "名簿を取得できませんでした。担当クラス・権限・接続を確認してください。";
+      });
+  }
+
+  // Counts and attendance numbers. Two accounts can never hold the same number (one roster document per
+  // class and number), so the teacher only needs to look for numbers nobody has registered yet.
+  function summary(classId, full) {
+    const count = state => roster.filter(row => row.status === state).length;
+    const numbers = new Set(roster.map(row => row.number));
+    const top = Math.max(0, ...numbers);
+    const gaps = [];
+    for (let n = 1; n < top; n++) if (!numbers.has(n)) gaps.push(n);
+    return className(classId) + "：登録 " + roster.length + "人（承認待ち " + count("pending") + "・利用可 " + count("approved")
+      + (count("suspended") ? "・停止 " + count("suspended") : "") + "）。出席番号の重複はありません"
+      + (gaps.length ? "。未登録の番号：" + gaps.join(", ") : "") + (full ? "（100人を超える分は表示されません）" : "");
+  }
+
+  async function approveSelected(button) {
+    const targets = roster.filter(row => row.status === "pending" && selected.has(row.uid));
+    if (!targets.length) return;
+    button.disabled = true;
+    let done = 0;
     try {
-      const snapshot = await ctx.db.collection("mpAccess").where("classId","==",classId).where("role","==","student")
-        .limit(PAGE).get({source:"server"});
-      if (current !== version) return;
-      roster = snapshot.docs.map(doc => ({uid:doc.id, ...doc.data()})).sort((a,b) => a.number - b.number);
-      const pending = roster.filter(row => row.status === "pending").length;
-      status.textContent = className(classId)+"：登録 "+roster.length+"人・承認待ち "+pending+"人"
-        + (snapshot.size === PAGE ? "（100人を超える分は表示されません）" : "");
-      renderRoster();
-      renderBulk();
-      renderLearningControls();
+      for (let i = 0; i < targets.length; i += 20) {
+        const batch = ctx.db.batch();
+        for (const row of targets.slice(i, i + 20)) {
+          batch.update(ctx.db.collection("mpAccess").doc(row.uid), {status:"approved", updatedAt:stamp(), updatedBy:actor()});
+        }
+        await batch.commit();
+        done += Math.min(20, targets.length - i);
+      }
+      status.textContent = done + "人を承認しました。";
     } catch {
-      if (current === version) status.textContent = "名簿を取得できませんでした。担当クラス・権限・接続を確認してください。";
-    } finally {
-      if (current === version) loadButton.disabled = false;
+      status.textContent = (done ? done + "人を承認しました。" : "") + "残りを承認できませんでした。名簿を確認してもう一度押してください。";
+    } finally { button.disabled = false; }
+  }
+
+  function renderApprovalBar() {
+    const pending = roster.filter(row => row.status === "pending");
+    if (!pending.length) { approvalBar.replaceChildren(); return; }
+    const all = el("button", {type:"button", className:"secondary-button",
+      textContent:selected.size === pending.length ? "選択を解除" : "承認待ちをすべて選択"});
+    all.onclick = () => {
+      if (selected.size === pending.length) selected.clear(); else for (const row of pending) selected.add(row.uid);
+      renderRoster();
+    };
+    const go = el("button", {type:"button", className:"primary-button", textContent:"選択した " + selected.size + "人を承認",
+      disabled:!selected.size});
+    go.onclick = () => approveSelected(go);
+    approvalBar.replaceChildren(el("p", {className:"auth-note",
+      textContent:"氏名と出席番号を確かめてから選択してください。番号の誤りは「却下」で取り消すと、その番号が空きます。"}), all, go);
+  }
+
+  // ---- Class codes (teacher of the class or administrator) ------------------------------------------
+  async function renderCodes(classId, current) {
+    codesArea.replaceChildren(el("p", {className:"auth-note", textContent:"クラスコードを確認中…"}));
+    let codes = [];
+    try {
+      const snap = await ctx.db.collection("mpClassCodes").where("classId","==",classId).limit(20).get({source:"server"});
+      codes = snap.docs.map(doc => ({code:doc.id, ...doc.data()})).filter(row => row.active)
+        .sort((a,b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
+    } catch {
+      if (current === version) codesArea.replaceChildren(el("p", {className:"auth-note", textContent:"クラスコードを取得できませんでした。"}));
+      return;
     }
+    if (current !== version) return;
+    const active = codes[0]?.code;
+    const issue = el("button", {type:"button", className:active ? "secondary-button" : "primary-button",
+      textContent:active ? "コードを変更する" : "クラスコードを発行"});
+    issue.onclick = async () => {
+      if (active && !confirm("新しいコードに変えると、今のコードでは申請できなくなります（申請済みの生徒には影響しません）。変更しますか？")) return;
+      issue.disabled = true;
+      try {
+        const batch = ctx.db.batch();
+        for (const row of codes) batch.update(ctx.db.collection("mpClassCodes").doc(row.code), {active:false, updatedAt:stamp(), updatedBy:actor()});
+        batch.set(ctx.db.collection("mpClassCodes").doc(newCode()), {classId, active:true, createdAt:stamp(), createdBy:actor()});
+        await batch.commit();
+      } catch { alert("コードを発行できませんでした。クラスが申請受付中か確認してください。"); }
+      renderCodes(classId, version);
+    };
+    if (!active) {
+      codesArea.replaceChildren(el("div", {className:"join-code-box"}, el("p", {textContent:"このクラスのコードはまだありません。"}), issue));
+      return;
+    }
+    const show = el("button", {type:"button", className:"primary-button", textContent:"大きく表示"});
+    show.onclick = () => showCode(active, className(classId));
+    const copy = el("button", {type:"button", className:"secondary-button", textContent:"申請用リンクをコピー"});
+    copy.onclick = async () => {
+      try { await navigator.clipboard.writeText(joinLink(active)); copy.textContent = "コピーしました"; }
+      catch { prompt("申請用リンク", joinLink(active)); }
+    };
+    codesArea.replaceChildren(el("div", {className:"join-code-box"},
+      el("span", {textContent:"クラスコード"}), el("strong", {className:"join-code", textContent:active}), show, copy, issue));
+  }
+
+  function showCode(code, label) {
+    const close = el("button", {type:"button", className:"secondary-button", textContent:"閉じる"});
+    const dialog = el("dialog", {className:"join-code-dialog"},
+      el("p", {textContent:label + "　Math Practice 利用申請"}),
+      el("p", {className:"join-code-big", textContent:code}),
+      el("p", {textContent:"① Googleでログイン ② 生徒を選ぶ ③ このコード・氏名・出席番号を入力"}),
+      el("p", {className:"join-code-link", textContent:joinLink(code)}), close);
+    document.body.append(dialog);
+    close.onclick = () => { dialog.close(); dialog.remove(); };
+    dialog.addEventListener("close", () => dialog.remove());
+    dialog.showModal();
   }
 
   function renderRoster() {
@@ -145,13 +292,16 @@
         const button = el("button", {type:"button", className:variant, textContent:label});
         button.onclick = async () => {
           button.disabled = true;
-          try { await run(); await loadRoster(); }
+          try { await run(); }
           catch { status.textContent = "更新できませんでした。最新の名簿を再表示して確認してください。"; }
           finally { button.disabled = false; }
         };
         actions.append(button);
       };
+      let pick = null;
       if (row.status === "pending") {
+        pick = el("input", {type:"checkbox", checked:selected.has(row.uid), "aria-label":row.number+"番を選択"});
+        pick.onchange = () => { if (pick.checked) selected.add(row.uid); else selected.delete(row.uid); renderApprovalBar(); };
         act("承認", () => setStatus(row, "approved"), "primary-button");
         act("却下", () => confirm(row.name+" さんの申請を取り消しますか？（出席番号が空きます）") && reject(row));
       }
@@ -162,12 +312,13 @@
         act("卒業・年度終了", () => confirm(row.name+" さんを卒業・年度終了にしますか？") && setStatus(row, "graduated"));
       }
       if (isAdmin() && row.status === "graduated") act("利用再開", () => setStatus(row, "approved"));
-      return el("div", {className:"admin-row account-row"},
-        el("div", {}, el("strong", {textContent:row.number+"番 "+(row.name || "（氏名未登録）")}),
+      return el("div", {className:"admin-row account-row" + (row.status === "pending" ? " is-pending" : "")},
+        el("label", {className:"account-who"}, pick, el("strong", {textContent:row.number+"番 "+(row.name || "（氏名未登録）")}),
           el("small", {textContent:STATUS[row.status] || row.status})),
         actions);
     }));
     if (!rows.length) list.append(el("p", {className:"empty-state", textContent:roster.length ? "条件に合う生徒はいません。" : "このクラスの申請はまだありません。"}));
+    renderApprovalBar();
   }
 
   function setStatus(row, next) {
@@ -241,7 +392,6 @@
         const batch = ctx.db.batch();
         for (const row of targets) batch.update(ctx.db.collection("mpAccess").doc(row.uid), {status:"graduated", updatedAt:stamp(), updatedBy:actor()});
         await batch.commit();
-        await loadRoster();
       } catch { status.textContent = "一括更新できませんでした。"; button.disabled = false; }
     };
     bulk.replaceChildren(el("h4", {textContent:"年度更新"}),
@@ -320,8 +470,11 @@
       add.disabled = true;
       try {
         await ctx.db.collection("mpClasses").doc(id).set({name:label.value.trim(), schoolYear:Number(year.value), active:true, updatedAt:stamp()});
+        // Every new class gets its code at once, so the teacher can show it to the students.
+        await ctx.db.collection("mpClassCodes").doc(newCode()).set({classId:id, active:true, createdAt:stamp(), createdBy:actor()});
         await refreshClasses();
         classSelect.value = id;
+        await loadRoster();
       } catch { alert("クラスを追加できませんでした。"); }
       add.disabled = false;
     };
@@ -348,12 +501,13 @@
     if (host && !panel.isConnected) host.querySelector(".section-heading")?.after(panel);
   }
   loadButton.onclick = loadRoster;
-  classSelect.onchange = () => { roster = []; list.replaceChildren(); bulk.hidden = true; learning.replaceChildren(); status.textContent = ""; };
+  classSelect.onchange = () => { version++; stopWatch(); roster = []; selected.clear(); list.replaceChildren(); approvalBar.replaceChildren();
+    codesArea.replaceChildren(); bulk.hidden = true; learning.replaceChildren(); status.textContent = ""; };
   search.oninput = renderRoster;
   statusFilter.onchange = renderRoster;
 
   window.addEventListener("mathpractice-authenticated", event => {
-    version++;
+    version++; stopWatch();
     const {user, profile} = event.detail || {};
     const db = window.mathPracticeFirebase?.db;
     ctx = ["teacher","admin"].includes(profile?.role) && db ? {db, user, profile} : null;
@@ -364,7 +518,7 @@
     refreshClasses().catch(() => { status.textContent = "クラス一覧を取得できませんでした。"; });
   });
   window.addEventListener("mathpractice-access-revoked", () => {
-    version++; ctx = null; roster = [];
+    version++; stopWatch(); ctx = null; roster = []; selected.clear(); codesArea.replaceChildren(); approvalBar.replaceChildren();
     list.replaceChildren(); learning.replaceChildren(); adminArea.replaceChildren(); status.textContent = "";
   });
 

@@ -251,47 +251,73 @@ async function run(browser, name, viewport, classId) {
   const teacherUid = await signIn(t.page, "teacher");
   await seed(`mpAccess/${teacherUid}`, {role: "teacher", status: "approved", classIds: [classId]});
 
-  // Student applies.
+  // The class code the teacher shows on the screen (letters without look-alikes).
+  const code = {pc: "PCPC22", tablet: "TBTB22", phone: "PHPH22"}[name];
+  await seed(`mpClassCodes/${code}`, {classId, active: true, createdBy: teacherUid});
+  const applyWith = async (page, who, number, typed = code) => {
+    await page.waitForSelector("#apply-dialog input[name=code]");
+    await page.fill("#apply-dialog input[name=code]", "");
+    await page.type("#apply-dialog input[name=code]", typed.toLowerCase());
+    await page.waitForFunction(() => /クラス：/.test(document.querySelector("#apply-dialog .join-class")?.textContent || ""));
+    await page.fill("#apply-dialog input[name=name]", who);
+    await page.fill("#apply-dialog input[name=number]", String(number));
+    await page.click("#apply-dialog button[type=submit]");
+  };
+
+  // Student applies with the class code.
   const s = await openPage(browser, viewport);
   const studentUid = await signIn(s.page, "student");
   await s.page.click("[data-role=student]");
-  await s.page.waitForSelector("#apply-dialog select option[value='" + classId + "']", {state: "attached"});
+  await s.page.waitForSelector("#apply-dialog input[name=code]");
   check(`${name}: Google sign-in alone opens application`, await s.page.locator("#apply-dialog").isVisible());
+  // An unknown code names no class and cannot be sent.
+  await s.page.type("#apply-dialog input[name=code]", "zzzz99");
+  await s.page.waitForFunction(() => /見つかりません/.test(document.querySelector("#apply-dialog .join-class")?.textContent || ""));
+  check(`${name}: unknown class code names no class`, true);
   await s.page.screenshot({path: path.join(OUT, `${name}-application.png`)});
-  await s.page.fill("#apply-dialog input[name=name]", "合成 生徒" + name);
-  await s.page.selectOption("#apply-dialog select", classId);
-  await s.page.fill("#apply-dialog input[name=number]", "7");
-  await s.page.click("#apply-dialog button[type=submit]");
-  await s.page.waitForFunction(() => /承認をお待ち/.test(document.getElementById("auth-error").textContent));
-  check(`${name}: application is pending`, /承認をお待ち/.test(await authText(s.page)));
+  const started = Date.now();
+  await applyWith(s.page, "合成 生徒" + name, 7);
+  await s.page.waitForFunction(() => /自動で始まります/.test(document.getElementById("auth-error").textContent));
+  check(`${name}: application is pending and says it starts on approval`, /7番/.test(await authText(s.page)));
+  check(`${name}: application takes seconds, not minutes`, Date.now() - started < 30000, Date.now() - started);
   check(`${name}: pending student not in student view`, !(await visible(s.page, "student-view")));
   check(`${name}: no question bodies read before approval`, (await unitReads(s.page)) === 0);
 
-  // Duplicate seat.
+  // Duplicate seat, then the same student corrects the number.
   const d = await openPage(browser, viewport);
   await signIn(d.page, "duplicate");
   await d.page.click("[data-role=student]");
-  await d.page.waitForSelector("#apply-dialog select option[value='" + classId + "']", {state: "attached"});
-  await d.page.fill("#apply-dialog input[name=name]", "合成 重複");
-  await d.page.selectOption("#apply-dialog select", classId);
-  await d.page.fill("#apply-dialog input[name=number]", "7");
-  await d.page.click("#apply-dialog button[type=submit]");
+  await applyWith(d.page, "合成 重複", 7);
   await d.page.waitForFunction(() => /すでに申請/.test(document.querySelector("#apply-dialog [role=alert]")?.textContent || ""));
   check(`${name}: duplicate class and number refused`, true);
-  await d.context.close();
+  await d.page.fill("#apply-dialog input[name=number]", "8");
+  await d.page.click("#apply-dialog button[type=submit]");
+  await d.page.waitForFunction(() => /自動で始まります/.test(document.getElementById("auth-error").textContent));
+  check(`${name}: corrected number accepted`, true);
 
-  // Teacher approves.
+  // Teacher sees the code, the live roster and approves both at once.
   await t.page.click("[data-role=teacher]");
   await t.page.waitForSelector("#teacher-home-view:not(.hidden)");
   await t.page.click("#teacher-accounts");
   await t.page.waitForSelector("#account-panel select option[value='" + classId + "']", {state: "attached"});
   await t.page.click("#account-panel >> button:text-is(\"クラス名簿を表示\")");
-  await t.page.waitForSelector("#account-panel .account-row");
+  await t.page.waitForSelector("#account-panel .account-row.is-pending");
+  check(`${name}: teacher sees the class code`, (await t.page.locator("#account-panel .join-code").textContent()) === code);
+  await t.page.waitForFunction(() => document.querySelectorAll("#account-panel .account-row.is-pending").length === 2);
   check(`${name}: teacher sees applicant name`, (await t.page.locator("#account-panel .account-row").first().textContent()).includes("合成 生徒" + name));
+  const counts = await t.page.locator("#account-panel [role=status]").first().textContent();
+  check(`${name}: roster counts registrations`, /登録 2人（承認待ち 2/.test(counts), counts);
   await t.page.screenshot({path: path.join(OUT, `${name}-teacher-roster.png`), fullPage: false});
-  await t.page.click("#account-panel .account-row >> button:text-is(\"承認\")");
-  await t.page.waitForFunction(() => /利用可/.test(document.querySelector("#account-panel .account-row")?.textContent || ""));
-  check(`${name}: teacher approval saved`, true);
+  await t.page.click("#account-panel >> button:text-is(\"承認待ちをすべて選択\")");
+  await t.page.click("#account-panel >> button:text-is(\"選択した 2人を承認\")");
+  await t.page.waitForFunction(() => document.querySelectorAll("#account-panel .account-row.is-pending").length === 0
+    && /利用可/.test(document.querySelector("#account-panel .account-row")?.textContent || ""));
+  check(`${name}: teacher bulk approval saved`, true);
+  // Approval starts the waiting students without any action on their side.
+  await s.page.waitForSelector("#student-view:not(.hidden)", {timeout: 15000});
+  await d.page.waitForSelector("#student-view:not(.hidden)", {timeout: 15000});
+  check(`${name}: approval starts the waiting students`, true);
+  await d.context.close();
 
   // Past learning (3 days ago, wrong) so spaced repetition and weak-point review become due.
   const past = new Date(Date.now() - 3 * 86400000);
@@ -303,11 +329,13 @@ async function run(browser, name, viewport, classId) {
       createdAt: {timestampValue: past.toISOString()}});
   }
 
-  // Student practises.
-  await s.page.click("#auth-close");
+  // Student practises. On the next visit no class code is asked.
+  await s.page.reload();
+  await s.page.waitForFunction(() => window.mathPracticeFirebase?.auth?.currentUser);
+  await countFirestore(s.page);
   await s.page.click("[data-role=student]");
   await s.page.waitForSelector("#student-view:not(.hidden)");
-  check(`${name}: approved student enters`, true);
+  check(`${name}: approved student enters without the class code again`, !(await s.page.locator("#apply-dialog").count()));
   check(`${name}: login read 0 unit files`, (await unitReads(s.page)) === 0, await bankStats(s.page));
   await s.page.screenshot({path: path.join(OUT, `${name}-student-dashboard.png`)});
   await startFree(s.page);

@@ -106,8 +106,12 @@ def query(token, collection, filters, limit=25):
     return status, [r["document"]["name"].rsplit("/", 1)[-1] for r in rows if "document" in r] if status == 200 else []
 
 
-def register(uid, token, class_id, number, name="テスト生徒", access=None, roster=None):
-    access = access or {"role": "student", "status": "pending", "name": name, "classId": class_id, "number": number}
+CODES = {}
+
+
+def register(uid, token, class_id, number, name="テスト生徒", access=None, roster=None, code=None):
+    access = access or {"role": "student", "status": "pending", "name": name, "classId": class_id, "number": number,
+                        "code": code or CODES.get(class_id, "ZZZZZZ")}
     roster = roster if roster is not None else {"uid": uid, "classId": class_id, "number": number}
     writes = [create(f"mpAccess/{uid}", access, ("createdAt",))]
     if roster:
@@ -123,6 +127,10 @@ def review(uid, token, actor_uid, **fields):
 A, B, C, OLD = "2026-test-a", "2026-test-b", "2026-test-c", "2025-test-old"
 for cid, active in ((A, True), (B, True), (C, True), (OLD, False)):
     seed(f"mpClasses/{cid}", {"name": cid, "schoolYear": int(cid[:4]), "active": active})
+CODES.update({A: "AAAA22", B: "BBBB22", C: "CCCC22", OLD: "DDDD22"})
+for cid, code in CODES.items():
+    seed(f"mpClassCodes/{code}", {"classId": cid, "active": True, "createdBy": "seed"})
+seed("mpClassCodes/EEEE22", {"classId": A, "active": False, "createdBy": "seed"})
 
 seed("mathPracticeMaterials/published", {"published": True})
 admin_uid, admin_token, _ = google("admin")
@@ -134,8 +142,10 @@ seed(f"mpAccess/{other_teacher_uid}", {"role": "teacher", "status": "approved", 
 
 # --- Classes --------------------------------------------------------------------------------------
 s1_uid, s1_token, s1_email = google("s1")
-expect(query(s1_token, "mpClasses", {}, 100)[0], True, "unregistered Google user lists classes")
-expect(query(s1_token, "mpClasses", {}, 101)[0], False, "class list page limit")
+expect(query(s1_token, "mpClasses", {}, 100)[0], False, "unregistered Google user cannot list classes (class code instead)")
+expect(get(f"mpClasses/{A}", s1_token), True, "signed-in user reads one class by ID (name shown after the code)")
+expect(query(teacher_token, "mpClasses", {}, 100)[0], True, "teacher lists classes")
+expect(query(teacher_token, "mpClasses", {}, 101)[0], False, "class list page limit")
 anon_uid, anon_token = anonymous()
 expect(query(anon_token, "mpClasses", {}, 10)[0], False, "anonymous cannot list classes")
 new_class = {"name": "2年9組", "schoolYear": 2026, "active": True}
@@ -143,21 +153,49 @@ expect(commit(teacher_token, put("mpClasses/2026-2-9", new_class, ("updatedAt",)
 expect(commit(admin_token, put("mpClasses/2025-2-9", new_class, ("updatedAt",))), False, "class id must start with its year")
 expect(commit(admin_token, put("mpClasses/2026-2-9", new_class, ("updatedAt",))), True, "admin creates class")
 
+# --- Class codes ----------------------------------------------------------------------------------
+expect(get(f"mpClassCodes/{CODES[A]}", s1_token), True, "signed-in user looks up an active code")
+expect(get("mpClassCodes/EEEE22", s1_token), False, "retired code cannot be looked up")
+expect(get("mpClassCodes/QQQQ22", s1_token), False, "unknown code is refused")
+expect(get(f"mpClassCodes/{CODES[A]}", anon_token), False, "anonymous cannot look up codes")
+expect(query(s1_token, "mpClassCodes", {"classId": A}, 20)[0], False, "student cannot list codes")
+expect(query(teacher_token, "mpClassCodes", {"classId": A}, 20)[0], True, "teacher lists codes of own class")
+expect(query(other_teacher_token, "mpClassCodes", {"classId": A}, 20)[0], False, "teacher cannot list codes of other class")
+code_doc = {"classId": A, "active": True, "createdBy": teacher_uid}
+expect(commit(teacher_token, put("mpClassCodes/HJKM23", code_doc, ("createdAt",))), True, "teacher issues a code for own class")
+expect(commit(teacher_token, put("mpClassCodes/HJKM24", {**code_doc, "createdBy": admin_uid}, ("createdAt",))), False, "code issuer must be self")
+expect(commit(teacher_token, put("mpClassCodes/HJKO23", code_doc, ("createdAt",))), False, "code alphabet excludes O")
+expect(commit(teacher_token, put("mpClassCodes/HJK23", code_doc, ("createdAt",))), False, "code length")
+expect(commit(other_teacher_token, put("mpClassCodes/HJKM25", code_doc, ("createdAt",))), False, "teacher cannot issue code for other class")
+expect(commit(s1_token, put("mpClassCodes/HJKM26", {**code_doc, "createdBy": s1_uid}, ("createdAt",))), False, "student cannot issue code")
+expect(commit(teacher_token, put("mpClassCodes/HJKM27", {**code_doc, "classId": OLD}, ("createdAt",))), False, "no code for inactive class")
+expect(commit(teacher_token, put("mpClassCodes/HJKM23", {"classId": B, "active": True, "createdBy": teacher_uid}, ("createdAt",))),
+       False, "an issued code cannot be moved to another class")
+retire = {"active": False, "updatedBy": teacher_uid}
+expect(commit(other_teacher_token, put("mpClassCodes/HJKM23", {**retire, "updatedBy": other_teacher_uid}, ("updatedAt",), ["active", "updatedAt", "updatedBy"])),
+       False, "other teacher cannot retire code")
+expect(commit(teacher_token, put("mpClassCodes/HJKM23", retire, ("updatedAt",), ["active", "updatedAt", "updatedBy"])), True, "teacher retires code")
+expect(get("mpClassCodes/HJKM23", s1_token), False, "retired code no longer found")
+
 # --- Registration ---------------------------------------------------------------------------------
+expect(register(s1_uid, s1_token, A, 1, code=CODES[B]), False, "code of another class")
+expect(register(s1_uid, s1_token, A, 1, code="EEEE22"), False, "retired code")
+expect(register(s1_uid, s1_token, A, 1, access={"role": "student", "status": "pending", "name": "x", "classId": A, "number": 1}),
+       False, "application without class code")
 expect(register(s1_uid, s1_token, A, 1, roster={}), False, "application without seat claim")
 expect(register(s1_uid, s1_token, A, 1, roster={"uid": s1_uid, "classId": A, "number": 2}), False, "seat mismatch")
 expect(register(s1_uid, s1_token, OLD, 1), False, "inactive class")
 expect(register(s1_uid, s1_token, "2026-missing", 1), False, "unknown class")
 expect(register(s1_uid, s1_token, A, 0), False, "attendance number range")
-expect(register(s1_uid, s1_token, A, 1, access={"role": "student", "status": "approved", "name": "x", "classId": A, "number": 1}),
-       False, "self-approval on application")
-expect(register(s1_uid, s1_token, A, 1, access={"role": "admin", "status": "pending", "name": "x", "classId": A, "number": 1}),
+expect(register(s1_uid, s1_token, A, 1, access={"role": "student", "status": "approved", "name": "x", "classId": A, "number": 1, "code": CODES[A]}),
+       False, "self-approval on application (a code alone never grants use)")
+expect(register(s1_uid, s1_token, A, 1, access={"role": "admin", "status": "pending", "name": "x", "classId": A, "number": 1, "code": CODES[A]}),
        False, "self-promotion on application")
 expect(register(s1_uid, s1_token, A, 1, access={"role": "student", "status": "pending", "name": "x", "classId": A, "number": 1,
-                                                 "classIds": [A]}), False, "extra fields on application")
+                                                 "code": CODES[A], "classIds": [A]}), False, "extra fields on application")
 expect(register(s1_uid, s1_token, A, 1, name=""), False, "name required")
 expect(register(anon_uid, anon_token, A, 9), False, "anonymous application")
-expect(register(s1_uid, s1_token, A, 1), True, "Google application with name, class and number")
+expect(register(s1_uid, s1_token, A, 1), True, "Google application with class code, name and number")
 expect(get(f"mpAccess/{s1_uid}", s1_token), True, "student reads own application")
 expect(get("mathPracticeMaterials/published", s1_token), False, "pending student has no practice access")
 

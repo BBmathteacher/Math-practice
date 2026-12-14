@@ -223,3 +223,18 @@ body:has(#auth-logout[hidden]) .topbar:has(#auth-logout){display:none!important}
 /* The top bar is dark navy (#142c50): light amber and light red keep enough contrast. */
 #save-status[data-state="pending"]{color:#ffd58a}
 #save-status[data-state="error"]{color:#ffb3a8;font-weight:700}
+
+/* Class codes and bulk approval (registration in class) */
+.join-code-input{font-size:1.5rem;letter-spacing:.3em;text-transform:uppercase;font-family:ui-monospace,monospace}
+.join-class{min-height:1.4em;font-weight:700}
+.join-code-box{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:10px 0;padding:12px;border:1px solid #c9d6ea;border-radius:12px;background:#f5f8fd}
+.join-code{font-size:1.8rem;letter-spacing:.2em;font-family:ui-monospace,monospace;color:#16305a}
+.join-code-dialog{border:0;border-radius:16px;padding:24px;text-align:center;width:min(900px,96vw)}
+.join-code-big{font-size:clamp(3rem,14vw,9rem);letter-spacing:.15em;font-weight:800;font-family:ui-monospace,monospace;margin:.2em 0;color:#16305a}
+.join-code-link{word-break:break-all;color:#444}
+.account-approval{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:8px 0}
+.account-approval .auth-note{flex-basis:100%;margin:0}
+.account-who{display:flex;align-items:center;gap:8px;cursor:pointer}
+.account-who input{width:1.4rem;height:1.4rem}
+.account-row.is-pending{background:#fff8e6}
+.auth-error.is-waiting{background:#eef7ee;color:#1f5f2a;font-size:14px;font-weight:700}

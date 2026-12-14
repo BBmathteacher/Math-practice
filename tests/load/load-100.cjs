@@ -81,6 +81,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
   const started = Date.now();
   for (const [i, id] of CLASSES.entries()) await owner("PATCH", `mpClasses/${id}`, enc({name: "負荷" + (i + 1), schoolYear: 2026, active: true}));
+  // One class code per class (the teacher shows it; a student needs it to apply).
+  const CODES = Object.fromEntries(CLASSES.map((id, i) => [id, "KDCD2" + "ABC"[i]]));
+  for (const id of CLASSES) await owner("PATCH", `mpClassCodes/${CODES[id]}`, enc({classId: id, active: true}));
   for (let m = 0; m < MATERIALS; m++) await owner("PATCH", `mathPracticeMaterials/load-m${m}`, enc({title: "教材" + m, unit: "数学A", published: true}));
   const teacher = await client("teacher", 0);
   await owner("PATCH", `mpAccess/${teacher.user.uid}`, enc({role: "teacher", status: "approved", classIds: CLASSES}));
@@ -93,7 +96,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await Promise.all(students.map((c, i) => timed(async () => {
     const classId = CLASSES[i % CLASSES.length], number = Math.floor(i / CLASSES.length) + 1;
     const b = writeBatch(c.db);
-    b.set(doc(c.db, "mpAccess", c.user.uid), {role: "student", status: "pending", name: "負荷 生徒" + i, classId, number, createdAt: serverTimestamp()});
+    b.set(doc(c.db, "mpAccess", c.user.uid), {role: "student", status: "pending", name: "負荷 生徒" + i, classId, number, code: CODES[classId], createdAt: serverTimestamp()});
     b.set(doc(c.db, "mpRoster", classId + "_" + number), {uid: c.user.uid, classId, number});
     await b.commit();
   }, {writes: 2})));

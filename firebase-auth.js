@@ -35,6 +35,26 @@
     },revoke));
   }
 
+  // A pending student keeps this screen open; the app starts by itself once the teacher approves.
+  // If the application is withdrawn by the teacher, the application form opens again.
+  let stopWaiting = () => {};
+  function waitForApproval(user, access, role) {
+    stopWaiting();
+    const unsubscribe = access.onSnapshot(snapshot => {
+      if (auth.currentUser?.uid !== user.uid) { stopWaiting(); return; }
+      if (snapshot.metadata.fromCache || snapshot.data()?.status === "pending") return;
+      stopWaiting();
+      verifyRoleAndEnter(role);
+    }, () => {});
+    stopWaiting = () => { unsubscribe(); stopWaiting = () => {}; };
+  }
+  function showWaiting(role, text) {
+    if (!dialog.open) openAuth(role);
+    errorBox.textContent = text;
+    errorBox.classList.remove("hidden");
+    errorBox.classList.add("is-waiting");
+  }
+
   function setStatus(message, good = false) {
     if (!status) return;
     status.textContent = message;
@@ -50,7 +70,7 @@
       "permission-denied": "Firestoreのアクセス権限がありません。管理者によるルール設定が必要です。"
     };
     errorBox.textContent = messages[error.code] || ("認証エラー：" + (error.message || error.code || "不明なエラー"));
-    errorBox.classList.remove("hidden");
+    errorBox.classList.remove("hidden", "is-waiting");
   }
   const googleButton=document.createElement("button");
   googleButton.type="button";googleButton.textContent="Googleでログイン";googleButton.hidden=true;submit.after(googleButton);
@@ -99,6 +119,7 @@
     setStatus("ログイン準備完了", true);
     auth.onAuthStateChanged(async user => {
       currentUser = user;
+      stopWaiting();
       resolveReady();
       document.getElementById("auth-logout").hidden=!user;
       window.mathPracticeUser = user;
@@ -144,6 +165,11 @@
       }
       if (auth.currentUser?.uid !== user.uid) return;
       const profile = snap.exists ? snap.data() : null;
+      if (profile?.status === "pending" && studentSession) {
+        showWaiting(role, "申請を受け付けました（" + profile.number + "番 " + profile.name + "）。先生が承認すると自動で始まります。この画面のままお待ちください。");
+        waitForApproval(user, access, role);
+        return;
+      }
       if (!profile || profile.status !== "approved") {
         const messages = {
           suspended: "利用停止中です。担当の先生に確認してください。",
