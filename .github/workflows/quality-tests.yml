@@ -65,10 +65,9 @@ jobs:
         run: |
           "$RUNNER_TEMP/tools/node_modules/.bin/firebase" emulators:exec --config firebase.json --only auth,firestore \
             --project demo-math-practice "node tests/e2e/accounts-browser.e2e.cjs"
-      - name: Weekly release, grading and 40-student exam (emulator)
+      - name: Weekly class event and 40-student load (emulator)
         env:
           NODE_PATH: ${{ runner.temp }}/tools/node_modules
-          WEEKLY_BROWSER: "1"
         run: |
           "$RUNNER_TEMP/tools/node_modules/.bin/firebase" emulators:exec --config firebase.json --only auth,firestore \
             --project demo-math-practice "node tests/weekly-emulator.cjs"

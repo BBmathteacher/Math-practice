@@ -304,12 +304,12 @@
       "evidence": "tests/review-preview.test.cjsの数値入力検査。正式配信は準備中"
     },
     {
-      "id": "weekly-trusted-emulator",
-      "title": "Weeklyのサーバー採点とクラス配信",
+      "id": "weekly-class-event",
+      "title": "Weeklyの既存教材からの日別出題と日次参加制限",
       "implemented": true,
       "verified": true,
       "released": false,
-      "evidence": "Firebase Emulator 40人・400回答とChromiumの3画面サイズ。HTTPS本番サービス未配備。"
+      "evidence": "Firebase Emulatorで40人の参加・結果保存とRulesを検証。本番未反映。"
     },
     {
       "id": "review-trusted-grading-core",

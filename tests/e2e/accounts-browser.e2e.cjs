@@ -325,8 +325,8 @@ async function run(browser, name, viewport, classId) {
   check(`${name}: approval starts the waiting students`, true);
 
   check(`${name}: history starts collapsed`, (await s.page.locator(".lesson-history").getAttribute("open")) === null);
-  check(`${name}: official Weekly cannot be started as a student`, await s.page.locator(
-    "#student-view .material-card:has(h3:text-is('ウィークリーチャレンジ')) button").isDisabled());
+  const learnerWeekly=()=>s.page.locator("#student-view .material-card:has(h3:text-is('ウィークリーチャレンジ')) button");
+
 
   // 5min Review: the teacher sets the range from the delivered (published) units only.
   await t.page.locator("#teacher-view:not(.hidden) [data-back]").first().click();
@@ -345,6 +345,8 @@ async function run(browser, name, viewport, classId) {
   await weeklyPreview.locator("[data-preview]").click();
   await weeklyPreview.locator("[data-preview-output] li").first().waitFor();
   check(`${name}: Weekly preview shows ten approved questions`, await weeklyPreview.locator("[data-preview-output] li").count() === 10);
+  await weeklyPreview.getByRole("button",{name:"この範囲を正式クラスへ配信"}).click();
+  await weeklyPreview.getByText("正式クラスに配信しました。").waitFor();
   await weeklyPreview.locator("[data-close]").click();
   await t.page.locator("#teacher-home-view .material-card:has(h3:text-is('5min Review')) button").click();
   await t.page.selectOption('[data-d="material"]', MATERIAL);
@@ -531,7 +533,40 @@ async function run(browser, name, viewport, classId) {
   }
   check(`${name}: practice modes open`, ["今日の苦手克服", "間隔反復トレーニング", "今日の解き直し", "授業前5分チャレンジ", "単元確認テスト"]
     .every(mode => modes[mode] === "practice opened") && modes["学習カルテ"] === "dialog opened"
-    && modes["ウィークリーチャレンジ"] === "disabled: 準備中", modes);
+    && modes["ウィークリーチャレンジ"] === "dialog opened", modes);
+
+  // A real browser uses the same released bank and the server-enforced daily claim.
+  if (await learnerWeekly().isHidden()) await s.page.locator("details.student-extra > summary").click();
+  await learnerWeekly().click();
+  await s.page.getByRole("button",{name:"受験を始める"}).click();
+  await s.page.waitForSelector("#practice-view:not(.hidden)");
+  await s.page.locator("#question-choices button").first().click();
+  check(`${name}: Weekly uses free-practice rendering and applies its response lock`,
+    await s.page.locator("#check-answer").isDisabled());
+  const weeklyText=await s.page.locator("#question-text").textContent();
+  const weeklyChoices=await s.page.locator("#question-choices button").allTextContents();
+  await s.page.reload();
+  await s.page.waitForFunction(()=>window.mathPracticeFirebase?.auth?.currentUser);
+  await s.page.click("[data-role=student]");
+  await s.page.waitForSelector("#student-view:not(.hidden)");
+  if (await learnerWeekly().isHidden()) await s.page.locator("details.student-extra > summary").click();
+  await learnerWeekly().click();
+  await s.page.getByRole("button",{name:"受験を再開する"}).click();
+  await s.page.waitForSelector("#practice-view:not(.hidden)");
+  check(`${name}: Weekly reload retains the same question and choice order`,
+    weeklyText===await s.page.locator("#question-text").textContent() &&
+      JSON.stringify(weeklyChoices)===JSON.stringify(await s.page.locator("#question-choices button").allTextContents()));
+  await s.page.evaluate(()=>{ const original=Date.now; Date.now=()=>original()+11*60000;
+    setTimeout(()=>{Date.now=original;},1500); });
+  await s.page.getByText("結果を保存しました。").waitFor();
+  await s.page.getByRole("button",{name:"クラス順位を見る"}).click();
+  await s.page.locator('ol[aria-label="クラス順位"] li').first().waitFor();
+  await s.page.locator("dialog.set-result").getByRole("button",{name:"閉じる"}).click();
+  if (await learnerWeekly().isHidden()) await s.page.locator("details.student-extra > summary").click();
+  await learnerWeekly().click();
+  await s.page.getByText("本日は受験済みです。").waitFor();
+  await s.page.locator(".weekly-setup [data-close]").click();
+  check(`${name}: Weekly refuses another start on the same day`,true);
 
   // Teacher dashboard: Weekly Challenge settings dialog still opens.
   const back = t.page.locator("#teacher-view:not(.hidden) [data-back]");
