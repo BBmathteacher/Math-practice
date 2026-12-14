@@ -1,0 +1,5 @@
+firestore-debug.log
+firebase-debug.log
+ui-debug.log
+*.local.json
+legacy-audit/

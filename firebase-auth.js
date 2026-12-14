@@ -54,15 +54,19 @@
   }
   const googleButton=document.createElement("button");
   googleButton.type="button";googleButton.textContent="Googleでログイン";googleButton.hidden=true;submit.after(googleButton);
+  let passwordAllowed = false;
   function openAuth(role) {
     googleButton.hidden=false;
+    googleButton.className="primary-button auth-submit";
+    for (const el of form.querySelectorAll("label,#auth-submit,#auth-signup,#auth-mode-label")) el.hidden = !passwordAllowed;
     requestedRole = role;
     mode = "login";
     form.reset();
     errorBox.textContent = "";
     errorBox.classList.add("hidden");
     document.getElementById("auth-role").textContent = role === "admin" ? "管理者ログイン" : role === "teacher" ? "教員ログイン" : "生徒ログイン";
-    document.getElementById("auth-signup").classList.toggle("hidden", role !== "student");
+    document.getElementById("auth-signup").classList.toggle("hidden", role !== "student" || !passwordAllowed);
+    for (const input of form.querySelectorAll("input")) input.required = passwordAllowed;
     modeLabel.textContent = "ログイン";
     submit.textContent = "ログイン";
     dialog.showModal();
@@ -86,6 +90,7 @@
     }
     auth = firebase.auth(app);
     db = firebase.firestore(app);
+    passwordAllowed = target.emulator;
     if (target.emulator) {
       auth.useEmulator("http://127.0.0.1:9099");
       db.useEmulator("127.0.0.1", 8080);
@@ -131,17 +136,23 @@
       let snap = await access.get({source:"server"});
       const studentSession = role === "student";
       if (!snap.exists && studentSession) {
-        await db.runTransaction(async transaction => {
-          if (!(await transaction.get(access)).exists) {
-            transaction.set(access,{role:"student",status:"pending",createdAt:firebase.firestore.FieldValue.serverTimestamp()});
-          }
-        });
+        // Sign-in alone never grants access: the student submits name, class and number for review.
+        dialog.close();
+        const submitted = await window.MathPracticeAccount.apply(db, user);
+        if (!submitted || auth.currentUser?.uid !== user.uid) return;
         snap = await access.get({source:"server"});
       }
       if (auth.currentUser?.uid !== user.uid) return;
       const profile = snap.exists ? snap.data() : null;
       if (!profile || profile.status !== "approved") {
-        throw new Error(profile?.status === "suspended" ? "利用停止中です。" : "利用承認をお待ちください。");
+        const messages = {
+          suspended: "利用停止中です。担当の先生に確認してください。",
+          graduated: "このアカウントは卒業・年度終了の扱いです。担当の先生に確認してください。",
+          pending: "利用申請を受け付けました。担当の先生の承認をお待ちください。"
+        };
+        const detail = profile?.classId ? "（申請内容："+profile.classId+" "+profile.number+"番）" : "";
+        throw new Error((messages[profile?.status] || (studentSession ? "利用承認をお待ちください。"
+          : "教員・管理者の権限は管理者が登録します。登録済みのGoogleアカウントでログインしてください。")) + detail);
       }
       const canEnter = role === "student" ? profile.role === "student" && studentSession
         : role === "teacher" ? ["admin","teacher"].includes(profile.role) : profile.role === "admin";

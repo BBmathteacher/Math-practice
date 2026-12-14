@@ -53,7 +53,10 @@ def identity(role, state):
     assert status == 200
     uid = identity["localId"]
     if state:
-        seed("mpAccess/" + uid, encode({"role": role, "status": state}))
+        fields = {"role": role, "status": state}
+        if role == "student":
+            fields.update({"classId": "2026-fixture-a", "number": 1, "name": "fixture"})
+        seed("mpAccess/" + uid, encode(fields))
     return uid, identity["idToken"], email
 
 
@@ -80,24 +83,26 @@ actors = {
     "admin": identity("admin", "approved"),
 }
 teacher = actors["approved_teacher"][0]
-seed("mpAccess/"+teacher, encode({"role":"teacher","status":"approved","classIds":["fixture-a"]}))
+seed("mpAccess/"+teacher, encode({"role":"teacher","status":"approved","classIds":["2026-fixture-a"]}))
+seed("mpClasses/2026-fixture-a", encode({"name":"A","schoolYear":2026,"active":True}))
+seed("mpClasses/2026-fixture-b", encode({"name":"B","schoolYear":2026,"active":True}))
 tag = uuid4().hex[:10]
 seed("mathPracticeMaterials/" + tag, encode({"published": True}))
 seed("mathPracticeQuestions/" + tag, encode({"published": True}))
 seed("mpTrialClasses/999993", {"owner": value(teacher), "expiresAt": {"timestampValue": "2099-01-01T00:00:00Z"}})
 seed("mpTrialClasses/999992", {"owner": value(teacher), "expiresAt": {"timestampValue": "2000-01-01T00:00:00Z"}})
 seed("mpTrialClasses/999991", {"owner": value(actors["admin"][0]), "expiresAt": {"timestampValue": "2099-01-01T00:00:00Z"}})
-seed("mathPracticeAttempts/" + tag, encode({"uid": "someone-else"}))
+seed("mathPracticeAttempts/" + tag, encode({"uid": "someone-else", "classId": "2026-fixture-b"}))
 expected = {}
 for name, (uid, token, email) in actors.items():
     student = name == "approved_student"
     staff = name in ("approved_teacher", "admin")
     administrator = name == "admin"
     doc = "mathPracticeAttempts/" + str(uuid4())
-    answer = {"uid": uid, "studentEmail": email, "materialId": tag, "questionId": tag,
+    answer = {"uid": uid, "classId": "2026-fixture-a", "studentEmail": email, "materialId": tag, "questionId": tag,
               "correct": False, "selected": 1}
     own_doc = "mathPracticeAttempts/" + uuid4().hex
-    seed(own_doc, encode({"uid": uid}))
+    seed(own_doc, encode({"uid": uid, "classId": "2026-fixture-c"}))
     report = {"uid": uid, "questionId": tag, "subject": "数学A", "unit": "",
               "comment": "", "reasons": [0], "status": "未対応"}
     schedule = {"id": tag, "n": 1, "families": [{"ids": [tag]}], "min": 1,
@@ -128,16 +133,7 @@ expect(call(db + "/" + student_report, actors["approved_teacher"][1])[0], False,
 expect(write(student_report, actors["admin"][1], {"status": "確認中"}, mask=["status"]), True, "admin report status")
 expect(write(student_report, actors["admin"][1], {"uid": "forged"}, mask=["uid"]), False, "report ownership invariant")
 
-uid, token, _ = identity("student", None)
-expect(write(f"mpAccess/{uid}", token, {"role": "student", "status": "approved"}, True), False, "self-approval on create")
-expect(write(f"mpAccess/{uid}", token, {"role": "admin", "status": "pending"}, True), False, "self-promotion")
-expect(write(f"mpAccess/{uid}", token, {"role": "student", "status": "pending"}, True), True, "registration")
-expect(write(f"mpAccess/{uid}", token, {"status": "approved"}, mask=["status"]), False, "self-approval on update")
-expect(write(f"mpAccess/{uid}", actors["admin"][1], {"status": "approved"}, mask=["status"]), True, "approve student")
-expect(call(db + "/mathPracticeMaterials/" + tag, token)[0], True, "new approval applies with same token")
-expect(write(f"mpAccess/{uid}", actors["admin"][1], {"status": "suspended"}, mask=["status"]), True, "suspend student")
-expect(call(db + "/mathPracticeMaterials/" + tag, token)[0], False, "suspension applies with same token")
-# Auth Emulator produces a Google provider session from this synthetic identity.
+# Registration, review and class scoping are covered in tests/e2e/account-access.py.
 google_email = f"{uuid4()}@example.invalid"
 status, google = call(auth.replace("signUp","signInWithIdp"), method="POST", body={
     "requestUri":"http://localhost",
@@ -147,15 +143,7 @@ status, google = call(auth.replace("signUp","signInWithIdp"), method="POST", bod
 })
 assert status == 200, status
 google_uid, google_token = google["localId"], google["idToken"]
-expect(write(f"mpAccess/{google_uid}", google_token, {"role":"student","status":"pending"}, True), True, "Google registration")
-expect(write(f"mpAccess/{google_uid}", google_token, {"status":"approved"}, mask=["status"]), False, "Google cannot self-approve")
-expect(write(f"mpAccess/{google_uid}", actors["approved_teacher"][1], {"status":"approved"}, mask=["status"]), False, "unassigned teacher denied")
-seed("mpAccess/"+google_uid, encode({"role":"student","status":"pending","reviewerUid":teacher,"classId":"fixture-a"}))
-expect(write(f"mpAccess/{google_uid}", actors["approved_teacher"][1], {"role":"admin"}, mask=["role"]), False, "assigned teacher cannot change role")
-expect(write(f"mpAccess/{google_uid}", actors["approved_teacher"][1], {"reviewerUid":"other"}, mask=["reviewerUid"]), False, "assigned teacher cannot change delegation")
-for state, allowed in (("approved",True), ("suspended",False), ("approved",True)):
-    expect(write(f"mpAccess/{google_uid}", actors["approved_teacher"][1], {"status":state}, mask=["status"]), True, "assigned teacher "+state)
-    expect(call(db + "/mathPracticeMaterials/" + tag, google_token)[0], allowed, "Google student "+state)
+seed("mpAccess/"+google_uid, encode({"role":"student","status":"pending","classId":"2026-fixture-a","number":2,"name":"g"}))
 expect(call(db + "/rankings/fixture", google_token)[0], False, "legacy rankings closed by default")
 status, anonymous = call(auth, method="POST", body={"returnSecureToken":True})
 assert status == 200, status
@@ -166,30 +154,30 @@ expect(call(db + "/mpAccess/" + anon_uid, anon_token)[0], False, "anonymous poli
 expect(call(db + "/mathPracticeQuestions/" + tag, anon_token)[0], False, "anonymous admin denied")
 # The same teacher cannot see or approve a student whose class is outside the assignment.
 other_uid, other_token, _ = identity("student", "pending")
-seed("mpAccess/"+other_uid, encode({"role":"student","status":"pending","reviewerUid":teacher,"classId":"fixture-b"}))
+seed("mpAccess/"+other_uid, encode({"role":"student","status":"pending","classId":"2026-fixture-b","number":3,"name":"o"}))
 expect(call(db + "/mpAccess/" + other_uid, actors["approved_teacher"][1])[0], False, "cross-class get")
 expect(write(f"mpAccess/{other_uid}", actors["approved_teacher"][1], {"status":"approved"}, mask=["status"]), False, "cross-class approve")
-seed("mpAccess/"+google_uid, encode({"role":"student","status":"pending","reviewerUid":teacher,"classId":"fixture-a"}))
 
 def pending_query(token, filters, limit=25):
     terms=[{"fieldFilter":{"field":{"fieldPath":k},"op":"EQUAL","value":value(v)}} for k,v in filters.items()]
     query={"from":[{"collectionId":"mpAccess"}],"where":{"compositeFilter":{"op":"AND","filters":terms}},"limit":limit}
     return call(db+":runQuery",token,"POST",{"structuredQuery":query})
 
-scope={"role":"student","status":"pending","reviewerUid":teacher,"classId":"fixture-a"}
+scope={"role":"student","status":"pending","classId":"2026-fixture-a"}
 status, rows = pending_query(actors["approved_teacher"][1],scope)
 expect(status,True,"assigned pending list")
-assert [item["document"]["name"].rsplit("/",1)[-1] for item in rows if "document" in item] == [google_uid]
-expect(pending_query(actors["approved_teacher"][1],{**scope,"classId":"fixture-b"})[0],False,"wrong class list")
+listed = {item["document"]["name"].rsplit("/",1)[-1] for item in rows if "document" in item}
+assert google_uid in listed and actors["pending_student"][0] in listed and other_uid not in listed, listed
+expect(pending_query(actors["approved_teacher"][1],{**scope,"classId":"2026-fixture-b"})[0],False,"wrong class list")
 expect(pending_query(actors["approved_teacher"][1],{k:v for k,v in scope.items() if k!="classId"})[0],False,"unscoped list")
-expect(pending_query(actors["approved_teacher"][1],scope,26)[0],False,"oversized list")
+expect(pending_query(actors["approved_teacher"][1],scope,101)[0],False,"oversized list")
 expect(pending_query(google_token,scope)[0],False,"student list denied")
 expect(pending_query(actors["admin"][1],{"role":"student","status":"pending"})[0],True,"administrator list")
 
 seed("mpSettings/access",encode({"paused":True}))
 approved_uid, approved_token, approved_email = actors["approved_student"]
 expect(call(db+"/mathPracticeMaterials/"+tag,approved_token)[0],False,"existing token after emergency pause")
-expect(write("mathPracticeAttempts/"+str(uuid4()),approved_token,{"uid":approved_uid,"studentEmail":approved_email,
+expect(write("mathPracticeAttempts/"+str(uuid4()),approved_token,{"uid":approved_uid,"classId":"2026-fixture-a","studentEmail":approved_email,
   "questionId":tag,"materialId":tag,"correct":False,"selected":0},True),False,"existing save after emergency pause")
 expect(pending_query(actors["approved_teacher"][1],scope)[0],False,"teacher list during emergency pause")
 expect(call(db+"/mathPracticeMaterials/"+tag,actors["admin"][1])[0],True,"admin recovery remains available")
@@ -200,4 +188,4 @@ seed("rankings/"+tag,encode({"score":1}))
 seed("users/"+other_uid,encode({"role":"admin"}))
 expect(call(db+"/rankings/"+tag,actors["admin"][1])[0],False,"legacy rankings isolated")
 expect(call(db+"/mathPracticeQuestions/"+tag,other_token)[0],False,"legacy administrator ignored")
-print(json.dumps({"matrix": expected, "extraChecks": 42}))
+print(json.dumps({"matrix": expected, "extraChecks": 26}))

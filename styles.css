@@ -207,3 +207,15 @@ body:has(#auth-logout[hidden]) .topbar:has(#auth-logout){display:none!important}
 .staff-page :is(input, select) { max-width: 100%; }
 .staff-page :is(ul, [role="status"]) { flex-basis: 100%; margin: 0; overflow-wrap: anywhere; }
 .staff-page ul:empty, .staff-page [role="status"]:empty { display: none; }
+
+/* Account management (account-admin.js) */
+#account-panel{margin:0 0 16px}
+#account-panel h4{margin:18px 0 6px;font-size:15px;color:#173653}
+.account-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.account-controls input,.account-controls select{max-width:100%;min-height:40px}
+.account-row{gap:10px;flex-wrap:wrap}
+.account-actions{display:flex;flex-wrap:wrap;gap:6px}
+.account-actions button{min-height:40px}
+.account-table{width:100%;border-collapse:collapse;font-size:14px}
+.account-table th,.account-table td{padding:6px 8px;border-bottom:1px solid #dce5ef;text-align:left}
+.account-learning{overflow-x:auto}

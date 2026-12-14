@@ -12,7 +12,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - run: node --check app.js && node --check firebase-auth.js && node --check firebase-target.js
+      - run: node --check app.js && node --check firebase-auth.js && node --check firebase-target.js && node --check account-admin.js
       - run: node --test tests/unit.test.js tests/question-bank.test.cjs tests/answer-save.test.cjs tests/question-catalog.test.cjs tests/firebase-target.test.cjs
       - run: node learning-migration.test.cjs
   access-policy:
@@ -32,4 +32,5 @@ jobs:
           cp firestore.math-practice.rules /tmp/mp-final-rules.rules
           printf '%s\n' '{"firestore":{"rules":"mp-final-rules.rules"},"emulators":{"auth":{"host":"127.0.0.1","port":9298},"firestore":{"host":"127.0.0.1","port":8288},"ui":{"enabled":false}}}' > /tmp/mp-final-firebase.json
           "$RUNNER_TEMP/fixture-cli/node_modules/.bin/firebase" emulators:exec --config /tmp/mp-final-firebase.json \
-            --only auth,firestore --project demo-mp-final "python3 '$GITHUB_WORKSPACE/tests/e2e/final-access.py'"
+            --only auth,firestore --project demo-mp-final \
+            "python3 '$GITHUB_WORKSPACE/tests/e2e/final-access.py' && python3 '$GITHUB_WORKSPACE/tests/e2e/account-access.py'"

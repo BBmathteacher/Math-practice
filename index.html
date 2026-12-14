@@ -129,7 +129,7 @@
 <div class="teacher-dispatch-grid">
 <article class="material-card teacher-dispatch-primary"><h3>5min Review</h3><p>授業前の復習問題を作成・配信</p><button class="secondary-button" disabled>準備中</button></article>
 <article class="material-card"><h3>ウィークリーチャレンジ</h3><p>週間問題の配信・ランキング確認</p><button class="secondary-button" disabled>準備中</button></article></div>
-<div class="section-heading"><h2>学習状況・分析</h2></div><div class="teacher-analysis-grid"><article class="material-card"><h3>生徒別学習状況</h3><p>演習数・正答率・取り組み日数</p><button class="secondary-button" disabled>準備中</button></article><article class="material-card"><h3>クラス分析</h3><p>クラス全体の学習推移</p><button class="secondary-button" disabled>準備中</button></article><article class="material-card"><h3>苦手分析</h3><p>単元別の正答率・理解度</p><button class="secondary-button" disabled>準備中</button></article><article class="material-card"><h3>生徒カルテ</h3><p>個別の学習記録</p><button class="secondary-button" disabled>準備中</button></article></div>
+<div class="section-heading"><h2>学習状況・分析</h2></div><div class="teacher-analysis-grid"><article class="material-card"><h3>生徒アカウント・学習状況</h3><p>申請の承認・利用停止・クラス変更、クラス別の演習数・正答率</p><button id="teacher-accounts" class="primary-button">開く</button></article><article class="material-card"><h3>クラス分析</h3><p>クラス全体の学習推移</p><button class="secondary-button" disabled>準備中</button></article><article class="material-card"><h3>苦手分析</h3><p>単元別の正答率・理解度</p><button class="secondary-button" disabled>準備中</button></article><article class="material-card"><h3>生徒カルテ</h3><p>個別の学習記録</p><button class="secondary-button" disabled>準備中</button></article></div>
 <div class="section-heading"><h2>演習確認</h2></div><article class="material-card"><h3>生徒用画面を試す</h3><p>演習内容・操作方法の確認</p><button id="teacher-preview" class="primary-button" data-role="student">生徒用画面へ</button></article>
 <button id="teacher-management-legacy" class="secondary-button" style="margin-top:16px">従来の教材管理（権限移行前）</button>
 </section>
@@ -174,21 +174,6 @@
         </div>
         <div id="teacher-reports-tab" class="teacher-tab hidden"><div id="admin-reports"></div></div><div id="teacher-insights-tab" class="teacher-tab hidden">
           <div class="section-heading"><div><span class="eyebrow">LEARNING INSIGHTS</span><h2>学習状況</h2></div></div>
-          <form id="staff-pending-page" class="panel staff-page">
-            <label>承認待ちのクラス <select name="classId" required></select></label>
-            <button type="submit" class="secondary-button">承認待ちを表示</button>
-            <button type="button" class="secondary-button" data-next-pending disabled>次の25件</button>
-            <p role="status"></p><ul></ul>
-          </form>
-          <form id="staff-access-page" class="panel staff-page">
-            <label>利用承認・停止・再開 <input name="uid" aria-label="対象生徒のUID" autocomplete="off" maxlength="128" required></label>
-            <button type="submit" class="secondary-button">現在の状態を照会</button>
-            <label>新しい状態 <select name="accessStatus" disabled>
-              <option value="pending">承認待ち</option><option value="approved">利用可</option><option value="suspended">利用停止</option>
-            </select></label>
-            <button type="button" class="secondary-button" data-save-access disabled>状態を更新</button>
-            <p role="status"></p>
-          </form>
           <form id="staff-attempt-page" data-admin-only class="panel staff-page">
             <label>生徒UID <input name="scope" autocomplete="off" required></label>
             <button type="submit" class="secondary-button">検索</button>
@@ -240,7 +225,7 @@
       <p id="auth-error" class="auth-error hidden" role="alert"></p>
       <button id="auth-submit" class="primary-button auth-submit" type="submit">ログイン</button>
       <button id="auth-signup" class="secondary-button auth-signup" type="button">新規登録（生徒）</button>
-      <p class="auth-note">教員アカウントは管理者が事前に登録します。</p>
+      <p class="auth-note">生徒はGoogleアカウントでログインし、初回だけ氏名・クラス・出席番号を申請します。先生の承認後に利用できます。教員・管理者アカウントは管理者が登録します。</p>
     </form>
   </dialog>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -248,13 +233,14 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="firebase-config.js?v=dedicated2"></script>
   <script src="firebase-target.js?v=2"></script>
-  <script src="firebase-auth.js?v=integration1"></script>
+  <script src="firebase-auth.js?v=accounts1"></script>
   <script src="import-check.js?v=100"></script>
 <script src="math-render.js?v=practice-quality1"></script>
 <script src="learning-aggregate.js?v=1"></script>
 <script src="question-bank.js?v=practice-quality4-retry"></script>
 <script src="question-catalog.js?v=practice-quality4-retry"></script>
 <script src="answer-save.js?v=1"></script>
-<script src="app.js?v=integration1"></script>
+<script src="account-admin.js?v=1"></script>
+<script src="app.js?v=accounts1"></script>
 </body>
 </html>

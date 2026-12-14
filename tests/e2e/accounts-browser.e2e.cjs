@@ -1,0 +1,330 @@
+// Browser E2E for the dedicated-project account flow, on the local Auth/Firestore emulators.
+// Usage (from the repository root):
+//   FIREBASE_COMPAT_DIR=/path/to/node_modules/firebase   # firebase@10.14.1, same as index.html
+//   firebase emulators:exec --only auth,firestore --project demo-math-practice "node tests/e2e/accounts-browser.e2e.cjs"
+// Only synthetic identities (example.invalid) and synthetic questions are used.
+const fs = require("node:fs"), path = require("node:path"), crypto = require("node:crypto");
+const {chromium} = require("playwright");
+
+const ROOT = path.resolve(__dirname, "..", "..");
+const SDK = process.env.FIREBASE_COMPAT_DIR;
+const OUT = process.env.E2E_OUT || path.join(ROOT, "docs", "e2e-2026-12-14");
+const PROJECT = "demo-math-practice";
+const FS = `http://127.0.0.1:8080/v1/projects/${PROJECT}/databases/(default)/documents`;
+const ORIGIN = "http://127.0.0.1:8123";
+if (!SDK) throw new Error("FIREBASE_COMPAT_DIR is required");
+fs.mkdirSync(OUT, {recursive: true});
+
+const checks = [];
+function check(label, ok, detail) {
+  checks.push({label, ok: Boolean(ok), ...(detail === undefined ? {} : {detail})});
+  if (!ok) console.error("FAIL", label, detail ?? "");
+}
+
+// ---- Synthetic approved unit bank (same schemaVersion 2 format as the BB QUANTUM unit export) ----
+const MATERIAL = "e2e-math-a";
+function bank() {
+  const units = [], files = {};
+  for (const [u, subunit] of ["場合の数", "確率の基本性質"].entries()) {
+    const key = ["数学A", MATERIAL, "場合の数と確率", "E2E", subunit];
+    const rows = Array.from({length: 6}, (_, i) => ({
+      id: `e2e-${u}-${i}`, originalId: `orig-${u}-${Math.floor(i / 2)}`, problemNumber: `${u + 1}-${i + 1}`, kind: "類題",
+      subject: key[0], materialId: key[1], chapter: key[2], section: key[3], subunit,
+      text: `合成問題 ${u + 1}-${i + 1}：2 + ${i} を求めなさい。`, choices: [String(2 + i), "0", "1", "100"],
+      answer: 0, explanation: `2 + ${i} = ${2 + i}`, published: true}));
+    const body = JSON.stringify(rows), sha256 = crypto.createHash("sha256").update(body).digest("hex");
+    files[sha256 + ".json"] = body;
+    units.push({key, file: sha256 + ".json", sha256, count: rows.length,
+      items: rows.map(q => [q.id, q.originalId, q.problemNumber, q.kind])});
+  }
+  return {manifest: JSON.stringify({schemaVersion: 2, count: 12, units}), files};
+}
+const BANK = bank();
+
+async function rest(method, doc, fields) {
+  const res = await fetch(`${FS}/${doc}`, {method, headers: {"Content-Type": "application/json", Authorization: "Bearer owner"},
+    body: fields ? JSON.stringify({fields}) : undefined});
+  if (!res.ok) throw new Error(`${method} ${doc} ${res.status}`);
+  return res.json();
+}
+const v = x => typeof x === "boolean" ? {booleanValue: x} : typeof x === "number" ? {integerValue: String(x)}
+  : Array.isArray(x) ? {arrayValue: {values: x.map(v)}}
+  : typeof x === "object" ? {mapValue: {fields: Object.fromEntries(Object.entries(x).map(([k, y]) => [k, v(y)]))}} : {stringValue: x};
+const enc = row => Object.fromEntries(Object.entries(row).map(([k, x]) => [k, v(x)]));
+const seed = (doc, row) => rest("PATCH", doc, enc(row));
+async function query(collection, field, value) {
+  const res = await fetch(`${FS}:runQuery`, {method: "POST", headers: {"Content-Type": "application/json", Authorization: "Bearer owner"},
+    body: JSON.stringify({structuredQuery: {from: [{collectionId: collection}],
+      where: {fieldFilter: {field: {fieldPath: field}, op: "EQUAL", value: v(value)}}}})});
+  return (await res.json()).filter(r => r.document).map(r => r.document);
+}
+
+const DEMO_CONFIG = `window.MATH_PRACTICE_FIREBASE_CONFIG={apiKey:"demo",authDomain:"${PROJECT}.firebaseapp.com",projectId:"${PROJECT}",appId:"demo"};`;
+const TYPES = {".js": "text/javascript", ".css": "text/css", ".html": "text/html", ".json": "application/json",
+  ".png": "image/png", ".webp": "image/webp", ".svg": "image/svg+xml"};
+
+// A real local server: the page must be a loopback origin to reach the emulators.
+const http = require("node:http");
+function serve() {
+  return new Promise(resolve => {
+    const server = http.createServer((req, res) => {
+      const url = new URL(req.url, ORIGIN);
+      const send = (status, type, body) => { res.writeHead(status, {"Content-Type": type, "Cache-Control": "no-store"}); res.end(body); };
+      if (url.pathname.endsWith("/firebase-config.js")) return send(200, "text/javascript", DEMO_CONFIG);
+      if (url.pathname.startsWith("/question-bank/")) {
+        const name = url.pathname.slice("/question-bank/".length);
+        if (name === "manifest.json") return send(200, "application/json", BANK.manifest);
+        if (BANK.files[name]) return send(200, "application/json", BANK.files[name]);
+        return send(404, "text/plain", "");
+      }
+      const file = path.join(ROOT, decodeURIComponent(url.pathname));
+      if (!file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) return send(404, "text/plain", "");
+      send(200, TYPES[path.extname(file)] || "application/octet-stream", fs.readFileSync(file));
+    });
+    server.listen(8123, "127.0.0.1", () => resolve(server));
+  });
+}
+
+async function openPage(browser, viewport, unitRequests) {
+  const context = await browser.newContext({viewport, deviceScaleFactor: 1, isMobile: viewport.width < 600, hasTouch: viewport.width < 900});
+  const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", e => errors.push(String(e)));
+  page.on("dialog", d => d.accept());
+  await page.route("https://www.gstatic.com/firebasejs/10.14.1/*", route => route.fulfill({
+    contentType: "text/javascript", body: fs.readFileSync(path.join(SDK, path.basename(new URL(route.request().url()).pathname)))}));
+  await page.route(/fonts\.(googleapis|gstatic)\.com/, route => route.fulfill({contentType: "text/css", body: ""}));
+  page.on("request", request => {
+    const name = new URL(request.url()).pathname.match(/^\/question-bank\/([a-f0-9]{64}\.json)$/)?.[1];
+    if (name) unitRequests.push(name);
+  });
+  await page.goto(`${ORIGIN}/index.html?emulator=1`);
+  await page.waitForFunction(() => window.mathPracticeFirebase?.auth);
+  return {page, context, errors};
+}
+
+async function signIn(page, label) {
+  return page.evaluate(async label => {
+    const {auth} = window.mathPracticeFirebase;
+    const token = JSON.stringify({sub: label + "-" + crypto.randomUUID(), email: label + "-" + crypto.randomUUID().slice(0, 8) + "@example.invalid", email_verified: true});
+    const credential = await auth.signInWithCredential(firebase.auth.GoogleAuthProvider.credential(token));
+    return credential.user.uid;
+  }, label);
+}
+const authText = page => page.locator("#auth-error").textContent();
+const visible = (page, id) => page.locator("#" + id).isVisible();
+
+// Free practice: 「教材を選ぶ」 → subject / chapter / units → 演習開始 (the material list itself is hidden by design).
+async function startFree(page) {
+  const panel = page.locator("#student-free-settings");
+  if (await panel.isHidden()) await page.locator(".student-mode:has(h3:text-is('フリー演習')) button").click();
+  await panel.locator('[data-f="subject"]').selectOption("数学A");
+  await panel.locator('[data-f="chapter"]').selectOption("場合の数と確率");
+  const boxes = panel.locator('[data-f="units"] input');
+  await boxes.first().waitFor();
+  // One unit only, so the number of unit files fetched can be checked exactly.
+  for (let i = 0, n = await boxes.count(); i < n; i++) await boxes.nth(i).setChecked(i === 0);
+  await panel.locator('[data-f="start"]').click();
+  await page.waitForSelector("#practice-view:not(.hidden) .choice-button");
+}
+async function run(browser, name, viewport, classId) {
+  const unitRequests = [];
+  await seed(`mpClasses/${classId}`, {name: "E2E " + name, schoolYear: 2026, active: true});
+  const t = await openPage(browser, viewport, []);
+  const teacherUid = await signIn(t.page, "teacher");
+  await seed(`mpAccess/${teacherUid}`, {role: "teacher", status: "approved", classIds: [classId]});
+
+  // Student applies.
+  const s = await openPage(browser, viewport, unitRequests);
+  const studentUid = await signIn(s.page, "student");
+  await s.page.click("[data-role=student]");
+  await s.page.waitForSelector("#apply-dialog select option[value='" + classId + "']", {state: "attached"});
+  check(`${name}: Google sign-in alone opens application`, await s.page.locator("#apply-dialog").isVisible());
+  await s.page.screenshot({path: path.join(OUT, `${name}-application.png`)});
+  await s.page.fill("#apply-dialog input[name=name]", "合成 生徒" + name);
+  await s.page.selectOption("#apply-dialog select", classId);
+  await s.page.fill("#apply-dialog input[name=number]", "7");
+  await s.page.click("#apply-dialog button[type=submit]");
+  await s.page.waitForFunction(() => /承認をお待ち/.test(document.getElementById("auth-error").textContent));
+  check(`${name}: application is pending`, /承認をお待ち/.test(await authText(s.page)));
+  check(`${name}: pending student not in student view`, !(await visible(s.page, "student-view")));
+  check(`${name}: no unit JSON before approval`, unitRequests.length === 0, unitRequests);
+
+  // Duplicate seat.
+  const d = await openPage(browser, viewport, []);
+  await signIn(d.page, "duplicate");
+  await d.page.click("[data-role=student]");
+  await d.page.waitForSelector("#apply-dialog select option[value='" + classId + "']", {state: "attached"});
+  await d.page.fill("#apply-dialog input[name=name]", "合成 重複");
+  await d.page.selectOption("#apply-dialog select", classId);
+  await d.page.fill("#apply-dialog input[name=number]", "7");
+  await d.page.click("#apply-dialog button[type=submit]");
+  await d.page.waitForFunction(() => /すでに申請/.test(document.querySelector("#apply-dialog [role=alert]")?.textContent || ""));
+  check(`${name}: duplicate class and number refused`, true);
+  await d.context.close();
+
+  // Teacher approves.
+  await t.page.click("[data-role=teacher]");
+  await t.page.waitForSelector("#teacher-home-view:not(.hidden)");
+  await t.page.click("#teacher-accounts");
+  await t.page.waitForSelector("#account-panel select option[value='" + classId + "']", {state: "attached"});
+  await t.page.click("#account-panel >> button:text-is(\"クラス名簿を表示\")");
+  await t.page.waitForSelector("#account-panel .account-row");
+  check(`${name}: teacher sees applicant name`, (await t.page.locator("#account-panel .account-row").first().textContent()).includes("合成 生徒" + name));
+  await t.page.screenshot({path: path.join(OUT, `${name}-teacher-roster.png`), fullPage: false});
+  await t.page.click("#account-panel .account-row >> button:text-is(\"承認\")");
+  await t.page.waitForFunction(() => /利用可/.test(document.querySelector("#account-panel .account-row")?.textContent || ""));
+  check(`${name}: teacher approval saved`, true);
+
+  // Past learning (3 days ago, wrong) so spaced repetition and weak-point review become due.
+  const past = new Date(Date.now() - 3 * 86400000);
+  const pastDate = past.toLocaleDateString("sv-SE", {timeZone: "Asia/Tokyo"});
+  for (const questionId of ["e2e-0-1", "e2e-0-2"]) {
+    await rest("PATCH", `mathPracticeAttempts/${crypto.randomUUID()}`, {...enc({uid: studentUid, classId, date: pastDate,
+      materialId: MATERIAL, materialTitle: "E2E", questionId, subject: "数学A", chapter: "場合の数と確率", section: "E2E",
+      subunit: "場合の数", kind: "類題", correct: false, selected: 1, practiceMode: "normal", reviewKey: ""}),
+      createdAt: {timestampValue: past.toISOString()}});
+  }
+
+  // Student practises.
+  await s.page.click("#auth-close");
+  await s.page.click("[data-role=student]");
+  await s.page.waitForSelector("#student-view:not(.hidden)");
+  check(`${name}: approved student enters`, true);
+  check(`${name}: login fetched 0 unit files`, unitRequests.length === 0, unitRequests);
+  await s.page.screenshot({path: path.join(OUT, `${name}-student-dashboard.png`)});
+  await startFree(s.page);
+  const firstFetch = unitRequests.length;
+  check(`${name}: first practice fetched 1 unit file`, firstFetch === 1, unitRequests);
+  for (let i = 0; i < 3; i++) {
+    await s.page.click(".choice-button[data-choice='1']");
+    await s.page.click("#check-answer");
+    await s.page.waitForSelector("#next-question:not(.hidden)");
+    await s.page.click("#next-question");
+    if (await visible(s.page, "student-view")) break;
+  }
+  await s.page.screenshot({path: path.join(OUT, `${name}-student-practice.png`)});
+  const saved = await query("mathPracticeAttempts", "uid", studentUid);
+  check(`${name}: answers saved with class`, saved.length >= 5 && saved.every(doc => doc.fields.classId?.stringValue === classId),
+    saved.length);
+  await s.page.click("#back-to-student").catch(() => {});
+  await s.page.waitForSelector("#student-view:not(.hidden)");
+  await startFree(s.page);
+  check(`${name}: same unit re-practice fetched 0 more`, unitRequests.length === firstFetch, unitRequests);
+  // Problem report from the practice screen.
+  await s.page.click("button:text-is('⚑ 問題を報告')");
+  const report = s.page.locator("dialog[open]:has(h2:text-is('問題を報告する'))");
+  await report.locator("input[type=checkbox]").first().check();
+  await report.locator("[data-send]").click();
+  await report.locator("[data-status]:text('報告しました')").waitFor();
+  const reports = await query("mathPracticeReports", "uid", studentUid);
+  check(`${name}: problem report saved`, reports.length === 1, reports.length);
+  await report.locator("[data-close]").click();
+  await s.page.click("#back-to-student");
+  await s.page.waitForSelector("#student-view:not(.hidden)");
+
+  // Other modes: each enabled card must open a practice set or its own dialog without page errors.
+  const modes = {};
+  for (const mode of ["今日の苦手克服", "間隔反復トレーニング", "今日の解き直し", "授業前5分チャレンジ", "単元確認テスト", "学習カルテ", "ウィークリーチャレンジ"]) {
+    const card = s.page.locator(".student-mode, article").filter({has: s.page.locator(`h3:text-is("${mode}")`)}).first();
+    const button = card.locator("button").first();
+    if (!(await card.count()) || !(await button.count())) { modes[mode] = "card missing"; continue; }
+    const label = (await button.textContent()).trim();
+    if (await button.isDisabled()) { modes[mode] = "disabled: " + label; continue; }
+    if (await button.isHidden()) await s.page.locator("details.student-extra > summary").click();
+    await button.click();
+    await s.page.waitForTimeout(600);
+    const inPractice = await visible(s.page, "practice-view");
+    const dialogOpen = await s.page.evaluate(() => !!document.querySelector("dialog[open]"));
+    modes[mode] = inPractice ? "practice opened" : dialogOpen ? "dialog opened" : "no change: " + label;
+    if (inPractice) { await s.page.click("#back-to-student"); await s.page.waitForSelector("#student-view:not(.hidden)"); }
+    if (dialogOpen) await s.page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close()));
+  }
+  check(`${name}: practice modes open`, ["今日の苦手克服", "間隔反復トレーニング", "今日の解き直し", "授業前5分チャレンジ", "単元確認テスト"]
+    .every(mode => modes[mode] === "practice opened") && modes["学習カルテ"] === "dialog opened"
+    && modes["ウィークリーチャレンジ"] === "dialog opened", modes);
+
+  // Teacher dashboard: Weekly Challenge settings dialog still opens.
+  const back = t.page.locator("#teacher-view:not(.hidden) [data-back]");
+  if (await back.count()) { await back.click(); await t.page.click("[data-role=teacher]"); }
+  await t.page.waitForSelector("#teacher-home-view:not(.hidden)");
+  await t.page.locator("#teacher-home-view .material-card:has(h3:text-is('ウィークリーチャレンジ')) button").click();
+  const weekly = await t.page.locator("dialog[open]").filter({hasText: "Weekly Challenge"}).waitFor({timeout: 10000}).then(() => true, () => false);
+  check(`${name}: teacher weekly settings open`, weekly);
+  await t.page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close()));
+  await t.page.click("#teacher-accounts");
+  await t.page.selectOption("#account-panel select[name=classId]", classId);
+  await t.page.click("#account-panel >> button:text-is(\"クラス名簿を表示\")");
+  await t.page.waitForSelector("#account-panel .account-row");
+
+  // Teacher reads class learning status.
+  await t.page.click("#account-panel >> button:text-is(\"学習状況を読み込む\")");
+  await t.page.waitForFunction(() => /学習記録 \d+件/.test(document.querySelector("#account-panel .account-learning")?.textContent || ""));
+  const learning = await t.page.locator("#account-panel .account-learning").textContent();
+  check(`${name}: class learning status`, /取組 1人/.test(learning), learning.slice(0, 120));
+  await t.page.screenshot({path: path.join(OUT, `${name}-teacher-learning.png`), fullPage: true});
+
+  // Suspension closes the open student session.
+  await t.page.click("#account-panel .account-row >> button:text-is(\"利用停止\")");
+  await s.page.waitForSelector("#welcome-view:not(.hidden)", {timeout: 15000});
+  check(`${name}: suspension revokes open session`, /利用権限が変更/.test(await s.page.locator("#save-status").textContent()));
+  await t.page.waitForSelector("#account-panel .account-row >> button:text-is(\"利用再開\")");
+  await t.page.click("#account-panel .account-row >> button:text-is(\"利用再開\")");
+  await t.page.waitForSelector("#account-panel .account-row >> button:text-is(\"利用停止\")");
+  await s.page.click("[data-role=student]");
+  await s.page.waitForSelector("#student-view:not(.hidden)");
+  check(`${name}: resumed student re-enters`, true);
+
+  for (const x of [s, t]) check(`${name}: no page errors (${x === s ? "student" : "teacher"})`, x.errors.length === 0, x.errors);
+  return {s, t, studentUid, modes, unitRequests};
+}
+
+(async () => {
+  // Emulators are local: keep them off any proxy configured for the machine.
+  const server = await serve();
+  const browser = await chromium.launch({args: ["--proxy-bypass-list=<-loopback>"]});
+  const viewports = {pc: {width: 1366, height: 900}, tablet: {width: 820, height: 1180}, phone: {width: 390, height: 844}};
+  await seed(`mathPracticeMaterials/${MATERIAL}`, {title: "E2E 場合の数と確率", unit: "数学A", subject: "数学A", chapter: "場合の数と確率", published: true,
+    dailyChallenge: {enabled: true, units: ["場合の数"]}, unitTest: {enabled: true, units: ["場合の数", "確率の基本性質"], n: 5}});
+  const runs = {};
+  for (const [name, viewport] of Object.entries(viewports)) runs[name] = await run(browser, name, viewport, "2026-e2e-" + name);
+
+  // Administrator: emergency stop closes student and teacher sessions, then recovery.
+  const {s, t} = runs.pc;
+  const a = await openPage(browser, viewports.pc, []);
+  const adminUid = await signIn(a.page, "admin");
+  await seed(`mpAccess/${adminUid}`, {role: "admin", status: "approved"});
+  await a.page.click("[data-role=admin]");
+  await a.page.waitForSelector("#teacher-view:not(.hidden)");
+  await a.page.click('[data-tab="insights"]');
+  await a.page.waitForSelector("#account-panel .account-admin:not([hidden]) >> button:text-is(\"緊急停止（生徒・教員の利用を止める）\")");
+  await a.page.screenshot({path: path.join(OUT, "pc-admin-panel.png"), fullPage: true});
+  await a.page.click("#account-panel >> button:text-is(\"緊急停止（生徒・教員の利用を止める）\")");
+  await s.page.waitForSelector("#welcome-view:not(.hidden)", {timeout: 15000});
+  await t.page.waitForSelector("#welcome-view:not(.hidden)", {timeout: 15000});
+  check("admin: emergency stop closes student and teacher sessions", true);
+  await s.page.click("[data-role=student]");
+  await s.page.waitForFunction(() => /緊急停止/.test(document.getElementById("auth-error").textContent));
+  check("admin: student cannot re-enter during stop", true);
+  await a.page.click("#account-panel >> button:text-is(\"緊急停止を解除する\")");
+  await a.page.waitForSelector("#account-panel >> button:text-is(\"緊急停止（生徒・教員の利用を止める）\")");
+  await s.page.click("#auth-close");
+  await s.page.click("[data-role=student]");
+  await s.page.waitForSelector("#student-view:not(.hidden)");
+  check("admin: access restored after stop", true);
+  await a.page.selectOption("#account-panel select[name=classId]", "2026-e2e-pc");
+  await a.page.click("#account-panel >> button:text-is(\"クラス名簿を表示\")");
+  await a.page.waitForSelector("#account-panel .account-row >> button:text-is(\"卒業・年度終了\")");
+  check("admin: graduation action offered", true);
+  check("admin: no page errors", a.errors.length === 0, a.errors);
+  await browser.close();
+  server.close();
+
+  const failed = checks.filter(c => !c.ok);
+  const summary = {date: new Date().toISOString(), environment: "Firebase Auth/Firestore emulator (demo project), Chromium",
+    passed: checks.length - failed.length, total: checks.length,
+    modes: Object.fromEntries(Object.entries(runs).map(([k, r]) => [k, r.modes])), checks};
+  fs.writeFileSync(path.join(OUT, "results.json"), JSON.stringify(summary, null, 2));
+  console.log(JSON.stringify({passed: summary.passed, total: summary.total, failed: failed.map(f => f.label)}));
+  process.exit(failed.length ? 1 : 0);
+})().catch(error => { console.error(error); process.exit(1); });

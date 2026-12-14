@@ -1,51 +1,123 @@
 rules_version = '2';
+// Math Practice dedicated project (pc-challenge-7245a). Complete policy: anything not matched is denied,
+// including the legacy PC-challenge collections (rankings, users, ...).
+// Deploy only with firebase.json in this repository after administrator approval.
 service cloud.firestore {
   match /databases/{database}/documents {
-    function own(uid) {
-      return request.auth != null && request.auth.uid == uid;
-    }
-    function account() {
-      return get(/databases/$(database)/documents/mpAccess/$(request.auth.uid)).data;
-    }
+    // Anonymous and custom-token sessions never qualify.
+    function supportedProvider() { return request.auth.token.firebase.sign_in_provider in ['google.com','password']; }
+    function signedIn() { return request.auth != null && supportedProvider(); }
+    function own(uid) { return signedIn() && request.auth.uid == uid; }
+    function accessPath(uid) { return /databases/$(database)/documents/mpAccess/$(uid); }
+    function rosterPath(key) { return /databases/$(database)/documents/mpRoster/$(key); }
+    function classPath(id) { return /databases/$(database)/documents/mpClasses/$(id); }
+    function account() { return get(accessPath(request.auth.uid)).data; }
     function approved(roles) {
-      return request.auth != null && supportedProvider() && account().status == 'approved' && account().role in roles
+      return signedIn() && account().status == 'approved' && account().role in roles
         && (account().role == 'admin' || !emergencyPaused());
     }
     function emergencyPaused() {
       let settings = /databases/$(database)/documents/mpSettings/access;
       return exists(settings) && get(settings).data.get('paused', false) == true;
     }
-    function supportedProvider() { return request.auth.token.firebase.sign_in_provider in ['google.com','password']; }
     function student() { return approved(['student']); }
     function staff() { return approved(['teacher', 'admin']); }
     function admin() { return approved(['admin']); }
+    // A teacher manages only the classes listed on the teacher's own access document.
+    function teaches(classId) { return approved(['teacher']) && classId in account().get('classIds', []); }
+    function manages(classId) { return admin() || teaches(classId); }
     function visible() { return student() && resource.data.published == true; }
     function fresh() { return request.resource.data.createdAt == request.time; }
     function nonempty(s, limit) { return s is string && s.size() > 0 && s.size() <= limit; }
+    function validNumber(n) { return n is int && n >= 1 && n <= 99; }
+    function rosterKey(classId, number) { return classId + '_' + string(number); }
+    function activeClass(classId) { return get(classPath(classId)).data.get('active', false) == true; }
+    // After this request the seat (classId, number) belongs to uid.
+    function claimedAfter(uid, classId, number) {
+      return getAfter(rosterPath(rosterKey(classId, number))).data.uid == uid;
+    }
 
-    // This candidate is a complete policy for a dedicated test database.
-    // Do not replace the shared policy with this file.
+    // Emergency stop. Everyone signed in reads it; only an approved administrator changes it.
     match /mpSettings/access {
-      allow get: if request.auth != null && supportedProvider();
+      allow get: if signedIn();
+      allow create, update: if admin()
+        && request.resource.data.keys().hasOnly(['paused', 'updatedAt', 'updatedBy'])
+        && request.resource.data.paused is bool
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.updatedBy == request.auth.uid;
     }
+
+    // Classes: names only (for example 2026-2-3 / 2年3組). No personal data.
+    match /mpClasses/{classId} {
+      function row() { return request.resource.data; }
+      allow get: if signedIn();
+      allow list: if signedIn() && request.query.limit <= 100;
+      allow create, update: if admin() && classId.matches('^[0-9]{4}-[A-Za-z0-9_-]{1,40}$')
+        && row().keys().hasOnly(['name', 'schoolYear', 'active', 'updatedAt'])
+        && nonempty(row().name, 40)
+        && row().schoolYear is int && row().schoolYear >= 2020 && row().schoolYear <= 2100
+        && classId.matches('^' + string(row().schoolYear) + '-.*')
+        && row().active is bool && row().updatedAt == request.time;
+    }
+
+    // One document per (class, attendance number). Creating an existing key is an update and fails,
+    // so two accounts never hold the same seat. Document IDs carry no personal data.
+    match /mpRoster/{key} {
+      function claim() { return request.resource.data; }
+      function holder() { return getAfter(accessPath(claim().uid)).data; }
+      allow get: if own(resource.data.uid) || manages(resource.data.classId);
+      allow create: if signedIn()
+        && claim().keys().hasOnly(['uid', 'classId', 'number'])
+        && validNumber(claim().number) && key == rosterKey(claim().classId, claim().number)
+        && holder().role == 'student' && holder().classId == claim().classId && holder().number == claim().number
+        && (
+          // First application, written in the same batch as the student's own access document.
+          (claim().uid == request.auth.uid && !exists(accessPath(request.auth.uid)))
+          // Class change by staff responsible for the destination class.
+          || manages(claim().classId)
+        );
+      // Released only when the holder's access document no longer points at this seat.
+      allow delete: if manages(resource.data.classId)
+        && (!existsAfter(accessPath(resource.data.uid))
+          || rosterKey(getAfter(accessPath(resource.data.uid)).data.classId,
+                       getAfter(accessPath(resource.data.uid)).data.number) != key);
+    }
+
     match /mpAccess/{uid} {
-      function reviewer() {
-        return approved(['teacher']) && resource.data.role == 'student'
-          && resource.data.get('reviewerUid', '') == request.auth.uid
-          && resource.data.get('classId', '') in account().get('classIds', []);
-      }
-      allow get: if (own(uid) && supportedProvider()) || admin() || reviewer();
-      allow list: if (admin() || (reviewer() && resource.data.status == 'pending'))
-        && request.query.limit <= 25;
+      function next() { return request.resource.data; }
+      function changed() { return next().diff(resource.data).affectedKeys(); }
+      allow get: if own(uid) || admin()
+        || (resource.data.role == 'student' && teaches(resource.data.get('classId', '')));
+      // Teachers list one of their classes at a time; administrators may list everything. Max 100 per page.
+      allow list: if request.query.limit <= 100
+        && (admin() || (resource.data.role == 'student' && teaches(resource.data.classId)));
+      // Self-service application: a pending student in an active class with the seat claimed atomically.
+      // Sign-in alone never grants use of Math Practice.
       allow create: if own(uid)
-        && request.resource.data.keys().hasOnly(['role', 'status', 'createdAt'])
-        && request.resource.data.role == 'student'
-        && request.resource.data.status == 'pending'
-        && supportedProvider() && fresh();
-      allow update: if (admin() || reviewer()) && resource.data.role == 'student'
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
-        && request.resource.data.status in ['pending', 'approved', 'suspended'];
+        && next().keys().hasOnly(['role', 'status', 'name', 'classId', 'number', 'createdAt'])
+        && next().role == 'student' && next().status == 'pending'
+        && nonempty(next().name, 40)
+        && nonempty(next().classId, 60) && activeClass(next().classId)
+        && validNumber(next().number)
+        && claimedAfter(uid, next().classId, next().number)
+        && fresh();
+      // Staff review. Role, creation time and staff assignments are never changed from the client.
+      allow update: if resource.data.role == 'student'
+        && manages(resource.data.get('classId', ''))
+        && changed().hasOnly(['status', 'name', 'classId', 'number', 'updatedAt', 'updatedBy'])
+        && next().updatedAt == request.time && next().updatedBy == request.auth.uid
+        && (next().status in ['pending', 'approved', 'suspended'] || (next().status == 'graduated' && admin()))
+        && nonempty(next().name, 40)
+        && (!changed().hasAny(['classId', 'number'])
+          || (manages(next().classId) && activeClass(next().classId) && validNumber(next().number)
+            && claimedAfter(uid, next().classId, next().number)
+            && !existsAfter(rosterPath(rosterKey(resource.data.classId, resource.data.number)))));
+      // Rejecting an application frees its seat in the same batch.
+      allow delete: if resource.data.role == 'student' && resource.data.status == 'pending'
+        && manages(resource.data.get('classId', ''))
+        && !existsAfter(rosterPath(rosterKey(resource.data.classId, resource.data.number)));
     }
+
     match /mathPracticeMaterials/{id} {
       allow read: if staff() || visible();
       allow create, update, delete: if staff();
@@ -53,13 +125,16 @@ service cloud.firestore {
     match /mathPracticeQuestions/{id} {
       allow read, create, update, delete: if staff();
     }
+    // Learning records are append-only. Teachers read only records tagged with their own classes.
     match /mathPracticeAttempts/{id} {
-      allow read: if admin() || (student() && own(resource.data.uid));
+      allow read: if admin() || (student() && own(resource.data.uid)) || teaches(resource.data.classId);
       allow create: if student() && own(request.resource.data.uid) && fresh()
         && id.matches('^[0-9a-f-]{36}$')
         && request.resource.data.keys().hasOnly([
-          'uid','studentEmail','date','materialId','materialTitle','questionId','subject','chapter',
+          'uid','classId','studentEmail','date','materialId','materialTitle','questionId','subject','chapter',
           'section','subunit','problemNumber','kind','correct','selected','practiceMode','reviewKey','createdAt'])
+        && nonempty(request.resource.data.classId, 60)
+        && request.resource.data.classId == account().get('classId', '')
         && nonempty(request.resource.data.questionId, 200) && nonempty(request.resource.data.materialId, 200)
         && request.resource.data.get('studentEmail', '') == request.auth.token.get('email', '')
         && request.resource.data.correct is bool

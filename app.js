@@ -201,7 +201,7 @@
     const retry = Boolean(pendingAnswer);
     const attempt = pendingAnswer ??= {
       id: crypto.randomUUID(), record: {
-        uid: cloudUser.uid, studentEmail: cloudUser.email || "", date: today(),
+        uid: cloudUser.uid, classId: window.mathPracticeProfile?.classId || "", studentEmail: cloudUser.email || "", date: today(),
         materialId: activeMaterial.id, materialTitle: activeMaterial.title, questionId: q.id,
         subject: q.subject || "数学A", chapter: q.chapter || "場合の数と確率",
         section: q.section || "未分類", subunit: q.subunit || "未分類",
@@ -275,11 +275,6 @@
     staffInventoryLoaded = false;
     staffHistoryLoaded = false;
     resetStaffPages();
-    const classSelect = $("staff-pending-page").elements.classId;
-    const rolesClasses = e.detail.profile.classIds;
-    const classes = Array.isArray(rolesClasses) ? rolesClasses.filter(value=>typeof value==="string" && value) : [];
-    classSelect.replaceChildren(...(e.detail.profile.role==="admin"
-      ? [new Option("全クラス","all")] : classes.map(value=>new Option(value,value))));
     staffQuestionRequest = null;
     const role = e.detail.viewRole === "student" ? "student" : e.detail.viewRole === "teacher" ? "teacher" : e.detail.profile.role;
     if (cloudUser?.uid !== e.detail.user.uid || cloudRole !== role) {
@@ -370,134 +365,9 @@
   function resetStaffPages() {
     staffQuestionPage();
     staffAttemptPage();
-    resetAccessPage();
-    resetPendingPage();
     $("staff-attempt-page").reset();
     $("staff-question-page").reset();
   }
-  const pendingForm = $("staff-pending-page");
-  const pendingList = pendingForm.querySelector("ul");
-  const pendingStatus = pendingForm.querySelector("[role=status]");
-  const pendingNext = pendingForm.querySelector("[data-next-pending]");
-  const pendingSubmit = pendingForm.querySelector('button[type="submit"]');
-  let pendingCursor, pendingVersion = 0;
-  function resetPendingPage() {
-    pendingVersion++;
-    pendingCursor = null;
-    pendingList.replaceChildren();
-    pendingStatus.textContent = "";
-    pendingSubmit.disabled = false;
-    pendingNext.disabled = true;
-  }
-  async function fetchPending(cursor) {
-    if (!cloudReady || !["teacher","admin"].includes(cloudRole)) return;
-    const version = ++pendingVersion;
-    const classId = pendingForm.elements.classId.value;
-    if (cloudRole==="teacher" && !classId) return;
-    pendingSubmit.disabled = pendingNext.disabled = true;
-    pendingStatus.textContent = "読み込み中…";
-    try {
-      const base = cloud().collection("mpAccess").where("role","==","student").where("status","==","pending");
-      const scope = cloudRole==="teacher" ? base.where("reviewerUid","==",cloudUser.uid).where("classId","==",classId) : base;
-      let query = scope.orderBy(firebase.firestore.FieldPath.documentId()).limit(25);
-      if (cursor) query = query.startAfter(cursor);
-      const snapshot = await query.get({source:"server"});
-      if (version !== pendingVersion) return;
-      pendingCursor = snapshot.size===25 ? snapshot.docs.at(-1) : null;
-      pendingList.replaceChildren(...snapshot.docs.map(doc=>{
-        const row = document.createElement("li"), choose = document.createElement("button");
-        choose.type = "button";
-        choose.className = "secondary-button";
-        choose.textContent = doc.id;
-        choose.onclick = () => {
-          accessForm.elements.uid.value = doc.id;
-          accessForm.requestSubmit();
-        };
-        row.append(choose);
-        return row;
-      }));
-      pendingStatus.textContent = snapshot.empty ? "承認待ちの生徒はいません。" : snapshot.size+"件を表示";
-    } catch {
-      if (version === pendingVersion) pendingStatus.textContent = "一覧を取得できませんでした。担当クラスと接続を確認してください。";
-    } finally {
-      if (version === pendingVersion) {
-        pendingSubmit.disabled = false;
-        pendingNext.disabled = !pendingCursor;
-      }
-    }
-  }
-  pendingForm.onsubmit = event=>{event.preventDefault();resetPendingPage();fetchPending();};
-  pendingForm.elements.classId.onchange = resetPendingPage;
-  pendingNext.onclick = ()=>fetchPending(pendingCursor);
-
-  const accessForm = $("staff-access-page");
-  const accessSelect = accessForm.elements.accessStatus;
-  const accessSave = accessForm.querySelector("[data-save-access]");
-  const accessLookup = accessForm.querySelector('button[type="submit"]');
-  const accessMessage = accessForm.querySelector("[role=status]");
-  const statusNames = {pending:"承認待ち",approved:"利用可",suspended:"利用停止"};
-  let accessSelection, accessVersion = 0;
-  function resetAccessPage() {
-    accessVersion++;
-    accessForm.reset();
-    accessMessage.textContent = "";
-    accessLookup.disabled = false;
-    accessSelect.disabled = accessSave.disabled = true;
-    accessSelection = null;
-  }
-  accessForm.elements.uid.oninput = () => {
-    const uid = accessForm.elements.uid.value;
-    resetAccessPage();
-    accessForm.elements.uid.value = uid;
-  };
-  accessForm.onsubmit = async event => {
-    event.preventDefault();
-    if (!cloudReady || !["teacher","admin"].includes(cloudRole)) return;
-    const uid = accessForm.elements.uid.value.trim(), version = ++accessVersion;
-    if (!uid || uid.includes("/")) return;
-    accessLookup.disabled = accessSelect.disabled = accessSave.disabled = true;
-    accessSelection = null;
-    try {
-      const ref = cloud().collection("mpAccess").doc(uid);
-      const snapshot = await ref.get({source:"server"});
-      const student = snapshot.data();
-      if (version !== accessVersion) return;
-      if (student?.role !== "student" || !Object.hasOwn(statusNames,student.status)) {
-        accessMessage.textContent = "対象の生徒情報を確認できませんでした。";
-        return;
-      }
-      accessSelection = {ref,status:student.status};
-      accessSelect.value = student.status;
-      accessMessage.textContent = "現在は「"+statusNames[student.status]+"」です。";
-      accessSelect.disabled = accessSave.disabled = false;
-    } catch {
-      if (version === accessVersion) accessMessage.textContent = "生徒情報を照会できません。担当・権限・接続を確認してください。";
-    } finally {
-      if (version === accessVersion) accessLookup.disabled = false;
-    }
-  };
-  accessSave.onclick = async () => {
-    if (!cloudReady || !["teacher","admin"].includes(cloudRole) || !accessSelection) return;
-    const {ref,status} = accessSelection, target = accessSelect.value, version = ++accessVersion;
-    if (status === target || !Object.hasOwn(statusNames,target)) return;
-    accessLookup.disabled = accessSelect.disabled = accessSave.disabled = true;
-    accessSelection = null;
-    try {
-      await cloud().runTransaction(async transaction => {
-        const snapshot = await transaction.get(ref);
-        if (version !== accessVersion || snapshot.data()?.status !== status) throw new Error("Status changed");
-        transaction.update(ref,{status:target});
-      });
-      if (version === accessVersion) {
-        accessMessage.textContent = "「"+statusNames[target]+"」に更新しました。";
-        if (pendingList.childElementCount) fetchPending();
-      }
-    } catch {
-      if (version === accessVersion) accessMessage.textContent = "更新できませんでした。現在の状態を再照会してください。";
-    } finally {
-      if (version === accessVersion) accessLookup.disabled = false;
-    }
-  };
   $("load-staff-history").onclick = async event => {
     if (!cloudReady || cloudRole !== "admin") return;
     const current = session, button = event.currentTarget;
@@ -518,6 +388,11 @@
       button.disabled = false;
     }
   };
+  $("teacher-accounts")?.addEventListener("click", () => {
+    if (!["teacher","admin"].includes(cloudRole) || !cloudReady) return;
+    show("teacher-view");
+    document.querySelector('[data-tab="insights"]')?.click();
+  });
   $("teacher-management-legacy")?.addEventListener("click", () => {
     if (["teacher","admin"].includes(cloudRole) && cloudReady) show("teacher-view");
   });
