@@ -44,6 +44,9 @@ const weekly=require("../weekly-challenge.js");
     const config={id:randomUUID(),scopes:[weekly.scope(synthetic[0])],n:10,min:10,lock:5,
       from:new Date(now-10000),until:new Date(now+86400000),updatedBy:credentials(40).uid};
     await assert.rejects(outsider.doc(schedulePath).set({...config,updatedBy:credentials(41).uid}),{code:"permission-denied"});
+    await assert.rejects(teacher.doc(schedulePath).set(config),{code:"permission-denied"});
+    await assert.rejects(teacher.doc("mpSettings/weeklyRelease").set({enabled:true}),{code:"permission-denied"});
+    await db.doc("mpSettings/weeklyRelease").set({enabled:true});
     await teacher.doc(schedulePath).set(config);
     await assert.rejects(pending.doc(schedulePath).get({source:"server"}),{code:"permission-denied"});
     await assert.rejects(outsider.doc(schedulePath).get({source:"server"}),{code:"permission-denied"});

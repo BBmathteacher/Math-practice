@@ -255,7 +255,7 @@
   }
   async function checkAnswer() {
     if (reviewMode==="weekly" && (!weeklyRun || Date.now()<weeklyRun.progress.unlock || Date.now()-weeklyRun.progress.started>=weeklyRun.progress.limit)) return;
-    if (selectedChoice === null || answered || (reviewMode==="daily5" && Date.now()>=dailyDeadline)) return;
+    if (selectedChoice === null || answered || (["daily5","challenge10"].includes(reviewMode) && Date.now()>=dailyDeadline)) return;
     answered = true;
     const q = activeQuestions[activeIndex];
     if (!cloudReady || !q || !activeMaterial) { answered = false; return; }
@@ -596,7 +596,7 @@
     if ($("next-question").classList.contains("hidden")) return;
     if (activeIndex + 1 < activeQuestions.length) { activeIndex++; renderQuestion(); if(reviewMode==="weekly") saveWeeklyProgress(false); $("question-text").focus(); }
     else if(reviewMode==="weekly") finishWeekly();
-    else { const daily = reviewMode === "daily5"; renderStudent(); show("student-view"); if (daily) showSetResult("5分チャレンジ終了"); }
+    else { const mode=reviewMode; renderStudent(); show("student-view"); if (mode==="daily5") showSetResult("5分チャレンジ終了"); if(mode==="challenge10") showSetResult("10分チャレンジ終了"); }
   });
   function showSetResult(title) {
     const rows = setResults.slice(), n = rows.length, c = rows.filter(r => r.correct).length;
@@ -607,7 +607,7 @@
     dialog.innerHTML = '<h2>' + escapeHTML(title) + '</h2><p class="set-result-score">' + c + ' / ' + n + ' 問正解'
       + (n ? '（' + Math.round(c / n * 100) + '%）' : '') + '</p>'
       + [...units].map(([u, x]) => '<p>' + escapeHTML(u) + '：' + x.c + ' / ' + x.n + '</p>').join("")
-      + '<p class="auth-note">' + (n ? (reviewMode==="weekly" ? "回答は学習記録に保存されます。" :
+      + '<p class="auth-note">' + (n ? (["weekly","challenge10"].includes(reviewMode) ? "回答は学習記録に保存されます。" :
         '回答は学習記録に保存されます。間違えた問題は「今日の解き直し」で復習でき、次回の5分チャレンジでも優先して出題されます。') : '回答した問題はありません。') + '</p>'
       + '<button type="button" class="primary-button">閉じる</button>';
     document.body.append(dialog);
@@ -800,10 +800,29 @@
   const unitField=$("material-form").querySelector('[name="unit"]');
   if(unitField){const select=document.createElement("select");select.name="unit";select.required=true;select.className=unitField.className;for(const name of Object.keys(curriculum)){select.add(new Option(name,name));}unitField.replaceWith(select);$("add-material").addEventListener("click",()=>{select.value=scope.teacher;});}
   const bulk=document.createElement("div");bulk.className="panel";bulk.style.padding="16px";$("teacher-materials").before(bulk);
-  const free=document.createElement("div");free.className="panel";free.style.padding="16px";$("student-materials").before(free);free.id="student-free-settings";free.hidden=true;const freeCard=[...$("student-view").querySelectorAll(".student-mode")].find(x=>x.querySelector("h3")?.textContent==="フリー演習");if(freeCard){const btn=freeCard.querySelector("button");btn.onclick=()=>{free.hidden=!free.hidden;if(!free.hidden)free.scrollIntoView({block:"start",behavior:"smooth"});};}
+  const free=document.createElement("div");
+  free.className="panel"; free.style.padding="16px"; free.id="student-free-settings"; free.hidden=true;
+  $("student-materials").before(free);
+  let rangeMode="normal";
+  for(const [label,mode] of [["フリー演習","normal"],["10分チャレンジ","challenge10"]]) {
+    const card=[...$("student-view").querySelectorAll(".student-mode")].find(x=>x.querySelector("h3")?.textContent===label);
+    if(!card) continue;
+    const button=card.querySelector("button");
+    if(mode==="challenge10") {
+      card.querySelector(".material-tag").textContent="最大10分";
+      button.disabled=false;
+      button.textContent="範囲を選ぶ";
+    }
+    button.onclick=()=>{
+      const close=!free.hidden && rangeMode===mode;
+      rangeMode=mode;
+      free.hidden=close;
+      if(!close) {setupRange(free,false); free.scrollIntoView({block:"start",behavior:"smooth"});}
+    };
+  }
   const opts=values=>values.map(v=>'<option value="'+escapeHTML(v)+'">'+escapeHTML(v)+'</option>').join("");
   function setupRange(root,teacher){
-    root.innerHTML='<h3>'+(teacher?'単元の一括公開管理':'フリー演習の設定')+'</h3><label>科目 <select data-f="subject">'+opts(Object.keys(curriculum))+'</select></label> <label>章 <select data-f="chapter"></select></label><div data-f="units" class="lesson-unit-options"></div><button type="button" data-f="all" class="secondary-button">全選択／解除</button> '+(teacher?'<button type="button" data-f="publish" class="primary-button">選択範囲を公開</button> <button type="button" data-f="unpublish" class="secondary-button">非公開にする</button>':'<div style="display:flex;flex-wrap:wrap;gap:12px;margin:12px 0"><label>出題数 <select data-f="count">'+opts(["5","10","20","30","50","100","全問"])+'</select></label></div><button type="button" data-f="start" class="primary-button">演習開始</button>')+' <span data-f="status" aria-live="polite"></span>';
+    root.innerHTML='<h3>'+(teacher?'単元の一括公開管理':rangeMode==='challenge10'?'10分チャレンジの設定':'フリー演習の設定')+'</h3><label>科目 <select data-f="subject">'+opts(Object.keys(curriculum))+'</select></label> <label>章 <select data-f="chapter"></select></label><div data-f="units" class="lesson-unit-options"></div><button type="button" data-f="all" class="secondary-button">全選択／解除</button> '+(teacher?'<button type="button" data-f="publish" class="primary-button">選択範囲を公開</button> <button type="button" data-f="unpublish" class="secondary-button">非公開にする</button>':'<div style="display:flex;flex-wrap:wrap;gap:12px;margin:12px 0"><label>出題数 <select data-f="count">'+opts(["5","10","20","30","50","100","全問"])+'</select></label></div><button type="button" data-f="start" class="primary-button">演習開始</button>')+' <span data-f="status" aria-live="polite"></span>';
     const f=k=>root.querySelector('[data-f="'+k+'"]');
     const mats=()=>data.materials.filter(m=>(teacher||m.published)&&normalizeSubject(m.subject||m.unit)===f("subject").value&&chapterOf(m)===f("chapter").value);
     const base=()=>data.questions.filter(q=>mats().some(m=>m.id===q.materialId)&&(teacher||q.published));
@@ -844,7 +863,17 @@
         if (await prepareCatalog(f("start"),missing) && root.contains(f("start"))) units();
         return;
       }
-      let qs=candidates();if(!qs.length)return alert("対象問題がありません");for(let i=qs.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[qs[i],qs[j]]=[qs[j],qs[i]];}if(f("count").value!=="全問")qs=qs.slice(0,Number(f("count").value));startReview(qs,"normal");};
+      let qs=candidates();if(!qs.length)return alert("対象問題がありません");for(let i=qs.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[qs[i],qs[j]]=[qs[j],qs[i]];}if(f("count").value!=="全問")qs=qs.slice(0,Number(f("count").value));const mode=rangeMode;
+      if(mode==="challenge10") {
+        stopDaily();
+        if(await startReview(qs,mode)) {
+          dailyDeadline=Date.now()+600000;
+          clock.hidden=false;
+          tickDaily();
+          dailyTimer=setInterval(tickDaily,250);
+        }
+      } else startReview(qs,mode);
+    };
   }
   const renderTeacher04=renderTeacher,renderStudent04=renderStudent;
   renderTeacher=function(){renderTeacher04();if(["teacher","admin"].includes(cloudRole))setupRange(bulk,true);};
@@ -903,7 +932,7 @@
   }
   function dailyOptions(){return data.materials.filter(m=>m.published&&m.dailyChallenge?.enabled).map(m=>({m,qs:publishedQuestions(m.id).filter(q=>m.dailyChallenge.units.includes(q.subunit||"未分類"))})).filter(x=>x.qs.length);}
   function stopDaily(){clearInterval(dailyTimer);dailyTimer=null;clock.hidden=true;dailyDeadline=0;}
-  function tickDaily(){if(reviewMode!=="daily5"||$("practice-view").classList.contains("hidden")){stopDaily();return;}const left=Math.max(0,Math.ceil((dailyDeadline-Date.now())/1000));clock.textContent="残り "+Math.floor(left/60)+":"+String(left%60).padStart(2,"0");if(!left){stopDaily();reviewMode="normal";show("student-view");renderStudent();showSetResult("5分経過！");}}
+  function tickDaily(){if(!["daily5","challenge10"].includes(reviewMode)||$("practice-view").classList.contains("hidden")){stopDaily();return;}const left=Math.max(0,Math.ceil((dailyDeadline-Date.now())/1000));clock.textContent="残り "+Math.floor(left/60)+":"+String(left%60).padStart(2,"0");if(!left){const title=reviewMode==="challenge10"?"10分経過":"5分経過！";stopDaily();show("student-view");renderStudent();showSetResult(title);reviewMode="normal";}}
   function renderDaily(){const card=reviewCard("授業前5分チャレンジ");if(!card)return;const options=dailyOptions(),done=new Set(data.history.filter(h=>h.uid===cloudUser?.uid&&h.date===today()&&h.practiceMode==="daily5").map(h=>h.materialId));const available=options.filter(x=>!done.has(x.m.id));const b=card.querySelector("button");card.querySelector(".material-tag").textContent=available.length?"最大5分":options.length?"取り組み済み":"未配信";b.disabled=!available.length;b.textContent=available.length?"チャレンジ開始":options.length?"取り組み済み":"未配信";b.onclick=async()=>{if(!cloudReady||cloudRole!=="student")return;const x=available.length===1?available[0]:available[Number(prompt(available.map((x,i)=>(i+1)+": "+x.m.title).join("\\n")))-1];if(!x)return;/* Random order, then questions last answered wrong first, unseen next, last answered right last. */const qs=x.qs.slice();for(let i=qs.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[qs[i],qs[j]]=[qs[j],qs[i]];}const last=new Map();for(const h of data.history){if(h.uid!==cloudUser?.uid)continue;const t=Number.isFinite(h.answeredAt)?h.answeredAt:h.createdAt?.toMillis?.()||0;if(!last.has(h.questionId)||t>=last.get(h.questionId).t)last.set(h.questionId,{t,correct:h.correct});}const rank=q=>{const h=last.get(q.id);return !h?1:h.correct?2:0;};qs.sort((a,b)=>rank(a)-rank(b));stopDaily();if(!await startReview(qs.slice(0,x.m.dailyChallenge.count),"daily5"))return;dailyDeadline=Date.now()+300000;clock.hidden=false;tickDaily();dailyTimer=setInterval(tickDaily,250);};}
   const rt06=renderTeacher,rs06=renderStudent,show06=show;
   renderTeacher=function(){rt06();if(["teacher","admin"].includes(cloudRole))dailySettings();};
@@ -1308,8 +1337,13 @@
     };
     showRanges();
   }
+  const weeklyAvailable=["localhost","127.0.0.1","[::1]"].includes(location.hostname) &&
+    new URLSearchParams(location.search).get("emulator")==="1";
   document.querySelectorAll(".material-card").forEach(card=>{
     if(card.querySelector("h3")?.textContent!=="ウィークリーチャレンジ") return;
+    if(!weeklyAvailable) return;
+    const tag=card.querySelector(".material-tag");
+    if(tag) tag.textContent="1日1回";
     const button=card.querySelector("button");
     if(!button) return;
     button.disabled=false;

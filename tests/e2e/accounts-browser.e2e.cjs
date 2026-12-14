@@ -535,6 +535,16 @@ async function run(browser, name, viewport, classId) {
     .every(mode => modes[mode] === "practice opened") && modes["学習カルテ"] === "dialog opened"
     && modes["ウィークリーチャレンジ"] === "dialog opened", modes);
 
+  await s.page.locator(".student-mode:has(h3:text-is('10分チャレンジ')) button").click();
+  await s.page.locator("#student-free-settings [data-f=subject]").selectOption("数学A");
+  await s.page.locator("#student-free-settings [data-f=chapter]").selectOption("場合の数と確率");
+  await s.page.locator("#student-free-settings [data-f=start]").click();
+  await s.page.waitForSelector("#practice-view:not(.hidden)");
+  check(`${name}: 10-minute mode uses the normal question view and starts a timer`,
+    await s.page.getByText(/残り (10:00|9:59)/).isVisible());
+  await s.page.click("#back-to-student");
+  await s.page.waitForSelector("#student-view:not(.hidden)");
+
   // A real browser uses the same released bank and the server-enforced daily claim.
   if (await learnerWeekly().isHidden()) await s.page.locator("details.student-extra > summary").click();
   await learnerWeekly().click();
@@ -635,6 +645,7 @@ async function run(browser, name, viewport, classId) {
   const viewports = {pc: {width: 1366, height: 900}, tablet: {width: 820, height: 1180}, phone: {width: 390, height: 844}};
   await seed(`mathPracticeMaterials/${MATERIAL}`, {title: "E2E 場合の数と確率", unit: "数学A", subject: "数学A", chapter: "場合の数と確率", published: true,
     dailyChallenge: {enabled: true, units: ["場合の数"]}, unitTest: {enabled: true, units: ["場合の数", "確率の基本性質"], n: 5}});
+  await seed("mpSettings/weeklyRelease",{enabled:true});
   const published = publishBank();
   check("release published through the trusted-environment script", published.published && published.count === 12, published);
   const stored = await (await fetch(`${FS}/mpUnits?pageSize=50`, {headers: {Authorization: "Bearer owner"}})).json();

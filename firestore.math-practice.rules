@@ -21,6 +21,11 @@ service cloud.firestore {
       let settings = /databases/$(database)/documents/mpSettings/access;
       return exists(settings) && get(settings).data.get('paused', false) == true;
     }
+    // Weekly browser scoring is held for release. Client SDKs cannot change this setting.
+    function weeklyEnabled() {
+      let flag = /databases/$(database)/documents/mpSettings/weeklyRelease;
+      return exists(flag) && get(flag).data.get('enabled', false) == true;
+    }
     function student() { return approved(['student']); }
     function staff() { return approved(['teacher', 'admin']); }
     function admin() { return approved(['admin']); }
@@ -63,8 +68,8 @@ service cloud.firestore {
       // A class event contains unit selectors only. Problem bodies stay in the approved catalog.
       match /weekly/event {
         function event() { return request.resource.data; }
-        allow get: if activeClass(classId) && (manages(classId) || (student() && account().get('classId', '') == classId));
-        allow create, update: if manages(classId) && activeClass(classId)
+        allow get: if weeklyEnabled() && activeClass(classId) && (manages(classId) || (student() && account().get('classId', '') == classId));
+        allow create, update: if weeklyEnabled() && manages(classId) && activeClass(classId)
           && event().keys().hasOnly(['id','scopes','n','min','lock','from','until','updatedBy'])
           && event().id.matches('^[0-9a-f-]{36}$') && event().updatedBy == request.auth.uid
           && event().scopes is list && event().scopes.size() >= 1 && event().scopes.size() <= 100
@@ -81,9 +86,9 @@ service cloud.firestore {
         function result() {
           return getAfter(/databases/$(database)/documents/mpWeeklyDaily/$(claimId())).data;
         }
-        allow list: if request.query.limit <= 100 && activeClass(classId)
+        allow list: if weeklyEnabled() && request.query.limit <= 100 && activeClass(classId)
           && (manages(classId) || (student() && account().get('classId', '') == classId));
-        allow create: if student() && account().get('classId', '') == classId && activeClass(classId)
+        allow create: if weeklyEnabled() && student() && account().get('classId', '') == classId && activeClass(classId)
           && rank().keys().hasOnly(['day','seat','score','elapsedMs']) && rank().day is int
           && result().rankId == rankId && result().classId == classId
           && result().finishedAt == request.time && rank().seat == result().seat
@@ -221,14 +226,14 @@ service cloud.firestore {
         return student() && row().uid == request.auth.uid && row().classId == account().get('classId', '')
           && activeClass(row().classId);
       }
-      allow get: if student() && (resource == null || resource.data.uid == request.auth.uid);
-      allow list: if request.query.limit <= 100 && manages(resource.data.classId);
-      allow create: if classMember() && validDay() && row().keys().hasOnly(['uid','classId','day','eventId','n','seat','rankId','startedAt'])
+      allow get: if weeklyEnabled() && student() && (resource == null || resource.data.uid == request.auth.uid);
+      allow list: if weeklyEnabled() && request.query.limit <= 100 && manages(resource.data.classId);
+      allow create: if weeklyEnabled() && classMember() && validDay() && row().keys().hasOnly(['uid','classId','day','eventId','n','seat','rankId','startedAt'])
         && id == string(row().day) + '_' + request.auth.uid && row().startedAt == request.time
         && row().seat is int && row().seat == account().get('number', 0) && row().rankId.matches('^[0-9a-f-]{36}$')
         && row().eventId == event().id && row().n == event().n
         && request.time >= event().from && request.time < event().until;
-      allow update: if classMember() && resource.data.uid == request.auth.uid
+      allow update: if weeklyEnabled() && classMember() && resource.data.uid == request.auth.uid
         && !('finishedAt' in resource.data)
         && row().diff(resource.data).affectedKeys().hasOnly(['finishedAt','score','answered','elapsedMs'])
         && row().finishedAt == request.time && row().elapsedMs is int && row().elapsedMs >= 0 && row().elapsedMs <= 10800000

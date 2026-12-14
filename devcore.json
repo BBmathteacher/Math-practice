@@ -318,6 +318,14 @@
       "verified": true,
       "released": false,
       "evidence": "review-grading.test.cjs。配信・提出APIとの接続は開発中。"
+    },
+    {
+      "id": "timed-ten-minute-practice",
+      "title": "フリー演習基盤の10分チャレンジ",
+      "implemented": true,
+      "verified": false,
+      "released": false,
+      "evidence": "授業向けのブラウザ回帰試験で確認対象"
     }
   ],
   "tasks": [
