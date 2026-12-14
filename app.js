@@ -1077,10 +1077,10 @@
         if (current!==session || !body.isConnected) return;
         find("attendees").replaceChildren(...entries.map(entry=>{
           const li=document.createElement("li");
-          li.textContent=entry.seat+"番 · "+entry.answered+"問回答 · "+(entry.finished ? "終了" : "受験中");
+          li.textContent=entry.seat+"番 · "+(entry.started===false ? "未受験" : entry.answered+"問回答 · "+(entry.finished ? "終了" : "受験中"));
           return li;
         }));
-        status.textContent=entries.length+"人が受験を開始しました。";
+        status.textContent=entries.filter(entry=>entry.started!==false).length+" / "+entries.length+"人が受験を開始しました。";
       } catch(error) {if(current===session) status.textContent=error.message;}
     };
     find("preview").onclick=async()=>{

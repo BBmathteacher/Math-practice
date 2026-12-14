@@ -42,7 +42,15 @@ const shuffled = rows => {
   return order;
 };
 
-function service({db, pack, now = Date.now}) {
+function service({db, pack, archives = [], now = Date.now}) {
+  const packs = new Map();
+  const stems = new Set();
+  for (const edition of [pack,...archives]) {
+    allowed(!packs.has(edition.id) && ![...edition.stems].some(stem=>stems.has(stem)),
+      "Weekly教材版に重複した問題があります。");
+    packs.set(edition.id,edition);
+    for (const stem of edition.stems) stems.add(stem);
+  }
   const ref = (collection, id) => db.collection(collection).doc(id);
   const scheduleRef = id => ref("mpWeeklySchedules", id);
   const activeClass = async (tx, id) => {
@@ -92,6 +100,13 @@ function service({db, pack, now = Date.now}) {
           seat:a.seat, answered:a.picks.length, score:a.score, elapsed:a.elapsed ?? a.deadline-a.started,
           finished:a.done || a.deadline <= ms
         }));
+        if (action === "attendance") {
+          const roster = await tx.get(db.collection("mpAccess").where("classId","==",classId)
+            .where("status","==","approved").where("role","==","student").limit(100));
+          const started = new Map(rows.map(row=>[row.seat,row]));
+          return roster.docs.map(doc=>doc.get("number")).sort((a,b)=>a-b)
+            .map(seat=>started.get(seat) || {seat,answered:0,score:null,elapsed:null,finished:false,started:false});
+        }
         return rows.sort((a,b)=>b.score-a.score || a.elapsed-b.elapsed || a.seat-b.seat);
       }
       allowed(!staff && ["status","start","answer"].includes(action), "この操作は許可されていません。", 403);
@@ -100,7 +115,7 @@ function service({db, pack, now = Date.now}) {
       let attempt = (await tx.get(attemptRef)).data();
       if (!attempt) {
         const schedule = (await tx.get(scheduleRef(classId))).data();
-        const available = schedule && schedule.start <= day && day <= schedule.end && schedule.pack === pack.id;
+        const available = schedule && schedule.start <= day && day <= schedule.end && packs.has(schedule.pack);
         if (action === "status") return {state:available && day === today ? "ready" : "unavailable"};
         allowed(action === "start" && available, "本日の配信はありません。", 409);
         const deadline = Math.min(ms + schedule.minutes*60000, dayEnd(day));
@@ -109,7 +124,8 @@ function service({db, pack, now = Date.now}) {
           deadline, unlock:ms+schedule.lock*1000, picks:[], score:0, done:false};
         tx.create(attemptRef, attempt);
       }
-      allowed(attempt.classId === classId && attempt.schedule.pack === pack.id, "この受験を再開できません。", 409);
+      const examPack = packs.get(attempt.schedule.pack);
+      allowed(attempt.classId === classId && examPack, "この受験を再開できません。", 409);
       if (!attempt.done && ms >= attempt.deadline) {
         attempt.done = true;
         attempt.elapsed = attempt.deadline - attempt.started;
@@ -117,7 +133,7 @@ function service({db, pack, now = Date.now}) {
       } else if (!attempt.done && action === "answer" && input.index === attempt.picks.length) {
         allowed(ms >= attempt.unlock, "回答ロック中です。", 409);
         allowed(Number.isInteger(input.choice) && input.choice >= 0 && input.choice < 4, "選択肢を確認してください。");
-        attempt.score += Number(pack.questions.get(attempt.ids[input.index]).answer === input.choice);
+        attempt.score += Number(examPack.questions.get(attempt.ids[input.index]).answer === input.choice);
         attempt.picks.push(input.choice);
         attempt.done = attempt.picks.length === attempt.ids.length;
         if (attempt.done) attempt.elapsed = ms - attempt.started;
@@ -126,9 +142,9 @@ function service({db, pack, now = Date.now}) {
       }
       if (attempt.done) {
         // Others can use the same edition later in this schedule. Release solutions after the whole window.
-        const revealsAt = pack.revealsAt;
+        const revealsAt = examPack.revealsAt;
         const review = ms >= revealsAt ? attempt.ids.map((id, i) => {
-          const q = pack.questions.get(id);
+          const q = examPack.questions.get(id);
           return {...publicQuestion(q), answer:q.answer, explanation:q.explanation, chosen:attempt.picks[i] ?? null};
         }) : null;
         return {state:"done", score:attempt.score, count:attempt.ids.length, elapsed:attempt.elapsed, revealsAt, review};
@@ -136,7 +152,7 @@ function service({db, pack, now = Date.now}) {
       const index = attempt.picks.length;
       return {state:"running", day, index, count:attempt.ids.length,
         remaining:attempt.deadline-ms, locked:Math.max(0,attempt.unlock-ms),
-        question:publicQuestion(pack.questions.get(attempt.ids[index]))};
+        question:publicQuestion(examPack.questions.get(attempt.ids[index]))};
     });
   }
   return run;
@@ -197,8 +213,9 @@ async function main() {
   }
   const {db,auth,emulator} = connect(opt.project);
   const pack = approvedPack(JSON.parse(fs.readFileSync(opt.pack,"utf8")));
+  const archives = opt.archives ? JSON.parse(fs.readFileSync(opt.archives,"utf8")).map(approvedPack) : [];
   await assertSeparate(db,pack);
-  const server = httpServer({run:service({db,pack}),auth,origin:new URL(opt.origin).origin,emulator});
+  const server = httpServer({run:service({db,pack,archives}),auth,origin:new URL(opt.origin).origin,emulator});
   server.listen(Number(opt.port || 8138),"127.0.0.1");
 }
 if (require.main === module) main().catch(e=>{console.error(e.message);process.exitCode=1;});

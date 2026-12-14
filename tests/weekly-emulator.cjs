@@ -2,6 +2,7 @@
 const assert = require("node:assert/strict");
 const {once} = require("node:events");
 const {performance} = require("node:perf_hooks");
+const {createHash} = require("node:crypto");
 const {connect} = require("../scripts/admin-target.cjs");
 const {approvedPack,assertSeparate,service,httpServer} = require("../scripts/weekly-service.cjs");
 const {approval} = require("./fixtures/synthetic-bank.cjs");
@@ -40,6 +41,7 @@ const {approval} = require("./fixtures/synthetic-bank.cjs");
   await assert.rejects(run(students[0],"pool",{}),{status:403});
   for (const count of [10,30,50]) assert.equal((await run(teacher,"preview",{...input,count,minutes:12,lock:10})).length,count);
   await run(teacher,"publish",input);
+  assert((await run(teacher,"attendance",{classId})).every(row=>row.started===false));
   await assert.rejects(run(teacher,"publish",input),{status:409});
   const server=httpServer({run,auth,origin:"http://127.0.0.1:8137",emulator:true}).listen(0,"127.0.0.1");
   await once(server,"listening");
@@ -85,6 +87,11 @@ const {approval} = require("./fixtures/synthetic-bank.cjs");
       const denied=await fetch(store+collection,{headers:{Authorization:headers.Authorization}});
       assert.equal(denied.status,403);
     }
+    const attemptId=createHash("sha256").update(students[0].uid+":2026-12-14").digest("hex");
+    const target=store+"mpWeeklyAttempts/"+attemptId;
+    assert.equal((await fetch(target,{headers:{Authorization:headers.Authorization}})).status,403);
+    assert.equal((await fetch(target,{method:"PATCH",headers:{Authorization:headers.Authorization,"Content-Type":"application/json"},
+      body:JSON.stringify({fields:{score:{integerValue:"10"}}})})).status,403);
     await assert.rejects(run(students[0],"answer",{index:0,choice:0}),{status:409});
     assert.equal((await run(students[0],"start",{})).index,0);
     for (let index=0;index<10;index++) {
@@ -97,7 +104,9 @@ const {approval} = require("./fixtures/synthetic-bank.cjs");
     assert.equal(rank[0].score,10);
     assert.equal(rank.at(-1).score,0);
     assert.equal((await run(students[0],"start",{})).state,"done");
-    assert.equal((await run(teacher,"attendance",{classId})).length,40);
+    const attendance=await run(teacher,"attendance",{classId});
+    assert.equal(attendance.length,40);
+    assert(attendance.every(row=>row.finished && row.answered===10));
     await db.doc("mpSettings/access").set({paused:true});
     await assert.rejects(run(students[0],"status",{}),{status:403});
     await db.doc("mpSettings/access").set({paused:false});
@@ -110,12 +119,31 @@ const {approval} = require("./fixtures/synthetic-bank.cjs");
     assert.equal(timedOut.state,"done");
     clock=Date.parse("2026-12-16T00:00:00+09:00");
     assert.equal((await run(students[0],"status",{day:"2026-12-14"})).review.length,10);
+    const newerRows=rows.slice(0,10).map(q=>({...q,id:q.id+"-new",text:q.text+" 第2版の別問題"}));
+    const newer=approvedPack({rows:newerRows,verification:newerRows.map(approval),
+      units:[[subject,materialId,chapter,section,subunit]],version:"synthetic-next",revealDay:"2026-12-22"});
+    assert.throws(()=>service({db,pack,archives:[pack]}),/重複/);
+    const newerRun=service({db,pack:newer,archives:[pack],now:()=>clock});
+    assert.equal((await newerRun(students[0],"status",{day:"2026-12-14"})).review.length,10);
     const stored=await db.collection("mpWeeklyAttempts").get();
     assert.equal(stored.size,41);
     if (process.env.WEEKLY_BROWSER === "1") {
       clock=Date.parse("2026-12-15T09:00:00+09:00");
       await require("./weekly-browser.cjs").browserSmoke({base,signIn,advanceClock:ms=>{clock+=ms;}});
     }
+    const alternateClass="2026-weekly-lock";
+    const alternate={uid:"weekly-lock-student"};
+    await db.doc("mpClasses/"+alternateClass).set({active:true});
+    await db.doc("mpAccess/"+other.uid).set({role:"teacher",status:"approved",classIds:[alternateClass]});
+    await db.doc("mpAccess/"+alternate.uid).set({role:"student",status:"approved",classId:alternateClass,number:1});
+    clock=Date.parse("2026-12-15T10:00:00+09:00");
+    await run(other,"publish",{...input,classId:alternateClass,lock:10,start:"2026-12-15"});
+    assert.equal((await run(alternate,"start",{})).locked,10000);
+    clock+=9999;
+    await assert.rejects(run(alternate,"answer",{index:0,choice:0}),{status:409});
+    clock+=1;
+    const raced=await Promise.all([run(alternate,"answer",{index:0,choice:0}),run(alternate,"answer",{index:0,choice:0})]);
+    assert(raced.every(row=>row.index===1));
     times.sort((a,b)=>a-b);
     console.log(JSON.stringify({students:40,answers:400,attempts:40,measuredTransactions:times.length,
       p95Ms:Math.round(times[Math.ceil(times.length*.95)-1]),responseJsonBytes:bytes,requestJsonBytes:requestBytes,
