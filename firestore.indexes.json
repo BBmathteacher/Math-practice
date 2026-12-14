@@ -139,6 +139,26 @@
       "collectionGroup": "mathPracticeAttempts",
       "fieldPath": "reviewKey",
       "indexes": []
+    },
+    {
+      "collectionGroup": "mpUnits",
+      "fieldPath": "body",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "mpCatalogPages",
+      "fieldPath": "body",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "mpCatalog",
+      "fieldPath": "body",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "mpReleases",
+      "fieldPath": "body",
+      "indexes": []
     }
   ]
 }

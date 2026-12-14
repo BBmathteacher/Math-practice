@@ -21,25 +21,37 @@ function check(label, ok, detail) {
   if (!ok) console.error("FAIL", label, detail ?? "");
 }
 
-// ---- Synthetic approved unit bank (same schemaVersion 2 format as the BB QUANTUM unit export) ----
+// ---- Synthetic approved release, published with the real trusted-environment script ----
 const MATERIAL = "e2e-math-a";
-function bank() {
-  const units = [], files = {};
+const {buildRelease, writeRelease} = require("../../question-bank-build.cjs");
+const {approval} = require("../fixtures/synthetic-bank.cjs");
+function publishBank() {
+  const rows = [], ledger = [], units = [];
   for (const [u, subunit] of ["場合の数", "確率の基本性質"].entries()) {
     const key = ["数学A", MATERIAL, "場合の数と確率", "E2E", subunit];
-    const rows = Array.from({length: 6}, (_, i) => ({
-      id: `e2e-${u}-${i}`, originalId: `orig-${u}-${Math.floor(i / 2)}`, problemNumber: `${u + 1}-${i + 1}`, kind: "類題",
-      subject: key[0], materialId: key[1], chapter: key[2], section: key[3], subunit,
-      text: `合成問題 ${u + 1}-${i + 1}：2 + ${i} を求めなさい。`, choices: [String(2 + i), "0", "1", "100"],
-      answer: 0, explanation: `2 + ${i} = ${2 + i}`, published: true}));
-    const body = JSON.stringify(rows), sha256 = crypto.createHash("sha256").update(body).digest("hex");
-    files[sha256 + ".json"] = body;
-    units.push({key, file: sha256 + ".json", sha256, count: rows.length,
-      items: rows.map(q => [q.id, q.originalId, q.problemNumber, q.kind])});
+    units.push(key);
+    for (let i = 0; i < 6; i++) {
+      const row = {id: `e2e-${u}-${i}`, originalId: `orig-${u}-${Math.floor(i / 2)}`, problemNumber: `${u + 1}-${i + 1}`, kind: "類題",
+        subject: key[0], materialId: key[1], chapter: key[2], section: key[3], subunit,
+        text: `合成問題 ${u + 1}-${i + 1}：2 + ${i} を求めなさい。`, choices: [String(2 + i), "0", "1", String(100 + i)],
+        answer: 0, explanation: `2 + ${i} = ${2 + i}`, published: false};
+      rows.push(row);
+      ledger.push(approval(row));
+    }
   }
-  return {manifest: JSON.stringify({schemaVersion: 2, count: 12, units}), files};
+  // Not approved: must never reach the browser.
+  const held = {...rows[0], id: "e2e-held", text: "未承認の合成問題", choices: ["7", "8", "9", "10"]};
+  rows.push(held);
+  const release = buildRelease(rows, ledger, units, "e2e-1");
+  const dir = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "mp-release-")) + "/release";
+  writeRelease(release, dir);
+  fs.writeFileSync(dir + ".report.json", JSON.stringify(release.report));
+  const env = {...process.env, FIRESTORE_EMULATOR_HOST: "127.0.0.1:8080"};
+  delete env.GOOGLE_APPLICATION_CREDENTIALS;
+  const out = require("node:child_process").execFileSync(process.execPath, [path.join(ROOT, "scripts", "publish-bank.cjs"),
+    "--project", PROJECT, "--dir", dir, "--report", dir + ".report.json", "--apply"], {env, encoding: "utf8"});
+  return {count: release.manifest.count, published: /Published release e2e-1/.test(out)};
 }
-const BANK = bank();
 
 async function rest(method, doc, fields) {
   const res = await fetch(`${FS}/${doc}`, {method, headers: {"Content-Type": "application/json", Authorization: "Bearer owner"},
@@ -71,12 +83,6 @@ function serve() {
       const url = new URL(req.url, ORIGIN);
       const send = (status, type, body) => { res.writeHead(status, {"Content-Type": type, "Cache-Control": "no-store"}); res.end(body); };
       if (url.pathname.endsWith("/firebase-config.js")) return send(200, "text/javascript", DEMO_CONFIG);
-      if (url.pathname.startsWith("/question-bank/")) {
-        const name = url.pathname.slice("/question-bank/".length);
-        if (name === "manifest.json") return send(200, "application/json", BANK.manifest);
-        if (BANK.files[name]) return send(200, "application/json", BANK.files[name]);
-        return send(404, "text/plain", "");
-      }
       const file = path.join(ROOT, decodeURIComponent(url.pathname));
       if (!file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) return send(404, "text/plain", "");
       send(200, TYPES[path.extname(file)] || "application/octet-stream", fs.readFileSync(file));
@@ -85,7 +91,7 @@ function serve() {
   });
 }
 
-async function openPage(browser, viewport, unitRequests) {
+async function openPage(browser, viewport) {
   const context = await browser.newContext({viewport, deviceScaleFactor: 1, isMobile: viewport.width < 600, hasTouch: viewport.width < 900});
   const page = await context.newPage();
   const errors = [];
@@ -94,10 +100,6 @@ async function openPage(browser, viewport, unitRequests) {
   await page.route("https://www.gstatic.com/firebasejs/10.14.1/*", route => route.fulfill({
     contentType: "text/javascript", body: fs.readFileSync(path.join(SDK, path.basename(new URL(route.request().url()).pathname)))}));
   await page.route(/fonts\.(googleapis|gstatic)\.com/, route => route.fulfill({contentType: "text/css", body: ""}));
-  page.on("request", request => {
-    const name = new URL(request.url()).pathname.match(/^\/question-bank\/([a-f0-9]{64}\.json)$/)?.[1];
-    if (name) unitRequests.push(name);
-  });
   await page.goto(`${ORIGIN}/index.html?emulator=1`);
   await page.waitForFunction(() => window.mathPracticeFirebase?.auth);
   return {page, context, errors};
@@ -111,6 +113,8 @@ async function signIn(page, label) {
     return credential.user.uid;
   }, label);
 }
+const bankStats = page => page.evaluate(() => ({...(window.mathPracticeBankStats || {})}));
+const unitReads = async page => (await bankStats(page)).mpUnits || 0;
 const authText = page => page.locator("#auth-error").textContent();
 const visible = (page, id) => page.locator("#" + id).isVisible();
 
@@ -128,14 +132,13 @@ async function startFree(page) {
   await page.waitForSelector("#practice-view:not(.hidden) .choice-button");
 }
 async function run(browser, name, viewport, classId) {
-  const unitRequests = [];
   await seed(`mpClasses/${classId}`, {name: "E2E " + name, schoolYear: 2026, active: true});
-  const t = await openPage(browser, viewport, []);
+  const t = await openPage(browser, viewport);
   const teacherUid = await signIn(t.page, "teacher");
   await seed(`mpAccess/${teacherUid}`, {role: "teacher", status: "approved", classIds: [classId]});
 
   // Student applies.
-  const s = await openPage(browser, viewport, unitRequests);
+  const s = await openPage(browser, viewport);
   const studentUid = await signIn(s.page, "student");
   await s.page.click("[data-role=student]");
   await s.page.waitForSelector("#apply-dialog select option[value='" + classId + "']", {state: "attached"});
@@ -148,10 +151,10 @@ async function run(browser, name, viewport, classId) {
   await s.page.waitForFunction(() => /承認をお待ち/.test(document.getElementById("auth-error").textContent));
   check(`${name}: application is pending`, /承認をお待ち/.test(await authText(s.page)));
   check(`${name}: pending student not in student view`, !(await visible(s.page, "student-view")));
-  check(`${name}: no unit JSON before approval`, unitRequests.length === 0, unitRequests);
+  check(`${name}: no question bodies read before approval`, (await unitReads(s.page)) === 0);
 
   // Duplicate seat.
-  const d = await openPage(browser, viewport, []);
+  const d = await openPage(browser, viewport);
   await signIn(d.page, "duplicate");
   await d.page.click("[data-role=student]");
   await d.page.waitForSelector("#apply-dialog select option[value='" + classId + "']", {state: "attached"});
@@ -191,11 +194,12 @@ async function run(browser, name, viewport, classId) {
   await s.page.click("[data-role=student]");
   await s.page.waitForSelector("#student-view:not(.hidden)");
   check(`${name}: approved student enters`, true);
-  check(`${name}: login fetched 0 unit files`, unitRequests.length === 0, unitRequests);
+  check(`${name}: login read 0 unit files`, (await unitReads(s.page)) === 0, await bankStats(s.page));
   await s.page.screenshot({path: path.join(OUT, `${name}-student-dashboard.png`)});
   await startFree(s.page);
-  const firstFetch = unitRequests.length;
-  check(`${name}: first practice fetched 1 unit file`, firstFetch === 1, unitRequests);
+  const firstFetch = await unitReads(s.page);
+  check(`${name}: first practice read 1 unit file`, firstFetch === 1, await bankStats(s.page));
+  check(`${name}: unapproved question never delivered`, !(await s.page.content()).includes("未承認の合成問題"));
   for (let i = 0; i < 3; i++) {
     await s.page.click(".choice-button[data-choice='1']");
     await s.page.click("#check-answer");
@@ -210,7 +214,7 @@ async function run(browser, name, viewport, classId) {
   await s.page.click("#back-to-student").catch(() => {});
   await s.page.waitForSelector("#student-view:not(.hidden)");
   await startFree(s.page);
-  check(`${name}: same unit re-practice fetched 0 more`, unitRequests.length === firstFetch, unitRequests);
+  check(`${name}: same unit re-practice read 0 more`, (await unitReads(s.page)) === firstFetch, await bankStats(s.page));
   // Problem report from the practice screen.
   await s.page.click("button:text-is('⚑ 問題を報告')");
   const report = s.page.locator("dialog[open]:has(h2:text-is('問題を報告する'))");
@@ -294,7 +298,7 @@ async function run(browser, name, viewport, classId) {
   }
 
   for (const x of [s, t]) check(`${name}: no page errors (${x === s ? "student" : "teacher"})`, x.errors.length === 0, x.errors);
-  return {s, t, studentUid, modes, unitRequests};
+  return {s, t, studentUid, modes};
 }
 
 (async () => {
@@ -304,12 +308,17 @@ async function run(browser, name, viewport, classId) {
   const viewports = {pc: {width: 1366, height: 900}, tablet: {width: 820, height: 1180}, phone: {width: 390, height: 844}};
   await seed(`mathPracticeMaterials/${MATERIAL}`, {title: "E2E 場合の数と確率", unit: "数学A", subject: "数学A", chapter: "場合の数と確率", published: true,
     dailyChallenge: {enabled: true, units: ["場合の数"]}, unitTest: {enabled: true, units: ["場合の数", "確率の基本性質"], n: 5}});
+  const published = publishBank();
+  check("release published through the trusted-environment script", published.published && published.count === 12, published);
+  const stored = await (await fetch(`${FS}/mpUnits?pageSize=50`, {headers: {Authorization: "Bearer owner"}})).json();
+  check("stored unit files hold only approved questions", (stored.documents || []).length === 2 &&
+    stored.documents.every(d => !d.fields.body.stringValue.includes("e2e-held")));
   const runs = {};
   for (const [name, viewport] of Object.entries(viewports)) runs[name] = await run(browser, name, viewport, "2026-e2e-" + name);
 
   // Administrator: emergency stop closes student and teacher sessions, then recovery.
   const {s, t} = runs.pc;
-  const a = await openPage(browser, viewports.pc, []);
+  const a = await openPage(browser, viewports.pc);
   const adminUid = await signIn(a.page, "admin");
   await seed(`mpAccess/${adminUid}`, {role: "admin", status: "approved"});
   await a.page.click("[data-role=admin]");
@@ -330,6 +339,10 @@ async function run(browser, name, viewport, classId) {
   await s.page.click("[data-role=student]");
   await s.page.waitForSelector("#student-view:not(.hidden)");
   check("admin: access restored after stop", true);
+  await startFree(s.page);
+  const warm = await bankStats(s.page);
+  check("device cache: practice after re-entry reads the root only, no unit files", (warm.mpUnits || 0) === 0 && warm.cacheHits > 0, warm);
+  await s.page.click("#back-to-student").catch(() => {});
   await a.page.selectOption("#account-panel select[name=classId]", "2026-e2e-pc");
   await a.page.click("#account-panel >> button:text-is(\"クラス名簿を表示\")");
   await a.page.waitForSelector("#account-panel .account-row >> button:text-is(\"卒業・年度終了\")");

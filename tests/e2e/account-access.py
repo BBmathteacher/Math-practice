@@ -37,6 +37,8 @@ def value(item):
         return {"integerValue": str(item)}
     if isinstance(item, list):
         return {"arrayValue": {"values": [value(x) for x in item]}}
+    if isinstance(item, dict):
+        return {"mapValue": {"fields": encode(item)}}
     raise TypeError(type(item))
 
 
@@ -251,6 +253,44 @@ expect(query(teacher_token, "mpAccess", {"classId": A, "role": "student"}, 100)[
 expect(get(f"mpAccess/{s1_uid}", admin_token), True, "administrator keeps access during stop")
 expect(pause(admin_token, admin_uid, False), True, "administrator lifts emergency stop")
 expect(get(f"mathPracticeAttempts/{rec}", s1_token), True, "access restored after stop")
+
+# --- Question delivery (content-addressed catalog and unit files) ---------------------------------
+H = "a" * 64
+seed("mpCatalog/current", {"release": "r1", "body": "{}", "count": 1})
+seed(f"mpCatalogPages/{H}", {"body": "{}"})
+seed(f"mpUnits/{H}", {"body": "[]"})
+seed("mpReleases/r1", {"body": "{}", "count": 1})
+outsider_uid, outsider_token, _ = google("outsider")
+expect(get("mpCatalog/current", outsider_token), True, "signed-in Google user reads catalog root (no bodies)")
+expect(get(f"mpCatalogPages/{H}", outsider_token), True, "signed-in Google user reads catalog page (no bodies)")
+expect(get(f"mpUnits/{H}", outsider_token), False, "unregistered user cannot read question bodies")
+expect(get("mpCatalog/current", anon_token), False, "anonymous cannot read catalog")
+expect(get(f"mpUnits/{H}", anon_token), False, "anonymous cannot read question bodies")
+expect(get(f"mpUnits/{H}", s3_token), False, "pending or rejected applicant cannot read question bodies")
+expect(get(f"mpUnits/{H}", s1_token), True, "approved student reads question bodies")
+expect(get(f"mpUnits/{H}", teacher_token), True, "teacher reads question bodies")
+expect(query(s1_token, "mpUnits", {}, 10)[0], False, "question bodies cannot be listed in bulk")
+expect(query(s1_token, "mpCatalogPages", {}, 10)[0], False, "catalog pages cannot be listed")
+expect(commit(admin_token, put(f"mpUnits/{'b' * 64}", {"body": "[]"})), False, "no client, not even an administrator, writes question bodies")
+expect(commit(admin_token, put("mpCatalog/current", {"release": "x", "body": "{}", "count": 0})), False, "no client switches the live release")
+expect(get("mpReleases/r1", admin_token), True, "administrator reads release history")
+expect(get("mpReleases/r1", teacher_token), False, "teacher cannot read release history")
+expect(review(s1_uid, teacher_token, teacher_uid, status="suspended"), True, "suspend for delivery check")
+expect(get(f"mpUnits/{H}", s1_token), False, "suspended student cannot read question bodies")
+expect(review(s1_uid, teacher_token, teacher_uid, status="approved"), True, "resume after delivery check")
+expect(pause(admin_token, admin_uid, True), True, "stop for delivery check")
+expect(get(f"mpUnits/{H}", s1_token), False, "emergency stop blocks question bodies")
+expect(get(f"mpUnits/{H}", admin_token), True, "administrator reads question bodies during stop")
+expect(pause(admin_token, admin_uid, False), True, "lift stop after delivery check")
+
+# --- Weekly challenge on formal classes -----------------------------------------------------------
+week = {"id": "w1", "n": 1, "families": [{"ids": ["q"]}], "min": 1, "lock": 5, "start": "2026-12-14", "end": "2026-12-20"}
+expect(commit(teacher_token, put(f"mpClasses/{B}/weekly/current", {**week, "updatedBy": teacher_uid})), True, "teacher sets weekly for own class")
+expect(commit(other_teacher_token, put(f"mpClasses/{B}/weekly/current", {**week, "updatedBy": other_teacher_uid})), False, "teacher cannot set weekly for other class")
+expect(commit(teacher_token, put(f"mpClasses/{OLD}/weekly/current", {**week, "updatedBy": teacher_uid})), False, "no weekly for inactive class")
+expect(commit(s1_token, put(f"mpClasses/{B}/weekly/current", {**week, "updatedBy": s1_uid})), False, "student cannot set weekly")
+expect(get(f"mpClasses/{B}/weekly/current", s1_token), True, "student of the class reads weekly settings")
+expect(get(f"mpClasses/{B}/weekly/current", s2_token), False, "student of another class or graduate cannot read weekly")
 
 # --- Legacy data ----------------------------------------------------------------------------------
 seed("rankings/legacy", {"score": 1})

@@ -1,8 +1,8 @@
 {
-  "date": "2026-12-14T02:28:46.830Z",
+  "date": "2026-12-14T05:32:22.051Z",
   "environment": "Firebase Auth/Firestore emulator (demo project), Chromium",
-  "passed": 73,
-  "total": 73,
+  "passed": 79,
+  "total": 79,
   "modes": {
     "pc": {
       "今日の苦手克服": "practice opened",
@@ -34,6 +34,18 @@
   },
   "checks": [
     {
+      "label": "release published through the trusted-environment script",
+      "ok": true,
+      "detail": {
+        "count": 12,
+        "published": true
+      }
+    },
+    {
+      "label": "stored unit files hold only approved questions",
+      "ok": true
+    },
+    {
       "label": "pc: Google sign-in alone opens application",
       "ok": true
     },
@@ -46,12 +58,8 @@
       "ok": true
     },
     {
-      "label": "pc: no unit JSON before approval",
-      "ok": true,
-      "detail": [
-        "1c3a61e23eaa8b4ac543cdecd28771f64f030351a668ef104dd674eb0d5906d9.json",
-        "183f4e62b5d9fb2026cc2db7d29990de2491d0a070f308f0f70d30385216834a.json"
-      ]
+      "label": "pc: no question bodies read before approval",
+      "ok": true
     },
     {
       "label": "pc: duplicate class and number refused",
@@ -70,20 +78,31 @@
       "ok": true
     },
     {
-      "label": "pc: login fetched 0 unit files",
+      "label": "pc: login read 0 unit files",
       "ok": true,
-      "detail": [
-        "1c3a61e23eaa8b4ac543cdecd28771f64f030351a668ef104dd674eb0d5906d9.json",
-        "183f4e62b5d9fb2026cc2db7d29990de2491d0a070f308f0f70d30385216834a.json"
-      ]
+      "detail": {
+        "reads": 3,
+        "cacheHits": 0,
+        "mpCatalog": 1,
+        "lastStatus": 200,
+        "mpCatalogPages": 2
+      }
     },
     {
-      "label": "pc: first practice fetched 1 unit file",
+      "label": "pc: first practice read 1 unit file",
       "ok": true,
-      "detail": [
-        "1c3a61e23eaa8b4ac543cdecd28771f64f030351a668ef104dd674eb0d5906d9.json",
-        "183f4e62b5d9fb2026cc2db7d29990de2491d0a070f308f0f70d30385216834a.json"
-      ]
+      "detail": {
+        "reads": 4,
+        "cacheHits": 0,
+        "mpCatalog": 1,
+        "lastStatus": 200,
+        "mpCatalogPages": 2,
+        "mpUnits": 1
+      }
+    },
+    {
+      "label": "pc: unapproved question never delivered",
+      "ok": true
     },
     {
       "label": "pc: answers saved with class",
@@ -91,12 +110,16 @@
       "detail": 5
     },
     {
-      "label": "pc: same unit re-practice fetched 0 more",
+      "label": "pc: same unit re-practice read 0 more",
       "ok": true,
-      "detail": [
-        "1c3a61e23eaa8b4ac543cdecd28771f64f030351a668ef104dd674eb0d5906d9.json",
-        "183f4e62b5d9fb2026cc2db7d29990de2491d0a070f308f0f70d30385216834a.json"
-      ]
+      "detail": {
+        "reads": 4,
+        "cacheHits": 0,
+        "mpCatalog": 1,
+        "lastStatus": 200,
+        "mpCatalogPages": 2,
+        "mpUnits": 1
+      }
     },
     {
       "label": "pc: problem report saved",
@@ -169,12 +192,8 @@
       "ok": true
     },
     {
-      "label": "tablet: no unit JSON before approval",
-      "ok": true,
-      "detail": [
-        "1c3a61e23eaa8b4ac543cdecd28771f64f030351a668ef104dd674eb0d5906d9.json",
-        "183f4e62b5d9fb2026cc2db7d29990de2491d0a070f308f0f70d30385216834a.json"
-      ]
+      "label": "tablet: no question bodies read before approval",
+      "ok": true
     },
     {
       "label": "tablet: duplicate class and number refused",
@@ -193,20 +212,31 @@
       "ok": true
     },
     {
-      "label": "tablet: login fetched 0 unit files",
+      "label": "tablet: login read 0 unit files",
       "ok": true,
-      "detail": [
-        "1c3a61e23eaa8b4ac543cdecd28771f64f030351a668ef104dd674eb0d5906d9.json",
-        "183f4e62b5d9fb2026cc2db7d29990de2491d0a070f308f0f70d30385216834a.json"
-      ]
+      "detail": {
+        "reads": 2,
+        "cacheHits": 0,
+        "mpCatalog": 1,
+        "lastStatus": 200,
+        "mpCatalogPages": 1
+      }
     },
     {
-      "label": "tablet: first practice fetched 1 unit file",
+      "label": "tablet: first practice read 1 unit file",
       "ok": true,
-      "detail": [
-        "1c3a61e23eaa8b4ac543cdecd28771f64f030351a668ef104dd674eb0d5906d9.json",
-        "183f4e62b5d9fb2026cc2db7d29990de2491d0a070f308f0f70d30385216834a.json"
-      ]
+      "detail": {
+        "reads": 4,
+        "cacheHits": 0,
+        "mpCatalog": 1,
+        "lastStatus": 200,
+        "mpCatalogPages": 2,
+        "mpUnits": 1
+      }
+    },
+    {
+      "label": "tablet: unapproved question never delivered",
+      "ok": true
     },
     {
       "label": "tablet: answers saved with class",
@@ -214,12 +244,16 @@
       "detail": 5
     },
     {
-      "label": "tablet: same unit re-practice fetched 0 more",
+      "label": "tablet: same unit re-practice read 0 more",
       "ok": true,
-      "detail": [
-        "1c3a61e23eaa8b4ac543cdecd28771f64f030351a668ef104dd674eb0d5906d9.json",
-        "183f4e62b5d9fb2026cc2db7d29990de2491d0a070f308f0f70d30385216834a.json"
-      ]
+      "detail": {
+        "reads": 4,
+        "cacheHits": 0,
+        "mpCatalog": 1,
+        "lastStatus": 200,
+        "mpCatalogPages": 2,
+        "mpUnits": 1
+      }
     },
     {
       "label": "tablet: problem report saved",
@@ -296,12 +330,8 @@
       "ok": true
     },
     {
-      "label": "phone: no unit JSON before approval",
-      "ok": true,
-      "detail": [
-        "1c3a61e23eaa8b4ac543cdecd28771f64f030351a668ef104dd674eb0d5906d9.json",
-        "183f4e62b5d9fb2026cc2db7d29990de2491d0a070f308f0f70d30385216834a.json"
-      ]
+      "label": "phone: no question bodies read before approval",
+      "ok": true
     },
     {
       "label": "phone: duplicate class and number refused",
@@ -320,20 +350,31 @@
       "ok": true
     },
     {
-      "label": "phone: login fetched 0 unit files",
+      "label": "phone: login read 0 unit files",
       "ok": true,
-      "detail": [
-        "1c3a61e23eaa8b4ac543cdecd28771f64f030351a668ef104dd674eb0d5906d9.json",
-        "183f4e62b5d9fb2026cc2db7d29990de2491d0a070f308f0f70d30385216834a.json"
-      ]
+      "detail": {
+        "reads": 2,
+        "cacheHits": 0,
+        "mpCatalog": 1,
+        "lastStatus": 200,
+        "mpCatalogPages": 1
+      }
     },
     {
-      "label": "phone: first practice fetched 1 unit file",
+      "label": "phone: first practice read 1 unit file",
       "ok": true,
-      "detail": [
-        "1c3a61e23eaa8b4ac543cdecd28771f64f030351a668ef104dd674eb0d5906d9.json",
-        "183f4e62b5d9fb2026cc2db7d29990de2491d0a070f308f0f70d30385216834a.json"
-      ]
+      "detail": {
+        "reads": 4,
+        "cacheHits": 0,
+        "mpCatalog": 1,
+        "lastStatus": 200,
+        "mpCatalogPages": 2,
+        "mpUnits": 1
+      }
+    },
+    {
+      "label": "phone: unapproved question never delivered",
+      "ok": true
     },
     {
       "label": "phone: answers saved with class",
@@ -341,12 +382,16 @@
       "detail": 5
     },
     {
-      "label": "phone: same unit re-practice fetched 0 more",
+      "label": "phone: same unit re-practice read 0 more",
       "ok": true,
-      "detail": [
-        "1c3a61e23eaa8b4ac543cdecd28771f64f030351a668ef104dd674eb0d5906d9.json",
-        "183f4e62b5d9fb2026cc2db7d29990de2491d0a070f308f0f70d30385216834a.json"
-      ]
+      "detail": {
+        "reads": 4,
+        "cacheHits": 0,
+        "mpCatalog": 1,
+        "lastStatus": 200,
+        "mpCatalogPages": 2,
+        "mpUnits": 1
+      }
     },
     {
       "label": "phone: problem report saved",
@@ -421,6 +466,16 @@
     {
       "label": "admin: access restored after stop",
       "ok": true
+    },
+    {
+      "label": "device cache: practice after re-entry reads the root only, no unit files",
+      "ok": true,
+      "detail": {
+        "reads": 1,
+        "cacheHits": 3,
+        "mpCatalog": 1,
+        "lastStatus": 200
+      }
     },
     {
       "label": "admin: graduation action offered",

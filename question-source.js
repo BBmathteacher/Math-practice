@@ -1,0 +1,78 @@
+// Delivers the question catalog from Firestore with Rules-enforced access, behind the same fetch-style
+// interface the catalog loader uses for static files. Pages and unit files are content-addressed (their
+// document ID is the SHA-256 of their body), so a verified copy is kept on the device and never fetched again;
+// only the small live root (mpCatalog/current) is read once per sign-in.
+(function (root) {
+  const CACHE = "mp-bank-v1";
+  const MAX_ENTRIES = 300;
+  const hashName = /(?:^|\/)(index\/)?([a-f0-9]{64})\.json$/;
+
+  function localCache(storage = root.caches) {
+    if (!storage || typeof storage.open !== "function") return null;
+    const key = hash => new Request(new URL("/__mp-bank/" + hash, root.location?.href || "https://mp.invalid/").href);
+    return {
+      async get(hash) {
+        try { return await (await (await storage.open(CACHE)).match(key(hash)))?.text() ?? null; } catch { return null; }
+      },
+      async put(hash, body) {
+        try {
+          const cache = await storage.open(CACHE);
+          await cache.put(key(hash), new Response(body, {headers: {"content-type": "application/json"}}));
+          const keys = await cache.keys();
+          for (const old of keys.slice(0, Math.max(0, keys.length - MAX_ENTRIES))) await cache.delete(old);
+        } catch { /* quota or private mode: work without the device cache */ }
+      },
+      async remove(hash) { try { await (await storage.open(CACHE)).delete(key(hash)); } catch { /* ignore */ } },
+    };
+  }
+
+  async function digest(body, subtle) {
+    const bytes = new TextEncoder().encode(body);
+    return [...new Uint8Array(await subtle.digest("SHA-256", bytes))].map(b => b.toString(16).padStart(2, "0")).join("");
+  }
+
+  function create(db, {cache = localCache(), subtle = root.crypto.subtle, stats = {reads: 0, cacheHits: 0}} = {}) {
+    async function fetcher(url, options = {}) {
+      const path = url.pathname || String(url);
+      try {
+        if (/manifest\.json$/.test(path)) {
+          stats.reads++;
+          stats.mpCatalog = (stats.mpCatalog || 0) + 1;
+          const snap = await db.collection("mpCatalog").doc("current").get({source: "server"});
+          stats.lastStatus = snap.exists ? 200 : 404;
+          if (!snap.exists) return new Response("no release", {status: 404});
+          return new Response(snap.data().body);
+        }
+        const match = path.match(hashName);
+        if (!match) return new Response("not found", {status: 404});
+        const hash = match[2], collection = match[1] ? "mpCatalogPages" : "mpUnits";
+        // After a failed decode the loader asks for "reload": skip the device copy and replace it.
+        if (cache && options.cache !== "reload") {
+          const body = await cache.get(hash);
+          if (body !== null && await digest(body, subtle) === hash) { stats.cacheHits++; return new Response(body); }
+          if (body !== null) await cache.remove(hash);
+        }
+        stats.reads++;
+        stats[collection] = (stats[collection] || 0) + 1;
+        const snap = await db.collection(collection).doc(hash).get({source: "server"});
+        stats.lastStatus = snap.exists ? 200 : 404;
+        if (!snap.exists) return new Response("missing", {status: 404});
+        const body = snap.data().body;
+        if (cache && await digest(body, subtle) === hash) await cache.put(hash, body);
+        return new Response(body);
+      } catch (error) {
+        // permission-denied (not approved, suspended, emergency stop) and network errors surface as unavailable.
+        stats.lastStatus = error?.code === "permission-denied" ? 403 : 503;
+        return new Response(error?.code || "error", {status: error?.code === "permission-denied" ? 403 : 503});
+      }
+    }
+    return {fetcher, stats, base: new URL("https://mp-bank.invalid/")};
+  }
+
+  async function clear(storage = root.caches) {
+    try { if (storage?.delete) await storage.delete(CACHE); } catch { /* ignore */ }
+  }
+
+  root.MathPracticeQuestionSource = {create, clear, localCache};
+  if (typeof module !== "undefined") module.exports = {create, clear, localCache};
+})(typeof window !== "undefined" ? window : globalThis);

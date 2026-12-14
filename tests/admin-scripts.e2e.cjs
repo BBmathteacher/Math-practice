@@ -1,4 +1,4 @@
-// Emulator test for scripts/provision-staff.cjs and scripts/legacy-audit.cjs (synthetic accounts only).
+// Emulator test for scripts/provision-staff.cjs, scripts/legacy-audit.cjs and scripts/publish-bank.cjs (synthetic data only).
 // firebase emulators:exec --only auth,firestore --project demo-math-practice "node tests/admin-scripts.e2e.cjs"
 const {execFileSync} = require("node:child_process");
 const fs = require("node:fs"), os = require("node:os"), path = require("node:path"), assert = require("node:assert");
@@ -85,6 +85,43 @@ const ok = (label, cond, detail) => { results.push(label); assert.ok(cond, label
   ok("student account cannot become staff", run("provision-staff.cjs", "--project", PROJECT, "--email", "g1@example.invalid", "--role", "admin", "--apply").code === 1);
   ok("revoke staff", run("provision-staff.cjs", "--project", PROJECT, "--email", "g0@example.invalid", "--role", "none", "--apply").code === 0
     && (await db.collection("mpAccess").doc(google[0]).get()).data().status === "suspended");
+  // Question release: dry run, publish, idempotent re-run, refusals and rollback.
+  const {buildRelease, writeRelease} = require("../question-bank-build.cjs");
+  const {inventory} = require("./fixtures/synthetic-bank.cjs");
+  const UNITS = [["数学A", "m1", "c", "s", "u1", 3], ["数学Ⅱ", "m2", "c", "s", "u2", 2]];
+  const release = (version, units, name = version) => {
+    const {rows, ledger} = inventory(units);
+    const built = buildRelease(rows, ledger, units.map(u => u.slice(0, 5)), version);
+    const dir = path.join(work, name);
+    writeRelease(built, dir);
+    fs.writeFileSync(dir + ".report.json", JSON.stringify(built.report));
+    return {dir, report: dir + ".report.json", built};
+  };
+  const publish = (r, ...extra) => run("publish-bank.cjs", "--project", PROJECT, "--dir", r.dir, "--report", r.report, ...extra);
+  const r1 = release("r1", UNITS), r2 = release("r2", [...UNITS, ["数学A", "m1", "c", "s", "u3", 2]]);
+  const live = async () => (await db.collection("mpCatalog").doc("current").get()).data();
+  ok("publish refuses shared project", run("publish-bank.cjs", "--project", "bb-education-cf310", "--dir", r1.dir, "--report", r1.report, "--apply").code === 1);
+  ok("publish dry run writes nothing", publish(r1).code === 0 && !(await live()) && (await db.collection("mpUnits").get()).empty);
+  ok("publish r1", publish(r1, "--apply").code === 0 && (await live()).release === "r1" && (await live()).count === 5);
+  ok("re-publishing the same release writes nothing new", /"toWrite": 0/.test(publish(r1).out));
+  const tampered = release("r3", UNITS);
+  const unit = fs.readdirSync(tampered.dir).find(n => /^[a-f0-9]{64}\.json$/.test(n));
+  fs.writeFileSync(path.join(tampered.dir, unit), fs.readFileSync(path.join(tampered.dir, unit), "utf8").replace("合成", "改変"));
+  ok("tampered release refused", publish(tampered, "--apply").code === 1 && (await live()).release === "r1");
+  const missing = release("r4", UNITS);
+  fs.rmSync(path.join(missing.dir, fs.readdirSync(missing.dir).find(n => /^[a-f0-9]{64}\.json$/.test(n))));
+  ok("release with a missing file refused", publish(missing, "--apply").code === 1 && (await live()).release === "r1");
+  const wrongCount = {...r2, report: path.join(work, "wrong.json")};
+  fs.writeFileSync(wrongCount.report, JSON.stringify({...r2.built.report, released: 99}));
+  ok("count mismatch with the approval ledger refused", publish(wrongCount, "--apply").code === 1);
+  ok("publish r2", publish(r2, "--apply").code === 0 && (await live()).release === "r2" && (await live()).count === 7);
+  const conflict = release("r1", [["数学A", "m1", "c", "s", "u9", 1]], "r1-other");
+  ok("reusing a version for different content refused", publish(conflict, "--apply").code === 1 && (await live()).release === "r2");
+  ok("rollback dry run keeps r2", run("publish-bank.cjs", "--project", PROJECT, "--rollback", "r1").code === 0 && (await live()).release === "r2");
+  ok("rollback to r1", run("publish-bank.cjs", "--project", PROJECT, "--rollback", "r1", "--apply").code === 0 && (await live()).release === "r1");
+  ok("nothing was deleted by publish or rollback", (await db.collection("mpUnits").get()).size ===
+    Object.keys(r2.built.files).filter(n => /^[a-f0-9]{64}\.json$/.test(n)).length);
+  ok("unknown rollback target refused", run("publish-bank.cjs", "--project", PROJECT, "--rollback", "r9", "--apply").code === 1);
   console.log(JSON.stringify({adminScriptChecks: results.length, passed: results.length}));
   fs.rmSync(work, {recursive: true, force: true});
   process.exit(0);

@@ -89,10 +89,11 @@ seed("mpClasses/2026-fixture-b", encode({"name":"B","schoolYear":2026,"active":T
 tag = uuid4().hex[:10]
 seed("mathPracticeMaterials/" + tag, encode({"published": True}))
 seed("mathPracticeQuestions/" + tag, encode({"published": True}))
+# Abolished trial classes: kept only to prove nothing can be written there any more.
 seed("mpTrialClasses/999993", {"owner": value(teacher), "expiresAt": {"timestampValue": "2099-01-01T00:00:00Z"}})
-seed("mpTrialClasses/999992", {"owner": value(teacher), "expiresAt": {"timestampValue": "2000-01-01T00:00:00Z"}})
-seed("mpTrialClasses/999991", {"owner": value(actors["admin"][0]), "expiresAt": {"timestampValue": "2099-01-01T00:00:00Z"}})
 seed("mathPracticeAttempts/" + tag, encode({"uid": "someone-else", "classId": "2026-fixture-b"}))
+seed("mpClasses/2026-fixture-a/weekly/current", encode({"id": "seed", "n": 1, "families": [{"ids": [tag]}], "min": 1, "lock": 5,
+     "start": "2026-12-13", "end": "2026-12-14", "updatedBy": teacher}))
 expected = {}
 for name, (uid, token, email) in actors.items():
     student = name == "approved_student"
@@ -115,9 +116,11 @@ for name, (uid, token, email) in actors.items():
         ("save", write(doc, token, answer, True), student),
         ("forged_save", write("mathPracticeAttempts/" + str(uuid4()), token, {**answer, "uid": "someone-else"}, True), False),
         ("report", write(f"mathPracticeReports/{uid}_{tag}", token, report, True), student),
-        ("weekly", write("mpTrialClasses/999993/weekly/current", token, schedule), name == "approved_teacher"),
-        ("weekly_expired", write("mpTrialClasses/999992/weekly/current", token, schedule), False),
-        ("weekly_admin_owned", write("mpTrialClasses/999991/weekly/current", token, schedule), administrator),
+        ("weekly", write("mpClasses/2026-fixture-a/weekly/current", token, {**schedule, "updatedBy": uid}), staff),
+        ("weekly_unmanaged_class", write("mpClasses/2026-fixture-b/weekly/current", token, {**schedule, "updatedBy": uid}), administrator),
+        ("weekly_forged_author", write("mpClasses/2026-fixture-a/weekly/current", token, {**schedule, "updatedBy": "someone-else"}), False),
+        ("weekly_trial_class", write("mpTrialClasses/999993/weekly/current", token, {**schedule, "updatedBy": uid}), False),
+        ("weekly_read", call(db + "/mpClasses/2026-fixture-a/weekly/current", token)[0], staff or student),
     ]
     if student:
         cases += [

@@ -206,7 +206,7 @@
   document.getElementById("auth-signup").addEventListener("click", () => setMode(mode === "login" ? "signup" : "login"));
   document.getElementById("auth-close").addEventListener("click", () => dialog.close());
   document.getElementById("auth-logout")?.addEventListener("click", async () => {
-    window.MathPracticeHistoryCache?.clearAll();
+    window.MathPracticeHistoryCache?.clearAll();window.MathPracticeQuestionSource?.clear();
     if (auth) await auth.signOut();
     location.reload();
   });

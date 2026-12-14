@@ -19,7 +19,8 @@
       for (const item of unit.items) {
         if (!Array.isArray(item) || item.length !== 4) throw Error("Invalid question index entry");
         const [id, originalId, problemNumber, kind] = item;
-        const eligibleKind = (kind === "類題" || kind === "variant") && validText(originalId);
+        // Variants reference an original; standalone exercises (演習) have none. Originals are never delivered.
+        const eligibleKind = ((kind === "類題" || kind === "variant") && validText(originalId)) || (kind === "演習" && originalId === null);
         if (!eligibleKind || !validText(id) || byId.has(id) || !optionalText(originalId) || !optionalText(problemNumber)) {
           throw Error("Invalid or duplicate question ID");
         }
