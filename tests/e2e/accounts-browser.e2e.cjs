@@ -557,8 +557,9 @@ async function run(browser, name, viewport, classId) {
     weeklyText===await s.page.locator("#question-text").textContent() &&
       JSON.stringify(weeklyChoices)===JSON.stringify(await s.page.locator("#question-choices button").allTextContents()));
   await s.page.evaluate(()=>{ const original=Date.now; Date.now=()=>original()+11*60000;
-    setTimeout(()=>{Date.now=original;},1500); });
+    window.restoreWeeklyClock=()=>{Date.now=original;}; });
   await s.page.getByText("結果を保存しました。").waitFor();
+  await s.page.evaluate(()=>window.restoreWeeklyClock());
   await s.page.getByRole("button",{name:"クラス順位を見る"}).click();
   await s.page.locator('ol[aria-label="クラス順位"] li').first().waitFor();
   await s.page.locator("dialog.set-result").getByRole("button",{name:"閉じる"}).click();
