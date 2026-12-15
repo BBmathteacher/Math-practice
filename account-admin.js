@@ -491,31 +491,31 @@
         el("small", {textContent:row.id+" · "+(row.active ? "申請受付中" : "受付停止")})), toggle);
     });
     adminArea.hidden = false;
-    adminArea.replaceChildren(el("h4", {textContent:"緊急停止（管理者）"}),
-      el("p", {className:"auth-note", textContent:paused ? "現在、緊急停止中です。管理者以外は利用できません。" : "通常運用中です。"}), stop,
+    adminArea.replaceChildren(...(ctx.viewRole === "teacher" ? [] : [el("h4", {textContent:"緊急停止（管理者）"}),
+      el("p", {className:"auth-note", textContent:paused ? "現在、緊急停止中です。管理者以外は利用できません。" : "通常運用中です。"}), stop]),
       el("h4", {textContent:"クラス設定（管理者）"}), form, ...rows);
   }
 
   function mount() {
-    const host = document.getElementById("teacher-insights-tab");
-    if (host && !panel.isConnected) host.querySelector(".section-heading")?.after(panel);
+    const host = document.getElementById(ctx?.viewRole === "teacher" ? "teacher-home-view" : "teacher-insights-tab");
+    if (host) host.querySelector(".section-heading")?.after(panel);
   }
   loadButton.onclick = loadRoster;
-  classSelect.onchange = () => { version++; stopWatch(); roster = []; selected.clear(); list.replaceChildren(); approvalBar.replaceChildren();
-    codesArea.replaceChildren(); bulk.hidden = true; learning.replaceChildren(); status.textContent = ""; };
+  classSelect.onchange = () => { loadRoster(); };
   search.oninput = renderRoster;
   statusFilter.onchange = renderRoster;
 
   window.addEventListener("mathpractice-authenticated", event => {
     version++; stopWatch();
-    const {user, profile} = event.detail || {};
+    const {user, profile, viewRole} = event.detail || {};
     const db = window.mathPracticeFirebase?.db;
-    ctx = ["teacher","admin"].includes(profile?.role) && db ? {db, user, profile} : null;
+    ctx = ["teacher","admin"].includes(profile?.role) && db ? {db, user, profile, viewRole} : null;
     roster = [];
     list.replaceChildren(); learning.replaceChildren(); bulk.hidden = true; adminArea.hidden = true; status.textContent = "";
     if (!ctx) return;
     mount();
-    refreshClasses().catch(() => { status.textContent = "クラス一覧を取得できませんでした。"; });
+    const activeContext = ctx;
+    refreshClasses().then(() => { if (ctx === activeContext && ctx.viewRole === "teacher") return loadRoster(); }).catch(() => { status.textContent = "クラス一覧を取得できませんでした。"; });
   });
   window.addEventListener("mathpractice-access-revoked", () => {
     version++; stopWatch(); ctx = null; roster = []; selected.clear(); codesArea.replaceChildren(); approvalBar.replaceChildren();
