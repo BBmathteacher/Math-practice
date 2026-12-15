@@ -642,6 +642,7 @@ async function run(browser, name, viewport, classId) {
   await s.page.waitForFunction(t => document.getElementById("total-correct").textContent === t, totalBefore, {timeout: 10000}).catch(() => {});
   check(`${name}: history restored after reload`, (await s.page.locator("#total-correct").textContent()) === totalBefore,
     [totalBefore, await s.page.locator("#total-correct").textContent()]);
+  await t.page.click("#teacher-management-legacy");
   await t.page.locator('[data-tab="materials"]').click();
   await t.page.locator('#teacher-materials [data-subject="数学Ⅱ"]').click();
   await t.page.locator("#teacher-materials summary").filter({hasText:"整式の除法"}).filter({hasText:"1問"}).waitFor({state:"attached"});
