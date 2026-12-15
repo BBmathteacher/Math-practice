@@ -1,0 +1,143 @@
+// Release pipeline: approval gate, ID preservation, duplicate exclusion, integrity and zero-question refusal.
+const assert = require("node:assert/strict");
+const test = require("node:test");
+const { buildRelease, build, fromUnitBank } = require("../question-bank-build.cjs");
+const { verify } = require("../question-bank-verify.cjs");
+const { inventory, approval, question } = require("./fixtures/synthetic-bank.cjs");
+
+const UNITS = [
+  ["数学A", "matA", "場合の数と確率", "場合の数", "順列", 4],
+  ["数学A", "matA", "場合の数と確率", "確率", "条件付き確率", 3],
+  ["数学Ⅱ", "mat2", "式と証明", "式と計算", "整式の除法", 3],
+];
+const keyOf = unit => unit.slice(0, 5);
+
+function fixture() {
+  const { rows, ledger } = inventory(UNITS);
+  // Held back: failed, unverified, approval of another snapshot, a missing quality check, a duplicate pair.
+  const failed = question("bad1", "数学A", "matA", "場合の数と確率", "場合の数", "順列");
+  const unverified = question("unv1", "数学A", "matA", "場合の数と確率", "場合の数", "順列");
+  const stale = question("stale1", "数学A", "matA", "場合の数と確率", "場合の数", "順列");
+  const partial = question("part1", "数学A", "matA", "場合の数と確率", "場合の数", "順列");
+  const dupA = question("dup1", "数学Ⅱ", "mat2", "式と証明", "式と計算", "整式の除法");
+  const dupB = { ...dupA, id: "dup2" };
+  const standalone = question("ex1", "数学Ⅱ", "mat2", "式と証明", "式と計算", "整式の除法", { kind: "演習", originalId: null });
+  rows.push(failed, unverified, stale, partial, dupA, dupB, standalone);
+  const partialRecord = approval(partial);
+  delete partialRecord.quality.checks.rendering;
+  ledger.push(approval(failed, { verification: "fail" }), approval(stale, { snapshotHash: "0".repeat(64) }),
+    partialRecord, approval(dupA), approval(dupB), approval(standalone));
+  return { rows, ledger };
+}
+
+test("only verified, teacher-approved, non-duplicate variants and standalone exercises are released", async () => {
+  const { rows, ledger } = fixture();
+  const result = buildRelease(rows, ledger, UNITS.map(keyOf), "2026.12.14-1");
+  const check = await verify(result.files);
+  assert.deepEqual(check.problems, []);
+  assert.equal(check.total, 11);
+  assert.equal(result.report.released, 11);
+  assert.equal(result.report.withheld.duplicateIds, 2);
+  const delivered = new Set(Object.entries(result.files).filter(([n]) => /^[a-f0-9]{64}\.json$/.test(n))
+    .flatMap(([, body]) => JSON.parse(body).map(q => q.id)));
+  for (const id of ["bad1", "unv1", "stale1", "part1", "dup1", "dup2", "orig-順列"]) assert.ok(!delivered.has(id), id);
+  assert.ok(delivered.has("ex1") && delivered.has("v1"));
+  // IDs and original references are carried through unchanged.
+  const v1 = Object.values(result.files).flatMap(body => { try { return JSON.parse(body); } catch { return []; } })
+    .find(q => q && q.id === "v1");
+  assert.equal(v1.originalId, "O-順列");
+  assert.equal(result.manifest.subjects.length, 2);
+  assert.ok(Buffer.byteLength(result.files["manifest.json"]) < 600, "root stays small");
+});
+
+test("the same input always produces the same release (stable hashes for caching and rollback)", () => {
+  const { rows, ledger } = fixture();
+  const a = buildRelease(rows, ledger, UNITS.map(keyOf), "r1");
+  const b = buildRelease([...rows].reverse(), [...ledger].reverse(), UNITS.map(keyOf).reverse(), "r1");
+  assert.deepEqual(Object.keys(a.files).sort(), Object.keys(b.files).sort());
+});
+
+test("missing, corrupted, miscounted and orphaned files are detected", async () => {
+  const { rows, ledger } = fixture();
+  const { files } = buildRelease(rows, ledger, UNITS.map(keyOf), "r1");
+  const unit = Object.keys(files).find(n => /^[a-f0-9]{64}\.json$/.test(n));
+  const page = Object.keys(files).find(n => n.startsWith("index/"));
+  const without = name => Object.fromEntries(Object.entries(files).filter(([n]) => n !== name));
+  await assert.rejects(verify(without(unit)), /unavailable/);
+  await assert.rejects(verify(without(page)), /unavailable/);
+  await assert.rejects(verify({ ...files, [unit]: files[unit].replace("合成", "改変") }), /hash mismatch/);
+  const root = JSON.parse(files["manifest.json"]);
+  assert.match((await verify({ ...files, "manifest.json": JSON.stringify({ ...root, count: root.count + 1 }) })).problems.join(), /root count/);
+  assert.match((await verify({ ...files, ["a".repeat(64) + ".json"]: "[]" })).problems.join(), /orphaned/);
+  assert.match((await verify(files, { expect: 99 })).problems.join(), /expected 99/);
+  assert.match((await verify({ ...files, "notes.txt": "x" })).problems.join(), /unexpected file/);
+});
+
+test("a release with no questions, an unknown unit or a duplicate ID across units is refused", () => {
+  const { rows, ledger } = fixture();
+  assert.throws(() => buildRelease(rows, ledger, [], "r1"), /selected unit keys/);
+  assert.throws(() => buildRelease(rows, ledger, [["数学A", "matA", "x", "y", "z"]], "r1"), /no eligible approved/);
+  assert.throws(() => buildRelease(rows, [], UNITS.map(keyOf), "r1"), /no eligible approved/);
+  assert.throws(() => buildRelease(rows, ledger, UNITS.map(keyOf), "bad version!"), /release version/);
+  const twice = [...rows, { ...rows.find(r => r.id === "v1") }];
+  assert.throws(() => build(twice.map(r => ({ ...r, published: true })), ["v1"]), /Duplicate exported/);
+});
+
+// BB QUANTUM's unit-bank export (quantum/unit_bank.py) reproduced with synthetic questions.
+function quantumUnitBank(questions) {
+  const crypto = require("node:crypto");
+  const groups = new Map();
+  for (const q of questions) {
+    const key = JSON.stringify([q.subject, q.materialId, q.chapter || "", q.section || "", q.subunit]);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push({ ...q, kind: "類題", published: true });
+  }
+  const units = [], files = {};
+  for (const [key, qs] of [...groups].sort()) {
+    qs.sort((a, b) => (a.id < b.id ? -1 : 1));
+    const body = JSON.stringify(qs), sha = crypto.createHash("sha256").update(body).digest("hex");
+    files[sha + ".json"] = body;
+    units.push({ key: JSON.parse(key), file: sha + ".json", sha256: sha, count: qs.length,
+      items: qs.map(q => [q.id, q.originalId, q.problemNumber, q.kind]) });
+  }
+  return { manifest: { schemaVersion: 2, count: questions.length, units }, files };
+}
+
+test("a one-unit release from BB QUANTUM's unit-bank export keeps IDs and passes the app's own loaders", async () => {
+  const { rows } = inventory([["数学Ⅱ", "m2-ch1", "式と証明", "等式・不等式の証明", "相加平均と相乗平均", 12]]);
+  const variants = rows.filter(q => q.kind === "類題");
+  const result = fromUnitBank(quantumUnitBank(variants), { expect: 12, release: "2026.12.20-trial1" });
+  assert.equal(result.report.released, 12);
+  const checked = await verify(result.files, { expect: 12 });
+  assert.equal(checked.ok, true, JSON.stringify(checked.errors));
+  const bodies = Object.entries(result.files).filter(([name]) => !name.startsWith("index/")).map(([, b]) => JSON.parse(b)).filter(Array.isArray).flat();
+  assert.deepEqual(bodies.map(q => q.id).sort(), variants.map(q => q.id).sort(), "question IDs unchanged");
+  assert.ok(bodies.every(q => q.originalId && q.kind === "類題"), "original IDs kept; no originals");
+});
+
+test("the unit-bank path refuses count mismatches, damage, duplicates, originals and empty exports", () => {
+  const { rows } = inventory([["数学Ⅱ", "m2-ch1", "式と証明", "等式・不等式の証明", "相加平均と相乗平均", 4]]);
+  const variants = rows.filter(q => q.kind === "類題");
+  const bank = quantumUnitBank(variants);
+  assert.throws(() => fromUnitBank(bank, { expect: 5, release: "r1" }), /Approved count differs/);
+  assert.throws(() => fromUnitBank(bank, { release: "r1" }), /approved count/);
+  const damaged = structuredClone(bank);
+  const name = Object.keys(damaged.files)[0];
+  damaged.files[name] = damaged.files[name].replace("合成", "改変");
+  assert.throws(() => fromUnitBank(damaged, { expect: 4, release: "r1" }), /damaged/);
+  const missing = structuredClone(bank); delete missing.files[name];
+  assert.throws(() => fromUnitBank(missing, { expect: 4, release: "r1" }), /missing/);
+  const extra = structuredClone(bank); extra.files["x.json"] = "[]";
+  assert.throws(() => fromUnitBank(extra, { expect: 4, release: "r1" }), /not listed/);
+  const twin = { ...variants[1], text: variants[0].text, choices: [...variants[0].choices].reverse(), answer: 3 };
+  assert.throws(() => fromUnitBank(quantumUnitBank([variants[0], twin]), { expect: 2, release: "r1" }), /Duplicate content/);
+  const otherDistractors = { ...variants[1], text: variants[0].text, choices: variants[0].choices.map((c, i) => (i === variants[0].answer ? c : c + "+1")), answer: variants[0].answer };
+  assert.throws(() => fromUnitBank(quantumUnitBank([variants[0], otherDistractors]), { expect: 2, release: "r1" }), /Duplicate content/);
+  const original = structuredClone(bank);
+  const unit = original.manifest.units[0], qs = JSON.parse(original.files[unit.file]);
+  qs[0].originalId = null;
+  const body = JSON.stringify(qs), sha = require("node:crypto").createHash("sha256").update(body).digest("hex");
+  delete original.files[unit.file]; original.files[sha + ".json"] = body; Object.assign(unit, { file: sha + ".json", sha256: sha });
+  assert.throws(() => fromUnitBank(original, { expect: 4, release: "r1" }), /Ineligible/);
+  assert.throws(() => fromUnitBank({ manifest: { schemaVersion: 2, count: 0, units: [] }, files: {} }, { expect: 1, release: "r1" }), /differs/);
+});

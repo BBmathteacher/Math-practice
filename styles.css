@@ -207,3 +207,56 @@ body:has(#auth-logout[hidden]) .topbar:has(#auth-logout){display:none!important}
 .staff-page :is(input, select) { max-width: 100%; }
 .staff-page :is(ul, [role="status"]) { flex-basis: 100%; margin: 0; overflow-wrap: anywhere; }
 .staff-page ul:empty, .staff-page [role="status"]:empty { display: none; }
+
+/* Account management (account-admin.js) */
+#account-panel{margin:0 0 16px}
+#account-panel h4{margin:18px 0 6px;font-size:15px;color:#173653}
+.account-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.account-controls input,.account-controls select{max-width:100%;min-height:40px}
+.account-row{gap:10px;flex-wrap:wrap}
+.account-actions{display:flex;flex-wrap:wrap;gap:6px}
+.account-actions button{min-height:40px}
+.account-table{width:100%;border-collapse:collapse;font-size:14px}
+.account-table th,.account-table td{padding:6px 8px;border-bottom:1px solid #dce5ef;text-align:left}
+.account-learning{overflow-x:auto}
+/* Unsent learning records (device queue) */
+/* The top bar is dark navy (#142c50): light amber and light red keep enough contrast. */
+#save-status[data-state="pending"]{color:#ffd58a}
+#save-status[data-state="error"]{color:#ffb3a8;font-weight:700}
+
+/* Class codes and bulk approval (registration in class) */
+.join-code-input{font-size:1.5rem;letter-spacing:.3em;text-transform:uppercase;font-family:ui-monospace,monospace}
+.join-class{min-height:1.4em;font-weight:700}
+.join-code-box{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:10px 0;padding:12px;border:1px solid #c9d6ea;border-radius:12px;background:#f5f8fd}
+.join-code{font-size:1.8rem;letter-spacing:.2em;font-family:ui-monospace,monospace;color:#16305a}
+.join-code-dialog{border:0;border-radius:16px;padding:24px;text-align:center;width:min(900px,96vw)}
+.join-code-big{font-size:clamp(3rem,14vw,9rem);letter-spacing:.15em;font-weight:800;font-family:ui-monospace,monospace;margin:.2em 0;color:#16305a}
+.join-code-link{word-break:break-all;color:#444}
+.account-approval{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:8px 0}
+.account-approval .auth-note{flex-basis:100%;margin:0}
+.account-who{display:flex;align-items:center;gap:8px;cursor:pointer}
+.account-who input{width:1.4rem;height:1.4rem}
+.account-row.is-pending{background:#fff8e6}
+.auth-error.is-waiting{background:#eef7ee;color:#1f5f2a;font-size:14px;font-weight:700}
+.set-result-score{font-size:28px;font-weight:800;color:#2358ac;margin:8px 0}
+.preview-note{background:#fff4d6;color:#6b4a00;font-weight:700;padding:10px 14px;border-radius:10px;margin:0 0 12px}
+.preview-note[hidden]{display:none}
+
+.lesson-subjects { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: .5rem; margin-bottom: 1rem; }
+.lesson-unit-options { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .5rem; margin-block: .75rem; }
+.lesson-unit-options label { display: flex; align-items: center; gap: .6rem; padding: .6rem; border: 1px solid #dbe5f2; border-radius: .6rem; }
+.lesson-unit-options small { display: block; color: #52657c; }
+.lesson-history { padding: .75rem 1rem; }
+.lesson-history summary { cursor: pointer; font-weight: 700; }
+.lesson-history summary span { margin-inline-start: .5rem; font-weight: 500; color: #52657c; }
+.weekly-setup { width: min(760px,94vw); max-height: 90vh; overflow: auto; border: 0; border-radius: 1rem; padding: 1.25rem; }
+.weekly-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .75rem; }
+.weekly-fields label { display: grid; gap: .25rem; min-width: 0; }
+.weekly-fields :is(input,select) { max-width: 100%; }
+.weekly-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-block: .75rem; }
+@media (max-width: 620px) {
+  .lesson-unit-options, .weekly-fields { grid-template-columns: 1fr; }
+}
+.weekly-setup textarea { display: block; width: 100%; min-height: 4rem; }
+.weekly-setup fieldset { margin-block: .75rem; min-width: 0; }
+.weekly-setup fieldset input[inputmode="decimal"] { width: 8ch; margin: .2rem; }

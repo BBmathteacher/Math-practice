@@ -15,10 +15,12 @@ BB Education の数学演習プラットフォーム。
 
 ## Firebase
 
-Math Practiceは専用Firebaseプロジェクトを使用します。Webアプリ設定は Firebase Console の登録済みWebアプリから取得し、`firebase-config.js` に設定します。`firebase-target.js` が接続先を検証します。
+Math Practice は専用Firebaseプロジェクト（pc-challenge-7245a）を使用します。`firebase-target.js` が接続先を照合し、他のプロジェクトには接続しません。
 
-- [専用Firestore Rulesの候補](firestore.math-practice.rules)
-- [アプリとFirestoreの権限判定](docs/math-practice-access.md)
+- [専用Firestore Rules](firestore.math-practice.rules)・[索引](firestore.indexes.json)・[全面遮断（戻し用）](firestore.lockdown.rules)
+- [アクセス判定とデータ構造](docs/math-practice-access.md)
+- [運用手順（Rules適用・管理者初期設定・旧アカウント整理・移行）](docs/dedicated-firebase-runbook.md)
+- [負荷試験と容量推計](docs/load-test-2026-12-14.md)
 
 ## Files
 
@@ -27,7 +29,10 @@ Math Practiceは専用Firebaseプロジェクトを使用します。Webアプ�
 - `app.js` — practice flow and Firestore data sync
 - `firebase-config.js` — Math Practice Firebase web configuration
 - `firebase-auth.js` — authentication and role checks
-- `firestore.math-practice.rules` — 専用Firestore用の候補Rules
+- `firestore.math-practice.rules` — 専用Firestore用Rules
+- `account-admin.js` — 生徒の利用申請、名簿・承認・クラス変更、クラス学習状況、クラス設定、緊急停止
+- `history-cache.js` — 本人の学習記録の端末キャッシュ（差分取得）
+- `scripts/` — 管理環境用（管理者・教員の登録、旧アカウント整理）
 
 ## Current limitations
 

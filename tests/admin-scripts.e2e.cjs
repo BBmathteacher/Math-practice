@@ -1,0 +1,138 @@
+// Emulator test for scripts/provision-staff.cjs, scripts/legacy-audit.cjs and scripts/publish-bank.cjs (synthetic data only).
+// firebase emulators:exec --only auth,firestore --project demo-math-practice "node tests/admin-scripts.e2e.cjs"
+const {execFileSync} = require("node:child_process");
+const fs = require("node:fs"), os = require("node:os"), path = require("node:path"), assert = require("node:assert");
+const {initializeApp} = require("firebase-admin/app");
+const {getAuth} = require("firebase-admin/auth");
+const {getFirestore} = require("firebase-admin/firestore");
+const PROJECT = "demo-math-practice", ROOT = path.resolve(__dirname, "..");
+const work = fs.mkdtempSync(path.join(os.tmpdir(), "mp-legacy-"));
+const run = (script, ...a) => {
+  try { return {code: 0, out: execFileSync("node", [path.join(ROOT, "scripts", script), ...a], {cwd: work, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"]})}; }
+  catch (e) { return {code: e.status, out: String(e.stdout) + String(e.stderr)}; }
+};
+const results = [];
+const ok = (label, cond, detail) => { results.push(label); assert.ok(cond, label + " " + (detail ?? "")); };
+
+(async () => {
+  const app = initializeApp({projectId: PROJECT});
+  const auth = getAuth(app), db = getFirestore(app);
+  const anon = [];
+  for (let i = 0; i < 5; i++) anon.push((await auth.createUser({})).uid);
+  const google = [];
+  for (let i = 0; i < 2; i++) {
+    const u = await auth.createUser({email: `g${i}@example.invalid`, emailVerified: true});
+    await auth.updateUser(u.uid, {providerToLink: {providerId: "google.com", uid: "google-" + i, email: `g${i}@example.invalid`}});
+    google.push(u.uid);
+  }
+  await auth.createUser({email: "p@example.invalid", password: "synthetic-only"});
+  for (const [i, uid] of [anon[0], anon[1], anon[2], google[0]].entries()) await db.collection("rankings").doc("r" + i).set({uid, score: i});
+  await db.collection("mpClasses").doc("2026-2-3").set({name: "2年3組", schoolYear: 2026, active: true});
+
+  // Project guard.
+  ok("refuses shared project", run("legacy-audit.cjs", "audit", "--project", "bb-education-cf310").code === 1);
+  ok("refuses non-demo project on emulator", run("legacy-audit.cjs", "audit", "--project", "pc-challenge-7245a").code === 1);
+
+  // Audit.
+  const a = run("legacy-audit.cjs", "audit", "--project", PROJECT);
+  ok("audit runs", a.code === 0, a.out);
+  const planFile = fs.readdirSync(path.join(work, "legacy-audit")).find(f => f.startsWith("plan-"));
+  const plan = JSON.parse(fs.readFileSync(path.join(work, "legacy-audit", planFile), "utf8"));
+  ok("audit counts anonymous", plan.counts.anonymous === 5 && plan.counts.google === 2 && plan.counts["other:password"] === 1, JSON.stringify(plan.counts));
+  ok("audit counts rankings and linkage", plan.collections.rankings === 4 && plan.linkage.rankings.byAnonymousAccount === 3);
+  ok("audit output hides uids on screen", !a.out.includes(anon[0]));
+  const planPath = path.join(work, "legacy-audit", planFile), hash = plan.anonymous.sha256;
+
+  // One planned account becomes Google-linked after the audit: it must be skipped.
+  await auth.updateUser(anon[4], {email: "late@example.invalid"});
+  await auth.updateUser(anon[4], {providerToLink: {providerId: "google.com", uid: "google-late", email: "late@example.invalid"}});
+  ok("delete requires confirmation hash", run("legacy-audit.cjs", "delete-anonymous", "--project", PROJECT, "--plan", planPath, "--confirm", "x", "--apply").code === 1);
+  const dry = run("legacy-audit.cjs", "delete-anonymous", "--project", PROJECT, "--plan", planPath, "--confirm", hash);
+  ok("dry run deletes nothing", dry.code === 0 && (await auth.listUsers()).users.length === 8, dry.out);
+  ok("dry run skips newly linked account", /"stillAnonymous": 4/.test(dry.out) && /"google": 1/.test(dry.out), dry.out);
+  const real = run("legacy-audit.cjs", "delete-anonymous", "--project", PROJECT, "--plan", planPath, "--confirm", hash, "--apply");
+  ok("apply deletes only anonymous", real.code === 0 && /"deleted": 4/.test(real.out), real.out);
+  const left = (await auth.listUsers()).users;
+  ok("google and password accounts kept", left.length === 4 && google.every(uid => left.some(u => u.uid === uid)));
+  ok("Firestore untouched by Auth deletion", (await db.collection("rankings").count().get()).data().count === 4);
+  const v = run("legacy-audit.cjs", "verify", "--project", PROJECT, "--plan", planPath);
+  ok("verify passes", v.code === 0 && /"ok": true/.test(v.out), v.out);
+
+  // Rankings: backup, guarded deletion.
+  const b = run("legacy-audit.cjs", "backup-rankings", "--project", PROJECT);
+  const backup = path.join(work, "legacy-audit", fs.readdirSync(path.join(work, "legacy-audit")).find(f => f.startsWith("rankings-backup-")));
+  ok("backup written", b.code === 0 && JSON.parse(fs.readFileSync(backup, "utf8")).count === 4);
+  ok("delete-rankings needs matching count", run("legacy-audit.cjs", "delete-rankings", "--project", PROJECT, "--backup", backup, "--confirm", "3", "--apply").code === 1);
+  await db.collection("rankings").doc("late").set({uid: "x"});
+  ok("delete-rankings refuses unbacked documents", run("legacy-audit.cjs", "delete-rankings", "--project", PROJECT, "--backup", backup, "--confirm", "4", "--apply").code === 1);
+  await db.collection("rankings").doc("late").delete();
+  ok("delete-rankings dry run", run("legacy-audit.cjs", "delete-rankings", "--project", PROJECT, "--backup", backup, "--confirm", "4").code === 0
+    && (await db.collection("rankings").count().get()).data().count === 4);
+  ok("delete-rankings apply", run("legacy-audit.cjs", "delete-rankings", "--project", PROJECT, "--backup", backup, "--confirm", "4", "--apply").code === 0
+    && (await db.collection("rankings").count().get()).data().count === 0);
+
+  // Staff provisioning.
+  ok("provision refuses unknown email", run("provision-staff.cjs", "--project", PROJECT, "--email", "none@example.invalid", "--role", "admin").code === 1);
+  ok("provision refuses non-Google account", run("provision-staff.cjs", "--project", PROJECT, "--email", "p@example.invalid", "--role", "admin", "--apply").code === 1);
+  ok("provision dry run writes nothing", run("provision-staff.cjs", "--project", PROJECT, "--email", "g0@example.invalid", "--role", "admin").code === 0
+    && !(await db.collection("mpAccess").doc(google[0]).get()).exists);
+  ok("provision admin", run("provision-staff.cjs", "--project", PROJECT, "--email", "g0@example.invalid", "--role", "admin", "--apply").code === 0
+    && (await db.collection("mpAccess").doc(google[0]).get()).data().role === "admin");
+  ok("teacher needs known class", run("provision-staff.cjs", "--project", PROJECT, "--email", "g1@example.invalid", "--role", "teacher", "--classes", "2026-9-9", "--apply").code === 1);
+  ok("provision teacher", run("provision-staff.cjs", "--project", PROJECT, "--email", "g1@example.invalid", "--role", "teacher", "--classes", "2026-2-3", "--apply").code === 0
+    && (await db.collection("mpAccess").doc(google[1]).get()).data().classIds[0] === "2026-2-3");
+  await db.collection("mpAccess").doc(google[1]).set({role: "student", status: "approved"});
+  ok("student account cannot become staff", run("provision-staff.cjs", "--project", PROJECT, "--email", "g1@example.invalid", "--role", "admin", "--apply").code === 1);
+  ok("revoke staff", run("provision-staff.cjs", "--project", PROJECT, "--email", "g0@example.invalid", "--role", "none", "--apply").code === 0
+    && (await db.collection("mpAccess").doc(google[0]).get()).data().status === "suspended");
+  // Question release: dry run, publish, idempotent re-run, refusals and rollback.
+  const {buildRelease, writeRelease} = require("../question-bank-build.cjs");
+  const {inventory} = require("./fixtures/synthetic-bank.cjs");
+  const UNITS = [["数学A", "m1", "c", "s", "u1", 3], ["数学Ⅱ", "m2", "c", "s", "u2", 2]];
+  const release = (version, units, name = version) => {
+    const {rows, ledger} = inventory(units);
+    const built = buildRelease(rows, ledger, units.map(u => u.slice(0, 5)), version);
+    const dir = path.join(work, name);
+    writeRelease(built, dir);
+    fs.writeFileSync(dir + ".report.json", JSON.stringify(built.report));
+    return {dir, report: dir + ".report.json", built};
+  };
+  const publish = (r, ...extra) => run("publish-bank.cjs", "--project", PROJECT, "--dir", r.dir, "--report", r.report, ...extra);
+  const r1 = release("r1", UNITS), r2 = release("r2", [...UNITS, ["数学A", "m1", "c", "s", "u3", 2]]);
+  const live = async () => (await db.collection("mpCatalog").doc("current").get()).data();
+  ok("publish refuses shared project", run("publish-bank.cjs", "--project", "bb-education-cf310", "--dir", r1.dir, "--report", r1.report, "--apply").code === 1);
+  ok("publish dry run writes nothing", publish(r1).code === 0 && !(await live()) && (await db.collection("mpUnits").get()).empty);
+  ok("publish r1", publish(r1, "--apply").code === 0 && (await live()).release === "r1" && (await live()).count === 5);
+  ok("re-publishing the same release writes nothing new", /"toWrite": 0/.test(publish(r1).out));
+  const tampered = release("r3", UNITS);
+  const unit = fs.readdirSync(tampered.dir).find(n => /^[a-f0-9]{64}\.json$/.test(n));
+  fs.writeFileSync(path.join(tampered.dir, unit), fs.readFileSync(path.join(tampered.dir, unit), "utf8").replace("合成", "改変"));
+  ok("tampered release refused", publish(tampered, "--apply").code === 1 && (await live()).release === "r1");
+  const missing = release("r4", UNITS);
+  fs.rmSync(path.join(missing.dir, fs.readdirSync(missing.dir).find(n => /^[a-f0-9]{64}\.json$/.test(n))));
+  ok("release with a missing file refused", publish(missing, "--apply").code === 1 && (await live()).release === "r1");
+  const wrongCount = {...r2, report: path.join(work, "wrong.json")};
+  fs.writeFileSync(wrongCount.report, JSON.stringify({...r2.built.report, released: 99}));
+  ok("count mismatch with the approval ledger refused", publish(wrongCount, "--apply").code === 1);
+  ok("publish reports materials students cannot see yet", /"materialsNotRegistered": \[\s*"m1",\s*"m2"\s*\]/.test(publish(r2).out));
+  await db.collection("mathPracticeMaterials").doc("m1").set({title: "既存の教材", subject: "数学A", published: true, dailyChallenge: {enabled: true}});
+  ok("publish r2", publish(r2, "--apply", "--create-materials").code === 0 && (await live()).release === "r2" && (await live()).count === 7);
+  const m1 = (await db.collection("mathPracticeMaterials").doc("m1").get()).data(), m2 = (await db.collection("mathPracticeMaterials").doc("m2").get()).data();
+  ok("an existing material is left unchanged", m1.title === "既存の教材" && m1.published === true && m1.dailyChallenge.enabled === true);
+  ok("a missing material is created unpublished", m2.title === "c（数学Ⅱ）" && m2.subject === "数学Ⅱ" && m2.chapter === "c" && m2.published === false);
+  const diag = run("diagnose-delivery.cjs", "--project", PROJECT);
+  const report = diag.code === 0 ? JSON.parse(diag.out) : {problems: [], materials: []};
+  ok("diagnosis is read-only and finds the unpublished material", diag.code === 0
+    && report.materials.find(m => m.id === "m1")?.studentsSee === true && report.materials.find(m => m.id === "m2")?.studentsSee === false
+    && report.problems.some(p => p.includes("非公開") && p.includes("m2")) && !report.problems.some(p => p.includes("m1")), report.problems);
+  const conflict = release("r1", [["数学A", "m1", "c", "s", "u9", 1]], "r1-other");
+  ok("reusing a version for different content refused", publish(conflict, "--apply").code === 1 && (await live()).release === "r2");
+  ok("rollback dry run keeps r2", run("publish-bank.cjs", "--project", PROJECT, "--rollback", "r1").code === 0 && (await live()).release === "r2");
+  ok("rollback to r1", run("publish-bank.cjs", "--project", PROJECT, "--rollback", "r1", "--apply").code === 0 && (await live()).release === "r1");
+  ok("nothing was deleted by publish or rollback", (await db.collection("mpUnits").get()).size ===
+    Object.keys(r2.built.files).filter(n => /^[a-f0-9]{64}\.json$/.test(n)).length);
+  ok("unknown rollback target refused", run("publish-bank.cjs", "--project", PROJECT, "--rollback", "r9", "--apply").code === 1);
+  console.log(JSON.stringify({adminScriptChecks: results.length, passed: results.length}));
+  fs.rmSync(work, {recursive: true, force: true});
+  process.exit(0);
+})().catch(e => { console.error(e.message); process.exit(1); });

@@ -1,0 +1,9 @@
+firestore-debug.log
+firebase-debug.log
+ui-debug.log
+*.local.json
+legacy-audit/
+# Question releases hold question bodies: build them outside the repository, never commit them.
+bank-release/
+release/
+*.report.json
