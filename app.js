@@ -546,8 +546,7 @@
   };
   $("teacher-accounts")?.addEventListener("click", () => {
     if (!["teacher","admin"].includes(cloudRole) || !cloudReady) return;
-    show("teacher-view");
-    document.querySelector('[data-tab="insights"]')?.click();
+    document.getElementById("account-panel")?.scrollIntoView({block:"start"});
   });
   $("teacher-management-legacy")?.addEventListener("click", () => {
     if (["teacher","admin"].includes(cloudRole) && cloudReady) show("teacher-view");

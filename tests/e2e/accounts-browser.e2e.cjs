@@ -319,8 +319,7 @@ async function run(browser, name, viewport, classId) {
   await t.page.waitForSelector("#teacher-home-view:not(.hidden)");
   await t.page.click("#teacher-accounts");
   await t.page.waitForSelector("#account-panel select option[value='" + classId + "']", {state: "attached"});
-  await t.page.click("#account-panel >> button:text-is(\"クラス名簿を表示\")");
-  await t.page.waitForSelector("#account-panel .account-row.is-pending");
+  await t.page.waitForSelector("#teacher-home-view #account-panel .account-row.is-pending");
   check(`${name}: teacher sees the class code`, (await t.page.locator("#account-panel .join-code").textContent()) === code);
   await t.page.waitForFunction(() => document.querySelectorAll("#account-panel .account-row.is-pending").length === 2);
   check(`${name}: teacher sees applicant name`, (await t.page.locator("#account-panel .account-row").first().textContent()).includes("合成 生徒" + name));
@@ -342,7 +341,7 @@ async function run(browser, name, viewport, classId) {
 
 
   // 5min Review: the teacher sets the range from the delivered (published) units only.
-  await t.page.locator("#teacher-view:not(.hidden) [data-back]").first().click();
+  await t.page.locator("#teacher-home-view:not(.hidden) [data-back]").first().click();
   await t.page.click("[data-role=teacher]");
   await t.page.waitForSelector("#teacher-home-view:not(.hidden)");
   await t.page.locator("#teacher-home-view .material-card:has(h3:text-is('ウィークリーチャレンジ')) button").click();
@@ -643,6 +642,7 @@ async function run(browser, name, viewport, classId) {
   await s.page.waitForFunction(t => document.getElementById("total-correct").textContent === t, totalBefore, {timeout: 10000}).catch(() => {});
   check(`${name}: history restored after reload`, (await s.page.locator("#total-correct").textContent()) === totalBefore,
     [totalBefore, await s.page.locator("#total-correct").textContent()]);
+  await t.page.click("#teacher-management-legacy");
   await t.page.locator('[data-tab="materials"]').click();
   await t.page.locator('#teacher-materials [data-subject="数学Ⅱ"]').click();
   await t.page.locator("#teacher-materials summary").filter({hasText:"整式の除法"}).filter({hasText:"1問"}).waitFor({state:"attached"});
