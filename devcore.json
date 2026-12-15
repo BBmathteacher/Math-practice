@@ -5,7 +5,7 @@
   "version": "2.0.0-rc（開発版・専用Firebase）",
   "stage": "検証待ち",
   "publicUrl": "https://bbmathteacher.github.io/Math-practice/",
-  "updatedAt": "2026-12-15T18:00:00+09:00",
+  "updatedAt": "2026-12-15T23:00:00+09:00",
   "features": [
     {
       "id": "auth-roles",
@@ -326,6 +326,14 @@
       "verified": false,
       "released": false,
       "evidence": "授業向けのブラウザ回帰試験で確認対象"
+    },
+    {
+      "id": "subject-replacement-release",
+      "title": "1科目の教材差し替え（他科目は公開中の版を引き継ぐ）と数学Aの章分け（場合の数・確率）",
+      "implemented": true,
+      "verified": true,
+      "released": false,
+      "evidence": "2026-12-15 エミュレータで差し替え・公開・教材切替・ロールバックを確認、ブラウザー15/15、node --test 69/69。本番は管理者承認待ち。docs/subject-replacement-2026-12-16.md"
     }
   ],
   "tasks": [
