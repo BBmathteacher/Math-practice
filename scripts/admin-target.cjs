@@ -1,0 +1,37 @@
+// Shared guard for scripts that use the Firebase Admin SDK. Run them only from a trusted
+// environment (Firebase Console Cloud Shell, or a PC with `gcloud auth application-default login`).
+// No service-account key file is needed or accepted by these scripts.
+const DEDICATED = "pc-challenge-7245a";
+const FORBIDDEN = ["bb-education-cf310"];
+
+function args(argv = process.argv.slice(2)) {
+  const out = {_: []};
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (!a.startsWith("--")) { out._.push(a); continue; }
+    const [k, inline] = a.slice(2).split("=", 2);
+    if (inline !== undefined) out[k] = inline;
+    else if (argv[i + 1] && !argv[i + 1].startsWith("--")) out[k] = argv[++i];
+    else out[k] = true;
+  }
+  return out;
+}
+
+function connect(project) {
+  const emulator = Boolean(process.env.FIRESTORE_EMULATOR_HOST || process.env.FIREBASE_AUTH_EMULATOR_HOST);
+  if (!project) throw new Error("--project is required (pc-challenge-7245a)");
+  if (FORBIDDEN.includes(project)) throw new Error("Refusing to touch the shared BB Education project: " + project);
+  if (emulator ? !/^demo-[a-z0-9-]+$/.test(project) : project !== DEDICATED) {
+    throw new Error("Project not allowed here: " + project + (emulator ? " (emulator requires demo-*)" : ""));
+  }
+  if (process.env.GOOGLE_APPLICATION_CREDENTIALS) {
+    throw new Error("Unset GOOGLE_APPLICATION_CREDENTIALS: use Cloud Shell or application-default login, not a key file.");
+  }
+  const {initializeApp} = require("firebase-admin/app");
+  const {getAuth} = require("firebase-admin/auth");
+  const {getFirestore, FieldValue} = require("firebase-admin/firestore");
+  const app = initializeApp({projectId: project}, "math-practice-" + Date.now());
+  return {FieldValue, app, auth: getAuth(app), db: getFirestore(app), emulator};
+}
+
+module.exports = {args, connect, DEDICATED};

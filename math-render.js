@@ -48,6 +48,17 @@
       try { return '<span class="mp-math">' + tex(p) + "</span>"; } catch (e) { return lines("$" + p + "$"); }
     }).join("");
   }
+  // Preserve supplied reasoning and only emphasize explicitly labeled parts.
+  function explanation(text, format) {
+    const label = /^(方針|解法|途中式|計算|ポイント|注意|別解|答え|正解)[：:]\s*(.*)$/;
+    return String(text ?? "").split(/\r?\n/).map(line => {
+      if (!line.trim()) return '<div class="explanation-break" aria-hidden="true"></div>';
+      const match = label.exec(line);
+      return match
+        ? '<p class="explanation-line"><b>' + match[1] + '：</b>' + render(match[2], format) + '</p>'
+        : '<p class="explanation-line">' + render(line, format) + '</p>';
+    }).join("");
+  }
   // One-line text for lists and history (no markup).
   function plain(text, format) {
     if (format !== "texlite1") return String(text ?? "");
@@ -55,6 +66,6 @@
     for (let n = 0; n < 5; n++) s = s.replace(/\\frac\{([^{}]*)\}\{([^{}]*)\}/g, "($1)/($2)").replace(/\\sqrt\{([^{}]*)\}/g, "√($1)");
     return s.replace(/\\(alpha|beta|omega|pm|cdot|times|div|le|ge|ne)/g, (_, k) => SYMBOLS[k]).replace(/\\(left|right)/g, "").replace(/[{}]/g, "").replace(/\s+/g, " ").trim();
   }
-  root.MathPracticeMath = { render, plain };
-  if (typeof module !== "undefined") module.exports = { render, plain };
+  root.MathPracticeMath = { render, plain, explanation };
+  if (typeof module !== "undefined") module.exports = { render, plain, explanation };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -1,0 +1,198 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "mathPracticeAttempts",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "uid",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "mathPracticeAttempts",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "classId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "date",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "mathPracticeAttempts",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "classId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "ASCENDING"
+        }
+      ]
+    }
+  ],
+  "fieldOverrides": [
+    {
+      "collectionGroup": "mathPracticeAttempts",
+      "fieldPath": "uid",
+      "indexes": [
+        {
+          "order": "ASCENDING",
+          "queryScope": "COLLECTION"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "mathPracticeAttempts",
+      "fieldPath": "classId",
+      "indexes": [
+        {
+          "order": "ASCENDING",
+          "queryScope": "COLLECTION"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "mathPracticeAttempts",
+      "fieldPath": "date",
+      "indexes": [
+        {
+          "order": "ASCENDING",
+          "queryScope": "COLLECTION"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "mathPracticeAttempts",
+      "fieldPath": "createdAt",
+      "indexes": [
+        {
+          "order": "ASCENDING",
+          "queryScope": "COLLECTION"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "mathPracticeAttempts",
+      "fieldPath": "studentEmail",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "mathPracticeAttempts",
+      "fieldPath": "materialId",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "mathPracticeAttempts",
+      "fieldPath": "materialTitle",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "mathPracticeAttempts",
+      "fieldPath": "questionId",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "mathPracticeAttempts",
+      "fieldPath": "subject",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "mathPracticeAttempts",
+      "fieldPath": "chapter",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "mathPracticeAttempts",
+      "fieldPath": "section",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "mathPracticeAttempts",
+      "fieldPath": "subunit",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "mathPracticeAttempts",
+      "fieldPath": "problemNumber",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "mathPracticeAttempts",
+      "fieldPath": "kind",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "mathPracticeAttempts",
+      "fieldPath": "correct",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "mathPracticeAttempts",
+      "fieldPath": "selected",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "mathPracticeAttempts",
+      "fieldPath": "practiceMode",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "mathPracticeAttempts",
+      "fieldPath": "reviewKey",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "mathPracticeAttempts",
+      "fieldPath": "v",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "mathPracticeAttempts",
+      "fieldPath": "n",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "mathPracticeAttempts",
+      "fieldPath": "ids",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "mathPracticeAttempts",
+      "fieldPath": "answers",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "mpUnits",
+      "fieldPath": "body",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "mpCatalogPages",
+      "fieldPath": "body",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "mpCatalog",
+      "fieldPath": "body",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "mpReleases",
+      "fieldPath": "body",
+      "indexes": []
+    }
+  ]
+}

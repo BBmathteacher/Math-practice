@@ -15,23 +15,12 @@ BB Education の数学演習プラットフォーム。
 
 ## Firebase
 
-Uses the BB Education Firebase project `bb-education-cf310` and the Math Practice web app configuration.
+Math Practice は専用Firebaseプロジェクト（pc-challenge-7245a）を使用します。`firebase-target.js` が接続先を照合し、他のプロジェクトには接続しません。
 
-### Firestore collections
-
-- `users/{uid}` — account profile; role is `student` or `teacher`
-- `mathPracticeMaterials/{materialId}` — learning materials
-- `mathPracticeQuestions/{questionId}` — question bank
-- `mathPracticeAttempts/{attemptId}` — student attempts
-
-### Required console setup
-
-1. Confirm Email/Password is enabled in Firebase Authentication.
-2. Publish the repository's `firestore.rules` to the project's default Firestore database.
-3. Create teacher accounts in Authentication.
-4. For each teacher account, create `users/{uid}` with `role: "teacher"` in Firestore. Students self-register and receive `role: "student"`.
-
-The app cannot publish Firestore rules to the Firebase project automatically. Until the rules are published, cloud reads/writes may be denied.
+- [専用Firestore Rules](firestore.math-practice.rules)・[索引](firestore.indexes.json)・[全面遮断（戻し用）](firestore.lockdown.rules)
+- [アクセス判定とデータ構造](docs/math-practice-access.md)
+- [運用手順（Rules適用・管理者初期設定・旧アカウント整理・移行）](docs/dedicated-firebase-runbook.md)
+- [負荷試験と容量推計](docs/load-test-2026-12-14.md)
 
 ## Files
 
@@ -40,7 +29,10 @@ The app cannot publish Firestore rules to the Firebase project automatically. Un
 - `app.js` — practice flow and Firestore data sync
 - `firebase-config.js` — Math Practice Firebase web configuration
 - `firebase-auth.js` — authentication and role checks
-- `firestore.rules` — initial Firestore security rules
+- `firestore.math-practice.rules` — 専用Firestore用Rules
+- `account-admin.js` — 生徒の利用申請、名簿・承認・クラス変更、クラス学習状況、クラス設定、緊急停止
+- `history-cache.js` — 本人の学習記録の端末キャッシュ（差分取得）
+- `scripts/` — 管理環境用（管理者・教員の登録、旧アカウント整理）
 
 ## Current limitations
 
@@ -52,7 +44,7 @@ PDF import and the question-generation/verification engine are not yet connected
 2. Import the verified Math A "場合の数と確率" question data from the question-generation engine.
 3. Add original-question / generated-variant modes.
 4. Add weak-area review and spaced repetition.
-5. Add class-level learning analytics and BB Education roster integration.
+5. Add class-level learning analytics after access boundaries are approved.
 
 ## 複数教材・数学Ⅱ（開発版 1.0.0）
 

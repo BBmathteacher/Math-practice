@@ -1,0 +1,78 @@
+name: Quality tests
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regressions:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: for f in app.js firebase-auth.js firebase-target.js account-admin.js history-cache.js question-source.js attempt-outbox.js class-records.js learning-monthly.js question-bank-build.cjs question-bank-verify.cjs question-bank-audit.cjs scripts/publish-bank.cjs scripts/trial-bank-reconcile.cjs; do node --check "$f"; done
+      - name: No question bodies in the public repository
+        run: node tests/public-repo-guard.cjs
+      - run: node --test tests/unit.test.js tests/question-bank.test.cjs tests/question-catalog.test.cjs tests/firebase-target.test.cjs tests/history-cache.test.cjs tests/question-release.test.cjs tests/question-source.test.cjs tests/attempt-outbox.test.cjs tests/class-records.test.cjs tests/learning-monthly.test.cjs tests/trial-bank-reconcile.test.cjs tests/import-transaction.test.cjs tests/review-preview.test.cjs tests/review-grading.test.cjs
+      - run: node learning-migration.test.cjs
+  access-policy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - run: npm install --prefix "$RUNNER_TEMP/fixture-cli" --no-audit --no-fund firebase-tools@15.39.0
+      - name: Test the isolated access policy
+        run: |
+          cp firestore.math-practice.rules /tmp/mp-final-rules.rules
+          printf '%s\n' '{"firestore":{"rules":"mp-final-rules.rules"},"emulators":{"auth":{"host":"127.0.0.1","port":9298},"firestore":{"host":"127.0.0.1","port":8288},"ui":{"enabled":false}}}' > /tmp/mp-final-firebase.json
+          "$RUNNER_TEMP/fixture-cli/node_modules/.bin/firebase" emulators:exec --config /tmp/mp-final-firebase.json \
+            --only auth,firestore --project demo-mp-final \
+            "python3 '$GITHUB_WORKSPACE/tests/e2e/final-access.py' && python3 '$GITHUB_WORKSPACE/tests/e2e/account-access.py'"
+  accounts-e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install test tools outside the repository
+        run: |
+          npm install --prefix "$RUNNER_TEMP/tools" --no-audit --no-fund firebase-tools@15.39.0 firebase-admin@13 playwright@1.63.0 firebase@10.14.1
+          "$RUNNER_TEMP/tools/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Administrator, legacy clean-up and question release scripts (emulator)
+        env:
+          NODE_PATH: ${{ runner.temp }}/tools/node_modules
+        run: |
+          "$RUNNER_TEMP/tools/node_modules/.bin/firebase" emulators:exec --config firebase.json --only auth,firestore \
+            --project demo-math-practice "node tests/admin-scripts.e2e.cjs"
+      - name: Browser account flow on phone, tablet and PC (emulator)
+        env:
+          NODE_PATH: ${{ runner.temp }}/tools/node_modules
+          FIREBASE_COMPAT_DIR: ${{ runner.temp }}/tools/node_modules/firebase
+          E2E_OUT: ${{ runner.temp }}/e2e
+        run: |
+          "$RUNNER_TEMP/tools/node_modules/.bin/firebase" emulators:exec --config firebase.json --only auth,firestore \
+            --project demo-math-practice "node tests/e2e/accounts-browser.e2e.cjs"
+      - name: Weekly class event and 40-student load (emulator)
+        env:
+          NODE_PATH: ${{ runner.temp }}/tools/node_modules
+        run: |
+          "$RUNNER_TEMP/tools/node_modules/.bin/firebase" emulators:exec --config firebase.json --only auth,firestore \
+            --project demo-math-practice "node tests/weekly-emulator.cjs"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: accounts-e2e
+          path: ${{ runner.temp }}/e2e

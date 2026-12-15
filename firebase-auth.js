@@ -11,6 +11,50 @@
   let auth = null, db = null, currentUser = null;
   let resolveReady; const authReady=new Promise(resolve=>{resolveReady=resolve;});
 
+  let stopAccessWatch = () => {};
+  function watchAccess(user, profile, access, gate) {
+    stopAccessWatch();
+    let active = true;
+    const unwatch = [];
+    function revoke() {
+      if (!active || auth.currentUser?.uid !== user.uid) return;
+      stopAccessWatch();
+      window.mathPracticeProfile = null;
+      window.dispatchEvent(new Event("mathpractice-access-revoked"));
+    }
+    stopAccessWatch = () => {
+      active = false;
+      unwatch.forEach(stop=>stop());
+    };
+    unwatch.push(access.onSnapshot({includeMetadataChanges:true},snapshot=>{
+      const record = snapshot.data();
+      if (!snapshot.metadata.fromCache && (record?.status !== "approved" || record.role !== profile.role)) revoke();
+    },revoke));
+    if (profile.role !== "admin") unwatch.push(gate.onSnapshot({includeMetadataChanges:true},snapshot=>{
+      if (!snapshot.metadata.fromCache && snapshot.data()?.paused === true) revoke();
+    },revoke));
+  }
+
+  // A pending student keeps this screen open; the app starts by itself once the teacher approves.
+  // If the application is withdrawn by the teacher, the application form opens again.
+  let stopWaiting = () => {};
+  function waitForApproval(user, access, role) {
+    stopWaiting();
+    const unsubscribe = access.onSnapshot(snapshot => {
+      if (auth.currentUser?.uid !== user.uid) { stopWaiting(); return; }
+      if (snapshot.metadata.fromCache || snapshot.data()?.status === "pending") return;
+      stopWaiting();
+      verifyRoleAndEnter(role);
+    }, () => {});
+    stopWaiting = () => { unsubscribe(); stopWaiting = () => {}; };
+  }
+  function showWaiting(role, text) {
+    if (!dialog.open) openAuth(role);
+    errorBox.textContent = text;
+    errorBox.classList.remove("hidden");
+    errorBox.classList.add("is-waiting");
+  }
+
   function setStatus(message, good = false) {
     if (!status) return;
     status.textContent = message;
@@ -26,19 +70,23 @@
       "permission-denied": "Firestoreのアクセス権限がありません。管理者によるルール設定が必要です。"
     };
     errorBox.textContent = messages[error.code] || ("認証エラー：" + (error.message || error.code || "不明なエラー"));
-    errorBox.classList.remove("hidden");
+    errorBox.classList.remove("hidden", "is-waiting");
   }
   const googleButton=document.createElement("button");
-  googleButton.type="button";googleButton.textContent="Googleでログイン（教員・管理者）";googleButton.hidden=true;submit.after(googleButton);
+  googleButton.type="button";googleButton.textContent="Googleでログイン";googleButton.hidden=true;submit.after(googleButton);
+  let passwordAllowed = false;
   function openAuth(role) {
     googleButton.hidden=false;
+    googleButton.className="primary-button auth-submit";
+    for (const el of form.querySelectorAll("label,#auth-submit,#auth-signup,#auth-mode-label")) el.hidden = !passwordAllowed;
     requestedRole = role;
     mode = "login";
     form.reset();
     errorBox.textContent = "";
     errorBox.classList.add("hidden");
     document.getElementById("auth-role").textContent = role === "admin" ? "管理者ログイン" : role === "teacher" ? "教員ログイン" : "生徒ログイン";
-    document.getElementById("auth-signup").classList.toggle("hidden", role !== "student");
+    document.getElementById("auth-signup").classList.toggle("hidden", role !== "student" || !passwordAllowed);
+    for (const input of form.querySelectorAll("input")) input.required = passwordAllowed;
     modeLabel.textContent = "ログイン";
     submit.textContent = "ログイン";
     dialog.showModal();
@@ -52,12 +100,18 @@
   }
 
   try {
-    if (!config || !window.firebase) throw new Error("Firebase設定またはSDKが読み込まれていません。");
-    const app = firebase.apps.length ? firebase.app() : firebase.initializeApp(config);
+    const target = window.MathPracticeFirebaseTarget.select(config,location);
+    if (!window.firebase) throw new Error("Firebase SDKが読み込まれていません。");
+    const name = "math-practice";
+    const app = firebase.apps.find(candidate=>candidate.name===name) || firebase.initializeApp(target.config,name);
+    if (app.options.projectId !== target.config.projectId || app.options.appId !== target.config.appId ||
+        app.options.apiKey !== target.config.apiKey || app.options.authDomain !== target.config.authDomain) {
+      throw new Error("既存のFirebase接続が専用Webアプリと一致しません。");
+    }
     auth = firebase.auth(app);
     db = firebase.firestore(app);
-    // Local test environment only: Firebase emulators on this machine (never used on a public host).
-    if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).get("emulator") === "1") {
+    passwordAllowed = target.emulator;
+    if (target.emulator) {
       auth.useEmulator("http://127.0.0.1:9099");
       db.useEmulator("127.0.0.1", 8080);
     }
@@ -65,20 +119,14 @@
     setStatus("ログイン準備完了", true);
     auth.onAuthStateChanged(async user => {
       currentUser = user;
+      stopWaiting();
       resolveReady();
       document.getElementById("auth-logout").hidden=!user;
       window.mathPracticeUser = user;
+      window.mathPracticeProfile = null;
       document.getElementById("admin-mode-card").hidden=false;
-      if (!user) { setStatus("ログインしていません"); return; }
-      try {
-        const profile = await db.collection("users").doc(user.uid).get();
-        const role = profile.exists ? profile.data().role : "student";
-        window.mathPracticeProfile = profile.exists ? profile.data() : { role: "student" };
-        document.getElementById("admin-mode-card").hidden=false;
-        setStatus((role === "admin" ? "管理者" : role === "teacher" ? "教員" : "生徒") + "としてログイン中", true);
-      } catch (e) {
-        setStatus("ログイン済み・プロフィール取得待ち");
-      }
+      if (!user) { stopAccessWatch(); setStatus("ログインしていません"); return; }
+      setStatus("ログイン済み・利用モードを選択してください", true);
     });
   } catch (e) {
     setStatus("接続できません（お試しモード）");
@@ -98,23 +146,58 @@
   }, true);
 
   async function verifyRoleAndEnter(role) {
+    const user = auth.currentUser;
+    if (!user) return;
     try {
-      const snap = await db.collection("users").doc(currentUser.uid).get();
-      const actualRole = snap.exists ? snap.data().role : "student";
-      if(role==="student"&&!["teacher","admin"].includes(actualRole)&&currentUser.providerData.some(p=>p.providerId==="google.com")){await auth.signOut();if(!dialog.open)openAuth(role);showError(new Error("生徒はメール認証でログインしてください。"));return;}
-      if(role==="admin" && actualRole!=="admin"){alert("管理者権限が必要です。");return;}
-      if (role === "teacher" && !["teacher","admin"].includes(actualRole)) {
-        errorBox.textContent = role === "teacher"
-          ? "このアカウントには教員権限がありません。管理者に教員登録を依頼してください。"
-          : "教員アカウントでは生徒画面を利用できません。";
-        errorBox.classList.remove("hidden");
-        if (!dialog.open) { const message=errorBox.textContent; openAuth(role); errorBox.textContent=message; errorBox.classList.remove("hidden"); }
+      const provider = (await user.getIdTokenResult()).signInProvider;
+      if (user.isAnonymous || !["google.com","password"].includes(provider)) {
+        throw new Error("Googleまたはメールアカウントでログインしてください。");
+      }
+      const access = db.collection("mpAccess").doc(user.uid);
+      let snap = await access.get({source:"server"});
+      const studentSession = role === "student";
+      if (!snap.exists && studentSession) {
+        // Sign-in alone never grants access: the student submits name, class and number for review.
+        dialog.close();
+        const submitted = await window.MathPracticeAccount.apply(db, user);
+        if (!submitted || auth.currentUser?.uid !== user.uid) return;
+        snap = await access.get({source:"server"});
+      }
+      if (auth.currentUser?.uid !== user.uid) return;
+      const profile = snap.exists ? snap.data() : null;
+      if (profile?.status === "pending" && studentSession) {
+        showWaiting(role, "申請を受け付けました（" + profile.number + "番 " + profile.name + "）。先生が承認すると自動で始まります。この画面のままお待ちください。");
+        waitForApproval(user, access, role);
         return;
       }
-      window.dispatchEvent(new CustomEvent("mathpractice-authenticated", { detail: { user: currentUser, profile: snap.data() || { role: actualRole }, viewRole: role } }));
+      if (!profile || profile.status !== "approved") {
+        const messages = {
+          suspended: "利用停止中です。担当の先生に確認してください。",
+          graduated: "このアカウントは卒業・年度終了の扱いです。担当の先生に確認してください。",
+          pending: "利用申請を受け付けました。担当の先生の承認をお待ちください。"
+        };
+        const detail = profile?.classId ? "（申請内容："+profile.classId+" "+profile.number+"番）" : "";
+        throw new Error((messages[profile?.status] || (studentSession ? "利用承認をお待ちください。"
+          : "教員・管理者の権限は管理者が登録します。登録済みのGoogleアカウントでログインしてください。")) + detail);
+      }
+      // A teacher or administrator may open the student screen to try it; answers are not saved (preview).
+      const preview = studentSession && ["admin","teacher"].includes(profile.role);
+      const canEnter = role === "student" ? (profile.role === "student" || preview) && studentSession
+        : role === "teacher" ? ["admin","teacher"].includes(profile.role) : profile.role === "admin";
+      if (!canEnter) throw new Error("選択した画面の利用権限がありません。");
+      const gate = db.collection("mpSettings").doc("access");
+      if (profile.role !== "admin" && (await gate.get({source:"server"})).data()?.paused === true) {
+        throw new Error("現在は緊急停止中です。");
+      }
+      if (auth.currentUser?.uid !== user.uid) return;
+      watchAccess(user,profile,access,gate);
+      window.mathPracticeProfile = profile;
+      window.dispatchEvent(new CustomEvent("mathpractice-authenticated", {detail:{user,profile,viewRole:role,preview}}));
       dialog.close();
-
-    } catch (e) { showError(e); }
+    } catch (error) {
+      if (!dialog.open) openAuth(role);
+      showError(error);
+    }
   }
 
   googleButton.addEventListener("click",async()=>{
@@ -123,8 +206,6 @@
     try{
       const credential=await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());
       currentUser=credential.user;
-      const snap=await db.collection("users").doc(currentUser.uid).get({source:"server"});
-      if(!snap.exists||!["teacher","admin"].includes(snap.data().role)){await auth.signOut();throw new Error("教員権限がありません。管理者に登録を依頼してください。");}
       await verifyRoleAndEnter(requestedRole);
     }catch(e){showError(e);}finally{googleButton.disabled=submit.disabled=false;}
   });
@@ -141,11 +222,6 @@
       if (mode === "signup") {
         if (requestedRole !== "student") throw new Error("教員アカウントは管理者が登録してください。");
         credential = await auth.createUserWithEmailAndPassword(email, password);
-        await db.collection("users").doc(credential.user.uid).set({
-          uid: credential.user.uid, email, role: "student",
-          createdAt: firebase.firestore.FieldValue.serverTimestamp(),
-          app: "math-practice"
-        });
       } else {
         credential = await auth.signInWithEmailAndPassword(email, password);
       }
@@ -158,6 +234,9 @@
   document.getElementById("auth-signup").addEventListener("click", () => setMode(mode === "login" ? "signup" : "login"));
   document.getElementById("auth-close").addEventListener("click", () => dialog.close());
   document.getElementById("auth-logout")?.addEventListener("click", async () => {
+    // Unsent answers are sent first; if some remain the student decides (they stay on this device).
+    if (window.mathPracticeBeforeLogout && !(await window.mathPracticeBeforeLogout())) return;
+    window.MathPracticeHistoryCache?.clearAll();window.MathPracticeQuestionSource?.clear();
     if (auth) await auth.signOut();
     location.reload();
   });
