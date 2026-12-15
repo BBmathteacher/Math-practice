@@ -254,6 +254,11 @@ async function startFree(page) {
   await panel.locator('[data-f="chapter"]').selectOption("場合の数と確率");
   const boxes = panel.locator('[data-f="units"] input');
   await boxes.first().waitFor();
+  await panel.getByText(/^対象 [1-9]\d*問$/).waitFor();
+  await page.waitForFunction(() => {
+    const start = document.querySelector('#student-free-settings [data-f="start"]');
+    return start?.textContent === "演習開始" && Date.now()-Number(start.dataset.relabelled || 0)>=600;
+  });
   // One unit only, so the number of unit files fetched can be checked exactly.
   for (let i = 0, n = await boxes.count(); i < n; i++) await boxes.nth(i).setChecked(i === 0);
   await panel.locator('[data-f="start"]').click();
