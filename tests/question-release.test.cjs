@@ -141,3 +141,30 @@ test("the unit-bank path refuses count mismatches, damage, duplicates, originals
   assert.throws(() => fromUnitBank(original, { expect: 4, release: "r1" }), /Ineligible/);
   assert.throws(() => fromUnitBank({ manifest: { schemaVersion: 2, count: 0, units: [] }, files: {} }, { expect: 1, release: "r1" }), /differs/);
 });
+
+test("replacing one subject keeps the other subjects' unit files byte for byte and drops the old subject", async () => {
+  const { replaceSubject } = require("../scripts/replace-subject-release.cjs");
+  const { rows } = inventory([["数学Ⅱ", "m2-ch1", "式と証明", "式と計算", "整式の除法", 6],
+    ["数学A", "old-a", "場合の数と確率", "場合の数", "順列", 5]]);
+  const variants = rows.filter(q => q.kind === "類題");
+  const live = fromUnitBank(quantumUnitBank(variants), { expect: variants.length, release: "live-1" });
+  const m2Before = Object.entries(live.files).filter(([n, b]) => !n.startsWith("index/") && n !== "manifest.json" && b.includes("数学Ⅱ"));
+  const fresh = inventory([["数学A", "mA-v2-baai", "場合の数", "場合の数", "順列", 4],
+    ["数学A", "mA-v2-kakuritsu", "確率", "確率", "条件付き確率", 3]]).rows
+    .filter(q => q.kind === "類題").map(q => ({ ...q, id: "new-" + q.id, text: "新 " + q.text }));
+  const out = replaceSubject(live.files, quantumUnitBank(fresh), { subject: "数学A", expect: fresh.length, release: "live-2" });
+  const m2Count = variants.filter(q => q.subject === "数学Ⅱ").length;
+  assert.equal(out.report.released, m2Count + fresh.length);
+  assert.equal(out.report.removed, variants.length - m2Count);
+  assert.deepEqual(out.report.kept, { "数学Ⅱ": m2Count });
+  assert.deepEqual(out.report.newMaterials.sort(), ["mA-v2-baai", "mA-v2-kakuritsu"]);
+  for (const [name, body] of m2Before) assert.equal(out.files[name], body); // same file → nothing rewritten
+  const checked = await verify(out.files, { expect: out.report.released });
+  assert.equal(checked.ok, true, JSON.stringify(checked.problems));
+  assert.equal(checked.subjects["数学A"].questions, fresh.length);
+  assert.ok(!Object.values(out.files).some(b => b.includes("old-a")), "old 数学A units are not in the new release");
+  const clash = fresh.map(q => ({ ...q, id: variants.find(v => v.subject === "数学Ⅱ").id }));
+  assert.throws(() => replaceSubject(live.files, quantumUnitBank(clash.slice(0, 1)), { subject: "数学A", expect: 1, release: "x" }), /already used/);
+  const wrongSubject = fresh.map(q => ({ ...q, subject: "数学Ⅰ" }));
+  assert.throws(() => replaceSubject(live.files, quantumUnitBank(wrongSubject), { subject: "数学A", expect: fresh.length, release: "x" }), /another subject/);
+});

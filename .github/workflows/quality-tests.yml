@@ -12,7 +12,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - run: for f in app.js firebase-auth.js firebase-target.js account-admin.js history-cache.js question-source.js attempt-outbox.js class-records.js learning-monthly.js question-bank-build.cjs question-bank-verify.cjs question-bank-audit.cjs scripts/publish-bank.cjs scripts/trial-bank-reconcile.cjs; do node --check "$f"; done
+      - run: for f in app.js firebase-auth.js firebase-target.js account-admin.js history-cache.js question-source.js attempt-outbox.js class-records.js learning-monthly.js question-bank-build.cjs question-bank-verify.cjs question-bank-audit.cjs scripts/publish-bank.cjs scripts/replace-subject-release.cjs scripts/trial-bank-reconcile.cjs; do node --check "$f"; done
       - name: No question bodies in the public repository
         run: node tests/public-repo-guard.cjs
       - run: node --test tests/unit.test.js tests/question-bank.test.cjs tests/question-catalog.test.cjs tests/firebase-target.test.cjs tests/history-cache.test.cjs tests/question-release.test.cjs tests/question-source.test.cjs tests/attempt-outbox.test.cjs tests/class-records.test.cjs tests/learning-monthly.test.cjs tests/trial-bank-reconcile.test.cjs tests/import-transaction.test.cjs tests/review-preview.test.cjs tests/review-grading.test.cjs

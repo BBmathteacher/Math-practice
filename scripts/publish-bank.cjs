@@ -162,4 +162,6 @@ async function main() {
   console.log("Published release " + check.release + " (" + check.total + " questions). Previous: " + (current?.release || "none"));
 }
 
-main().catch(error => { console.error(error.message); process.exitCode = 1; });
+if (require.main === module) main().catch(error => { console.error(error.message); process.exitCode = 1; });
+
+module.exports = {loadRelease, releaseMaterials};
