@@ -120,6 +120,11 @@ const ok = (label, cond, detail) => { results.push(label); assert.ok(cond, label
   const m1 = (await db.collection("mathPracticeMaterials").doc("m1").get()).data(), m2 = (await db.collection("mathPracticeMaterials").doc("m2").get()).data();
   ok("an existing material is left unchanged", m1.title === "既存の教材" && m1.published === true && m1.dailyChallenge.enabled === true);
   ok("a missing material is created unpublished", m2.title === "c（数学Ⅱ）" && m2.subject === "数学Ⅱ" && m2.chapter === "c" && m2.published === false);
+  const diag = run("diagnose-delivery.cjs", "--project", PROJECT);
+  const report = diag.code === 0 ? JSON.parse(diag.out) : {problems: [], materials: []};
+  ok("diagnosis is read-only and finds the unpublished material", diag.code === 0
+    && report.materials.find(m => m.id === "m1")?.studentsSee === true && report.materials.find(m => m.id === "m2")?.studentsSee === false
+    && report.problems.some(p => p.includes("非公開") && p.includes("m2")) && !report.problems.some(p => p.includes("m1")), report.problems);
   const conflict = release("r1", [["数学A", "m1", "c", "s", "u9", 1]], "r1-other");
   ok("reusing a version for different content refused", publish(conflict, "--apply").code === 1 && (await live()).release === "r2");
   ok("rollback dry run keeps r2", run("publish-bank.cjs", "--project", PROJECT, "--rollback", "r1").code === 0 && (await live()).release === "r2");

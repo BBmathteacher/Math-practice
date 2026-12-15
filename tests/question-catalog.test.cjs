@@ -87,7 +87,7 @@ test("a new root removes withdrawn metadata even if a previous immutable shard i
   await old.questions(["q"]);
   f.files.set("/manifest.json",JSON.stringify({schemaVersion:3,subjects:[]}));
   const current=create(base,f.options);
-  await assert.rejects(current.load("数学A","m"),/Subject unavailable/);
+  await assert.rejects(current.load("数学A","m"),{code:"missing-catalog-scope"});
   await assert.rejects(current.questions(["q"]),/Question unavailable/);
   assert.equal(f.requests.at(-1),"/manifest.json");
 });
@@ -109,4 +109,35 @@ test("retries bypass browser-cached errors for both metadata and the question un
   await reader.load("数学A","m");
   await assert.rejects(reader.questions(["q"]),/Question unit unavailable/);
   assert.equal((await reader.questions(["q"]))[0].id,"q");
+});
+
+// Production 2026-12-15: material documents and the release may spell a subject differently (数学2 / 数学II /
+// 数学Ⅱ), or a material document may name another subject. The material must still load, never silently 0.
+function subjectFixture(releaseSubject) {
+  const files=new Map(), requests=[];
+  const page=value=>{const body=JSON.stringify(value),sha256=hash(body);files.set("/index/"+sha256+".json",body);return sha256;};
+  const row={id:"q2",originalId:null,kind:"演習",subject:releaseSubject,materialId:"m2",chapter:"式と証明",section:"式と計算",
+    subunit:"整式の除法",published:true,text:"合成問題",choices:["1","2","3","4"],answer:0};
+  const body=JSON.stringify([row]), digest=hash(body);
+  files.set("/"+digest+".json",body);
+  const m=page({schemaVersion:2,count:1,units:[{key:[releaseSubject,"m2","式と証明","式と計算","整式の除法"],file:digest+".json",
+    sha256:digest,count:1,items:[["q2",null,null,"演習"]]}]});
+  const s=page({subject:releaseSubject,materials:[{id:"m2",sha256:m}]});
+  const a=page({subject:"数学A",materials:[]});
+  files.set("/manifest.json",JSON.stringify({schemaVersion:3,subjects:[{id:"数学A",sha256:a},{id:releaseSubject,sha256:s}]}));
+  return {subtle:webcrypto.subtle,fetcher:async url=>{requests.push(url.pathname);
+    return new Response(files.get(url.pathname),{status:files.has(url.pathname)?200:404});}};
+}
+test("a material loads whatever spelling of the subject the document and the release use",async()=>{
+  const {create,normalizeSubject}=require("../question-catalog.js");
+  for (const [release, asked] of [["数学2","数学Ⅱ"],["数学II","数学Ⅱ"],["数学Ⅱ","数学2"],["数学Ⅱ","数学II"],["数学Ⅱ","数学A"],["数学２","数学Ⅱ"]]) {
+    const reader=create(base,subjectFixture(release));
+    const rows=await reader.load(asked,"m2");
+    assert.equal(rows.length,1,release+" / "+asked);
+    assert.equal((await reader.questions(["q2"]))[0].text,"合成問題");
+  }
+  await assert.rejects(create(base,subjectFixture("数学Ⅱ")).load("数学Ⅱ","absent"),{code:"missing-catalog-scope"});
+  assert.equal(normalizeSubject("数学II"),"数学Ⅱ");
+  assert.equal(normalizeSubject("数学Ⅱ"),"数学Ⅱ");
+  assert.equal(normalizeSubject("数学A"),"数学A");
 });

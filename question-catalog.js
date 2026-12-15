@@ -89,6 +89,13 @@
     return {version:3,subjects:[...subjects.keys()],materials,material};
   }
 
+  // Subject names as written in material documents and in releases (数学2, 数学II, 数学Ⅱ, 数学２ …).
+  function normalizeSubject(value) {
+    return String(value || "").normalize("NFKC").replace(/\s+/g, "")
+      .replace(/^数学(III|3)(?![A-Za-z0-9])/i, "数学Ⅲ").replace(/^数学(II|2)(?![A-Za-z0-9])/i, "数学Ⅱ")
+      .replace(/^数学(I|1)(?![A-Za-z0-9])/i, "数学Ⅰ").replace(/^数学([ABC])(?![A-Za-z0-9])/i, (_, x) => "数学" + x.toUpperCase());
+  }
+
   function create(base, options) {
     let catalog, opening;
     const loaded = new Map(), pending = new Map(), owners = new Map();
@@ -105,9 +112,20 @@
       return opening;
     }
 
+    // The release's own subject for a material: the same name, the same name written differently, or, when the
+    // material document names another subject, the subject whose page lists the material (IDs are unique).
+    async function resolveSubject(subject, id) {
+      const has = async s => (await catalog.materials(s)).includes(id);
+      const wanted = normalizeSubject(subject);
+      const ordered = [...catalog.subjects].sort((a, b) =>
+        (b === subject) - (a === subject) || (normalizeSubject(b) === wanted) - (normalizeSubject(a) === wanted));
+      for (const s of ordered) if (await has(s)) return s;
+      throw missingScope("Material unavailable");
+    }
     async function load(subject, id) {
       await initialize();
       if (catalog.version !== 3) return [];
+      subject = await resolveSubject(subject, id);
       const scope = key(subject,id);
       if (loaded.has(scope)) return loaded.get(scope).questions;
       if (!pending.has(scope)) {
@@ -141,6 +159,6 @@
       get hierarchical() { return catalog?.version === 3; }};
   }
 
-  root.MathPracticeQuestionCatalog = {open,create};
-  if (typeof module !== "undefined") module.exports = {open,create};
+  root.MathPracticeQuestionCatalog = {open,create,normalizeSubject};
+  if (typeof module !== "undefined") module.exports = {open,create,normalizeSubject};
 })(typeof window !== "undefined" ? window : globalThis);

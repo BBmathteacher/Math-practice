@@ -23,6 +23,7 @@ function check(label, ok, detail) {
 
 // ---- Synthetic approved release, published with the real trusted-environment script ----
 const MATERIAL = "e2e-math-a";
+const MATH2 = "e2e-math-ii";
 const {buildRelease, writeRelease} = require("../../question-bank-build.cjs");
 const {approval} = require("../fixtures/synthetic-bank.cjs");
 function publishBank() {
@@ -39,6 +40,13 @@ function publishBank() {
       ledger.push(approval(row));
     }
   }
+  const standalone = {id:"e2e-math-ii-standalone",originalId:null,kind:"演習",subject:"数学Ⅱ",
+    materialId:MATH2,chapter:"式と証明",section:"式と計算",subunit:"整式の除法",mathFormat:"texlite1",
+    text:"合成問題：$x^2$ を $x$ で割りなさい。",choices:["$x$","$x^2$","1","0"],answer:0,
+    explanation:String.raw`合成解説：$x^2 = x \times x$ です。`,published:false};
+  rows.push(standalone);
+  ledger.push(approval(standalone));
+  units.push([standalone.subject,MATH2,standalone.chapter,standalone.section,standalone.subunit]);
   // Not approved: must never reach the browser.
   const held = {...rows[0], id: "e2e-held", text: "未承認の合成問題", choices: ["7", "8", "9", "10"]};
   rows.push(held);
@@ -246,6 +254,11 @@ async function startFree(page) {
   await panel.locator('[data-f="chapter"]').selectOption("場合の数と確率");
   const boxes = panel.locator('[data-f="units"] input');
   await boxes.first().waitFor();
+  await panel.getByText(/^対象 [1-9]\d*問$/).waitFor();
+  await page.waitForFunction(() => {
+    const start = document.querySelector('#student-free-settings [data-f="start"]');
+    return start?.textContent === "演習開始" && Date.now()-Number(start.dataset.relabelled || 0)>=600;
+  });
   // One unit only, so the number of unit files fetched can be checked exactly.
   for (let i = 0, n = await boxes.count(); i < n; i++) await boxes.nth(i).setChecked(i === 0);
   await panel.locator('[data-f="start"]').click();
@@ -335,6 +348,7 @@ async function run(browser, name, viewport, classId) {
   await t.page.locator("#teacher-home-view .material-card:has(h3:text-is('ウィークリーチャレンジ')) button").click();
   const weeklyPreview = t.page.locator("dialog.weekly-setup");
   await weeklyPreview.locator("[data-unit] option").first().waitFor({state:"attached"});
+  await weeklyPreview.locator("[data-subject]").selectOption("数学A");
   await weeklyPreview.locator("[data-class]").selectOption(classId);
   await weeklyPreview.locator("[data-add]").click();
   await weeklyPreview.locator("[data-preview]").click();
@@ -456,6 +470,8 @@ async function run(browser, name, viewport, classId) {
     const lateResult = await late.page.locator("dialog.set-result").textContent();
     check("phone: 5min Review stops at five minutes and shows the result", /5分経過/.test(lateResult) && /0 \/ 1 問正解/.test(lateResult)
       && await visible(late.page, "student-view"), lateResult);
+    await late.page.locator("dialog.set-result button").click();
+    await late.page.waitForFunction(() => /すべて保存済み/.test(document.getElementById("save-status").textContent), null, {timeout: 20000});
     await late.context.close();
   }
 
@@ -627,6 +643,28 @@ async function run(browser, name, viewport, classId) {
   await s.page.waitForFunction(t => document.getElementById("total-correct").textContent === t, totalBefore, {timeout: 10000}).catch(() => {});
   check(`${name}: history restored after reload`, (await s.page.locator("#total-correct").textContent()) === totalBefore,
     [totalBefore, await s.page.locator("#total-correct").textContent()]);
+  await t.page.locator('[data-tab="materials"]').click();
+  await t.page.locator('#teacher-materials [data-subject="数学Ⅱ"]').click();
+  await t.page.locator("#teacher-materials summary").filter({hasText:"整式の除法"}).filter({hasText:"1問"}).waitFor({state:"attached"});
+  check(`${name}: teacher catalog counts delivered standalone questions`,true);
+
+  const freePanel=s.page.locator("#student-free-settings");
+  if (await freePanel.isHidden()) await s.page.locator(".student-mode:has(h3:text-is('フリー演習')) button").click();
+  await freePanel.locator('[data-f="subject"]').selectOption("数学Ⅱ");
+  await freePanel.locator('[data-f="chapter"]').selectOption("式と証明");
+  await freePanel.getByText("対象 1問",{exact:true}).waitFor();
+  await freePanel.locator('[data-f="start"]').click();
+  await s.page.waitForSelector("#practice-view:not(.hidden) .choice-button");
+  await s.page.click(".choice-button[data-choice='0']");
+  await s.page.click("#check-answer");
+  await s.page.locator("#answer-status").getByText("正解！",{exact:true}).waitFor();
+  check(`${name}: Math II standalone question is selectable, graded and explained`,
+    /合成解説/.test(await s.page.locator("#answer-feedback").textContent()));
+  await s.page.click("#next-question");
+  // The Math II answer is sent on returning home; logging out with an unsent answer asks first (by design).
+  await s.page.waitForSelector("#student-view:not(.hidden)");
+  await s.page.waitForFunction(() => /すべて保存済み/.test(document.getElementById("save-status").textContent), null, {timeout: 20000});
+
   if (name !== "pc") {
     await s.page.click("#auth-logout");
     await s.page.waitForLoadState("load");
@@ -645,11 +683,13 @@ async function run(browser, name, viewport, classId) {
   const viewports = {pc: {width: 1366, height: 900}, tablet: {width: 820, height: 1180}, phone: {width: 390, height: 844}};
   await seed(`mathPracticeMaterials/${MATERIAL}`, {title: "E2E 場合の数と確率", unit: "数学A", subject: "数学A", chapter: "場合の数と確率", published: true,
     dailyChallenge: {enabled: true, units: ["場合の数"]}, unitTest: {enabled: true, units: ["場合の数", "確率の基本性質"], n: 5}});
+  // Legacy spelling on the material document (数学2) while the release says 数学Ⅱ: production 2026-12-15.
+  await seed(`mathPracticeMaterials/${MATH2}`,{title:"式と証明（数学Ⅱ）",unit:"数学2",subject:"数学2",chapter:"式と証明",published:true});
   await seed("mpSettings/weeklyRelease",{enabled:true});
   const published = publishBank();
-  check("release published through the trusted-environment script", published.published && published.count === 12, published);
+  check("release published through the trusted-environment script", published.published && published.count === 13, published);
   const stored = await (await fetch(`${FS}/mpUnits?pageSize=50`, {headers: {Authorization: "Bearer owner"}})).json();
-  check("stored unit files hold only approved questions", (stored.documents || []).length === 2 &&
+  check("stored unit files hold only approved questions", (stored.documents || []).length === 3 &&
     stored.documents.every(d => !d.fields.body.stringValue.includes("e2e-held")));
   const runs = {};
   for (const [name, viewport] of Object.entries(viewports)) runs[name] = await run(browser, name, viewport, "2026-e2e-" + name);
