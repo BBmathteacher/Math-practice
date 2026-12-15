@@ -15,6 +15,13 @@
 //        The previous values are saved first to NEW_RELEASE_DIR.materials-before.json.
 //      Undo: --restore-materials NEW_RELEASE_DIR.materials-before.json [--apply]; and publish-bank.cjs --rollback.
 //
+// Adding to a subject (its live questions stay, new ones join the same units):
+//   0) node scripts/replace-subject-release.cjs --project pc-challenge-7245a --dump-subject 数学Ⅱ --out LIVE.json
+//      → the live questions of that subject ({id, originalId, chapter, subunit, text}) for the generator's
+//        duplicate check. Local file only: never commit it.
+//   1') the same as 1) with --append: every live unit is kept; the unit bank's questions are added to the units
+//        with the same key (or as new units). No material switch is needed when the materials are already published.
+//
 // Nothing is deleted: the replaced subject's unit files stay in mpUnits, so learning records keep their
 // question IDs and a rollback restores the previous release exactly.
 const fs = require("node:fs");
@@ -65,6 +72,48 @@ function replaceSubject(current, bank, {subject, expect, release}) {
     units: freshUnits.map(u => ({key: u.key, count: u.count}))}};
 }
 
+function questionsOf(files, units) {
+  return units.flatMap(u => JSON.parse(files[u.file]));
+}
+
+// Pure: live release + unit bank → release where the subject keeps every live question and gains the bank's.
+function appendSubject(current, bank, {subject, expect, release}) {
+  if (!subject) throw Error("--subject is required");
+  const {units} = unitsOf(current);
+  const liveUnits = units.filter(u => same(u.key[0], subject));
+  const liveCount = liveUnits.reduce((n, u) => n + u.count, 0);
+  const fresh = fromUnitBank(bank, {expect, release}); // the bank alone: hashes, counts, kinds, duplicates
+  const freshUnits = unitsOf(fresh.files).units;
+  for (const unit of freshUnits) if (!same(unit.key[0], subject)) throw Error("The unit bank contains another subject: " + unit.key[0]);
+  const byKey = new Map();
+  for (const [unitsHere, filesHere] of [[liveUnits, current], [freshUnits, fresh.files]]) {
+    for (const u of unitsHere) {
+      const k = JSON.stringify(u.key);
+      if (!byKey.has(k)) byKey.set(k, {key: u.key, questions: []});
+      byKey.get(k).questions.push(...JSON.parse(filesHere[u.file]));
+    }
+  }
+  const merged = {files: {}, units: []};
+  for (const {key, questions} of byKey.values()) {
+    questions.sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+    const body = JSON.stringify(questions);
+    const sha = require("node:crypto").createHash("sha256").update(body).digest("hex");
+    merged.files[sha + ".json"] = body;
+    merged.units.push({key, file: sha + ".json", sha256: sha, count: questions.length,
+      items: questions.map(q => [q.id, q.originalId ?? null, q.problemNumber ?? null, q.kind])});
+  }
+  const total = liveCount + expect;
+  const out = replaceSubject(current, {manifest: {schemaVersion: 2, count: total, units: merged.units}, files: merged.files},
+    {subject, expect: total, release});
+  const liveIds = new Set(questionsOf(current, liveUnits).map(q => q.id));
+  const mergedIds = new Set(merged.units.flatMap(u => u.items.map(i => i[0])));
+  const lost = [...liveIds].filter(id => !mergedIds.has(id));
+  if (lost.length) throw Error("Live questions would be dropped: " + lost.slice(0, 3).join(", "));
+  return {...out, report: {...out.report, source: "append-subject", mode: "append", added: expect, removed: 0,
+    removedUnits: 0, previousSubjectCount: liveCount, subjectCount: total, newMaterials: [],
+    materials: [...new Set(merged.units.map(u => u.key[1]))]}};
+}
+
 function readBank(dir) {
   const files = {};
   for (const name of fs.readdirSync(dir)) if (name !== "manifest.json" && name.endsWith(".json")) files[name] = fs.readFileSync(path.join(dir, name), "utf8");
@@ -73,6 +122,7 @@ function readBank(dir) {
 
 async function switchMaterials(db, FieldValue, {subject, report, apply, before}) {
   const snap = await db.collection("mathPracticeMaterials").get();
+  if (report.mode === "append" || !report.newMaterials?.length) throw Error("This report adds questions to published materials; there is nothing to switch.");
   const target = new Set(report.newMaterials);
   const rows = snap.docs.map(d => ({id: d.id, subject: d.get("subject") || d.get("unit"), published: d.get("published") === true}));
   const missing = [...target].filter(id => !rows.some(r => r.id === id));
@@ -110,6 +160,19 @@ async function main() {
       before: opt.report.replace(/\.report\.json$/, "") + ".materials-before.json"});
     return;
   }
+  if (opt["dump-subject"]) {
+    if (!opt.out) throw Error("--out is required");
+    const {loadRelease} = require("./publish-bank.cjs");
+    const live = (await db.collection("mpCatalog").doc("current").get()).data();
+    if (!live?.body) throw Error("No live release (mpCatalog/current).");
+    const current = await loadRelease(db, live.body);
+    const units = unitsOf(current).units.filter(u => same(u.key[0], opt["dump-subject"]));
+    const rows = questionsOf(current, units).map(q => ({id: q.id, originalId: q.originalId ?? null, subject: q.subject,
+      chapter: q.chapter, subunit: q.subunit, text: q.text}));
+    fs.writeFileSync(opt.out, JSON.stringify(rows));
+    console.log(JSON.stringify({release: live.release, subject: opt["dump-subject"], questions: rows.length, out: opt.out}));
+    return;
+  }
   for (const k of ["subject", "unit-bank", "expect", "release", "out"]) if (!opt[k]) throw Error("--" + k + " is required");
   const {loadRelease} = require("./publish-bank.cjs");
   const live = (await db.collection("mpCatalog").doc("current").get()).data();
@@ -117,15 +180,16 @@ async function main() {
   const current = await loadRelease(db, live.body);
   const liveCheck = await verify(current);
   if (!liveCheck.ok) throw Error("The live release does not verify: " + liveCheck.problems.join("; "));
-  const result = replaceSubject(current, readBank(opt["unit-bank"]), {subject: opt.subject, expect: Number(opt.expect), release: opt.release});
+  const build = opt.append ? appendSubject : replaceSubject;
+  const result = build(current, readBank(opt["unit-bank"]), {subject: opt.subject, expect: Number(opt.expect), release: opt.release});
   const check = await verify(result.files, {expect: result.report.released});
   if (!check.ok) throw Error("New release failed verification: " + check.problems.join("; "));
   writeRelease(result, opt.out);
   fs.writeFileSync(opt.out + ".report.json", JSON.stringify(result.report, null, 2));
   console.log(JSON.stringify({emulator, live: {release: live.release, subjects: liveCheck.subjects},
-    next: {release: opt.release, subjects: check.subjects}, removed: result.report.removed, kept: result.report.kept}, null, 2));
+    next: {release: opt.release, subjects: check.subjects}, mode: opt.append ? "append" : "replace", added: result.report.added, removed: result.report.removed, kept: result.report.kept}, null, 2));
 }
 
 if (require.main === module) main().catch(error => { console.error(error.message); process.exitCode = 1; });
 
-module.exports = {replaceSubject, readBank};
+module.exports = {replaceSubject, appendSubject, readBank};

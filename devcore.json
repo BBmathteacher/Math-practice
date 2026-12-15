@@ -5,7 +5,7 @@
   "version": "2.0.0-rc（開発版・専用Firebase）",
   "stage": "検証待ち",
   "publicUrl": "https://bbmathteacher.github.io/Math-practice/",
-  "updatedAt": "2026-12-15T23:00:00+09:00",
+  "updatedAt": "2026-12-15",
   "features": [
     {
       "id": "auth-roles",
@@ -333,7 +333,7 @@
       "implemented": true,
       "verified": true,
       "released": false,
-      "evidence": "2026-12-15 エミュレータで差し替え・公開・教材切替・ロールバックを確認、ブラウザー15/15、node --test 69/69。本番は管理者承認待ち。docs/subject-replacement-2026-12-16.md"
+      "evidence": "2026-12-15 エミュレータで差し替え・公開・教材切替・ロールバックを確認、ブラウザー15/15、node --test 69/69。本番は管理者承認待ち。docs/subject-replacement-2026-12-16.md 2026-12-15 数学Ⅱ追加（--append）と旧教材削除（prune-old-materials.cjs）をエミュレータで確認、ブラウザー15/15。本番は未実施。"
     }
   ],
   "tasks": [

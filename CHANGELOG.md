@@ -1,6 +1,8 @@
 # CHANGELOG — Math Practice
 
 ## Unreleased
+- 科目への問題追加（replace-subject-release.cjs --append、既存問題は残し同じ単元に合流）と、配信中の問題の読み出し（--dump-subject、重複除外用）。
+- 旧教材の削除（scripts/prune-old-materials.cjs）：公開中の版が使わない単元・目録・旧版と、以前に配信した非公開教材・旧問題を、予行・件数確認・バックアップのうえ削除。学習記録・利用者・クラス・教員の下書き教材は対象外。
 - 1科目の教材を差し替える公開手順（scripts/replace-subject-release.cjs）。他科目の単元ファイルは公開中の版から同一のまま引き継ぎ、旧教材は削除しない。教材の公開切替と復元。数学Aの章を「場合の数」「確率」に分割。
 - 10分チャレンジをフリー演習の範囲選択・出題・保存で実装。Weeklyは結果の信頼性確認まで本番UIとFirestoreの既定設定で保留。
 - Weeklyを既存の配信・フリー演習・Firestoreで実行する学習イベントへ変更。日付・生徒ごとの抽選、選択肢の並べ替え、Rulesの日次参加制限、教員の参加状況を追加。
