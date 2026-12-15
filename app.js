@@ -714,7 +714,8 @@
     "3次式の展開と因数分解","二項定理","整式の除法","分数式","恒等式","等式の証明","不等式の証明","相加平均と相乗平均",
     "複素数","二次方程式の解と判別式","解と係数の関係","剰余の定理と因数定理","高次方程式"];
   const lessonRank=u=>{const i=lessonOrder.indexOf(u);return i<0?lessonOrder.length:i;};
-  const normalizeSubject=s=>String(s||"").replace(/数学[1１I]/g,"数学Ⅰ").replace(/数学[2２]/g,"数学Ⅱ").replace(/数学[3３]/g,"数学Ⅲ").replace(/数学Ａ/g,"数学A").replace(/数学Ｂ/g,"数学B").replace(/数学Ｃ/g,"数学C");
+  // One spelling per subject (数学2 / 数学II / 数学Ⅱ / 数学２ → 数学Ⅱ), the same rule as the catalog reader.
+  const normalizeSubject=s=>window.MathPracticeQuestionCatalog.normalizeSubject(s);
   // Catalog pages hold no question bodies and are cached on the device by content hash, so they are
   // prefetched once the student view is shown; the student does not need an extra 「単元目録を取得」 step.
   let prefetching = null;

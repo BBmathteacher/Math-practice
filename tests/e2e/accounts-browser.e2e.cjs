@@ -470,6 +470,8 @@ async function run(browser, name, viewport, classId) {
     const lateResult = await late.page.locator("dialog.set-result").textContent();
     check("phone: 5min Review stops at five minutes and shows the result", /5分経過/.test(lateResult) && /0 \/ 1 問正解/.test(lateResult)
       && await visible(late.page, "student-view"), lateResult);
+    await late.page.locator("dialog.set-result button").click();
+    await late.page.waitForFunction(() => /すべて保存済み/.test(document.getElementById("save-status").textContent), null, {timeout: 20000});
     await late.context.close();
   }
 
@@ -659,6 +661,9 @@ async function run(browser, name, viewport, classId) {
   check(`${name}: Math II standalone question is selectable, graded and explained`,
     /合成解説/.test(await s.page.locator("#answer-feedback").textContent()));
   await s.page.click("#next-question");
+  // The Math II answer is sent on returning home; logging out with an unsent answer asks first (by design).
+  await s.page.waitForSelector("#student-view:not(.hidden)");
+  await s.page.waitForFunction(() => /すべて保存済み/.test(document.getElementById("save-status").textContent), null, {timeout: 20000});
 
   if (name !== "pc") {
     await s.page.click("#auth-logout");
@@ -678,7 +683,8 @@ async function run(browser, name, viewport, classId) {
   const viewports = {pc: {width: 1366, height: 900}, tablet: {width: 820, height: 1180}, phone: {width: 390, height: 844}};
   await seed(`mathPracticeMaterials/${MATERIAL}`, {title: "E2E 場合の数と確率", unit: "数学A", subject: "数学A", chapter: "場合の数と確率", published: true,
     dailyChallenge: {enabled: true, units: ["場合の数"]}, unitTest: {enabled: true, units: ["場合の数", "確率の基本性質"], n: 5}});
-  await seed(`mathPracticeMaterials/${MATH2}`,{title:"式と証明（数学Ⅱ）",unit:"数学Ⅱ",subject:"数学Ⅱ",chapter:"式と証明",published:true});
+  // Legacy spelling on the material document (数学2) while the release says 数学Ⅱ: production 2026-12-15.
+  await seed(`mathPracticeMaterials/${MATH2}`,{title:"式と証明（数学Ⅱ）",unit:"数学2",subject:"数学2",chapter:"式と証明",published:true});
   await seed("mpSettings/weeklyRelease",{enabled:true});
   const published = publishBank();
   check("release published through the trusted-environment script", published.published && published.count === 13, published);
