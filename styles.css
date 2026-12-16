@@ -260,3 +260,6 @@ body:has(#auth-logout[hidden]) .topbar:has(#auth-logout){display:none!important}
 .weekly-setup textarea { display: block; width: 100%; min-height: 4rem; }
 .weekly-setup fieldset { margin-block: .75rem; min-width: 0; }
 .weekly-setup fieldset input[inputmode="decimal"] { width: 8ch; margin: .2rem; }
+
+/* Teacher workspace: delivery first, roster last. */
+.teacher-work-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.4fr);gap:16px;align-items:start}.teacher-work-column{min-width:0;display:grid;gap:12px;align-content:start}.teacher-work-column .section-heading{margin:0}.teacher-work-column .material-card{min-height:0;padding:16px}.teacher-work-column #account-panel{min-width:0;overflow-wrap:anywhere}.teacher-work-column #account-panel input,.teacher-work-column #account-panel select{max-width:100%}@media(max-width:1000px){.teacher-work-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#teacher-roster-column{grid-column:1/-1}}@media(max-width:600px){.teacher-work-grid{grid-template-columns:minmax(0,1fr)}}
