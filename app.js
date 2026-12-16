@@ -129,7 +129,7 @@
   // Weekly challenge destinations: the teacher's own classes, or every active class for an administrator.
   async function weeklyClasses() {
     const classes = cloud().collection("mpClasses");
-    if (cloudRole === "admin") {
+    if (window.mathPracticeProfile?.role === "admin" || cloudRole === "admin") {
       const snap = await classes.where("active", "==", true).limit(100).get();
       return snap.docs.map(d => ({id: d.id, name: d.get("name") || d.id}));
     }
@@ -1287,7 +1287,7 @@
 
   function configureWeekly(body,pool,classes,live) {
     body.innerHTML='<div class="weekly-fields"><label>科目 <select data-subject></select></label><label>章 <select data-chapter></select></label>'+
-      '<label>節・単元 <select data-unit></select></label><label>正式クラス <select data-class></select></label>'+
+      '<label>節・単元 <select data-unit></select></label><label>授業集団（状況確認） <select data-class></select></label><fieldset data-destinations style="grid-column:1/-1"><legend>配信先の授業集団（複数選択可）</legend></fieldset><fieldset data-units style="grid-column:1/-1"><legend>出題範囲（複数選択可）</legend></fieldset>'+
       '<label>出題数 <select data-count><option>10</option><option>30</option><option>50</option></select></label>'+
       '<label>制限時間（分） <input type="number" min="1" max="180" value="10" data-min></label>'+
       '<label>回答ロック（秒） <select data-lock><option>5</option><option>10</option></select></label>'+
@@ -1301,9 +1301,9 @@
     const options=(select,items)=>select.replaceChildren(...items.map(([value,label])=>new Option(label,value)));
     const keys=[...new Set(pool.map(weekly.scope))].map(value=>({value,parts:JSON.parse(value)}));
     const subject=find("subject"), chapter=find("chapter"), unit=find("unit");
-    const updateUnits=()=>options(unit,keys.filter(k=>k.parts[0]===subject.value&&k.parts[2]===chapter.value)
+    const updateUnits=()=>{options(unit,keys.filter(k=>k.parts[0]===subject.value&&k.parts[2]===chapter.value)
       .sort((a,b)=>lessonRank(a.parts[4])-lessonRank(b.parts[4]))
-      .map(k=>[k.value,[data.materials.find(m=>m.id===k.parts[1])?.title,k.parts[3],k.parts[4]].filter(Boolean).join(" / ")]));
+      .map(k=>[k.value,[data.materials.find(m=>m.id===k.parts[1])?.title,k.parts[3],k.parts[4]].filter(Boolean).join(" / ")])); const box=find("units");box.querySelectorAll("label").forEach(e=>e.remove());for(const o of unit.options){const label=document.createElement("label"),cb=document.createElement("input");cb.type="checkbox";cb.checked=ranges.has(o.value);cb.onchange=()=>{if(cb.checked)ranges.add(o.value);else ranges.delete(o.value);showRanges();};label.style.display="block";label.append(cb," "+o.textContent);box.append(label);}};
     const updateChapters=()=>{
       options(chapter,[...new Set(keys.filter(k=>k.parts[0]===subject.value).map(k=>k.parts[2]))].map(v=>[v,v]));
       updateUnits();
@@ -1312,7 +1312,7 @@
     if([...subject.options].some(o=>o.value==="数学Ⅱ")) subject.value="数学Ⅱ";
     options(find("class"),classes.map(c=>[c.id,c.name]));
     const preferredClass=window.MathPracticeStaff?.classId?.();
-    if(classes.some(c=>c.id===preferredClass)) find("class").value=preferredClass;
+    if(classes.some(c=>c.id===preferredClass)) find("class").value=preferredClass; const destinations=find("destinations");for(const c of classes){const label=document.createElement("label"),cb=document.createElement("input");cb.type="checkbox";cb.value=c.id;cb.checked=c.id===find("class").value;label.style.display="block";label.append(cb," "+c.name);destinations.append(label);}if(!classes.length)destinations.append("配信可能な授業集団がありません。担当設定と利用状態を確認してください。");const chosen=()=>classes.filter(c=>[...destinations.querySelectorAll("input:checked")].some(e=>e.value===c.id));
     // The delivery now running for the selected group, with a button to end it (results are kept).
     const current=document.createElement("div");current.className="weekly-current";find("ranges").before(current);
     let currentToken=0;
@@ -1348,13 +1348,13 @@
       find("ranges").replaceChildren(...[...ranges].map(key=>{
         const row=document.createElement("li"),remove=document.createElement("button");
         remove.type="button";remove.textContent="解除";
-        remove.onclick=()=>{ranges.delete(key);showRanges();};
+        remove.onclick=()=>{ranges.delete(key);updateUnits();showRanges();};
         row.append(JSON.parse(key).filter((_,i)=>i!==1).join(" / ")+" ",remove);
         return row;
       }));
       status.textContent="選択範囲の公開問題 "+selected().length+"問";
     }
-    find("add").onclick=()=>{if(unit.value) ranges.add(unit.value);showRanges();};
+    find("add").onclick=()=>{if(unit.value) ranges.add(unit.value);updateUnits();showRanges();};
     find("attendance").onclick=async()=>{
       const classId=find("class").value;
       if(!classId) return;
@@ -1378,10 +1378,10 @@
     find("preview").onclick=async()=>{
       const n=Number(find("count").value), min=Number(find("min").value), lock=Number(find("lock").value);
       const start=find("start").value,end=find("end").value;
-      const cls=classes.find(c=>c.id===find("class").value);
+      const targets=chosen();
       const rows=selected(), output=find("preview-output");
       output.replaceChildren();
-      if(!cls || !start || !end || start>end || end<weekly.dateKey() ||
+      if(!targets.length || !start || !end || start>end || end<weekly.dateKey() ||
         weekly.startOf(end)-weekly.startOf(start)>=32*weekly.DAY || ranges.size>100 ||
         ![10,30,50].includes(n) || !Number.isInteger(min) || min<1 || min>180 || ![5,10].includes(lock) || min*60<=n*lock) {
         status.textContent="対象クラス、期間、出題数、制限時間を確認してください。";return;
@@ -1395,17 +1395,17 @@
         const questions=await bank.questions(sample.map(q=>q.id));
         if(!live()) return;
         const heading=document.createElement("h3"), list=document.createElement("ol"), publish=document.createElement("button");
-        heading.textContent=cls.name+" · "+n+"問 · "+min+"分 · 回答ロック "+lock+"秒 · "+start+"〜"+end;
+        heading.textContent=targets.map(c=>c.name).join("、")+" · "+n+"問 · "+min+"分 · 回答ロック "+lock+"秒 · "+start+"〜"+end;
         for(const q of questions){
           const row=document.createElement("li");
           row.innerHTML=richHTML(q,q.text);
           list.append(row);
         }
-        publish.type="button";publish.className="primary-button";publish.textContent="この範囲を正式クラスへ配信";
+        publish.type="button";publish.className="primary-button";publish.textContent="選択した授業集団へ配信";
         publish.onclick=async()=>{
           if(!live()) return;
           publish.disabled=true;
-          try {await weeklyEvent(cls.id).set(settings);if(live()) {status.textContent="正式クラスに配信しました。";showCurrent();}}
+          try {const batch=cloud().batch();for(const cls of targets)batch.set(weeklyEvent(cls.id),settings);await batch.commit();if(live()) {status.textContent=targets.length+"授業集団に配信しました。";showCurrent();}}
           catch {if(live()) {status.textContent="配信できません。クラスと権限を確認してください。";publish.disabled=false;}}
         };
         output.append(heading,list,publish);
@@ -1413,7 +1413,7 @@
       } catch {if(live()) status.textContent="指定範囲の問題を取得できません。";}
       finally {find("preview").disabled=false;}
     };
-    showRanges();
+    destinations.addEventListener("change",showRanges);for(const name of ["count","min","lock","start","end"])find(name).addEventListener("change",showRanges);showRanges();
   }
   // Weekly is offered everywhere; whether it may be used is decided by the Rules (mpSettings/weeklyRelease).
   const weeklyAvailable=true;
