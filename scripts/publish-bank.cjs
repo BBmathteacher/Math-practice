@@ -3,6 +3,7 @@
 // Trusted environment only (Cloud Shell or application-default login); never from the app. Default is a dry run.
 //
 //   node scripts/publish-bank.cjs --project pc-challenge-7245a --dir RELEASE_DIR --report RELEASE_DIR.report.json [--apply]
+//     (refused when the release leaves out a material of the live release, unless --allow-removal is given)
 //   node scripts/publish-bank.cjs --project pc-challenge-7245a --rollback RELEASE_VERSION [--apply]
 //   node scripts/publish-bank.cjs --project pc-challenge-7245a --status
 //
@@ -71,6 +72,13 @@ function releaseMaterials(files) {
   return rows;
 }
 
+// Materials of the live release ("subject/materialId"), read from its catalog pages only (no question bodies).
+async function liveMaterials(db, rootBody) {
+  const root = JSON.parse(rootBody);
+  const pages = await getAll(db, root.subjects.map(s => db.collection("mpCatalogPages").doc(s.sha256)));
+  return pages.flatMap((page, i) => page.exists ? JSON.parse(page.get("body")).materials.map(m => root.subjects[i].id + "/" + m.id) : []);
+}
+
 async function switchRoot(db, FieldValue, {release, body, count}) {
   const current = db.collection("mpCatalog").doc("current");
   await current.set({release, body, count, updatedAt: FieldValue.serverTimestamp(), updatedBy: "admin-sdk"});
@@ -124,12 +132,20 @@ async function main() {
   const materialSnaps = await getAll(db, materials.map(m => db.collection("mathPracticeMaterials").doc(m.id)));
   const unregistered = materials.filter((m, i) => !materialSnaps[i].exists);
   const unpublished = materials.filter((m, i) => materialSnaps[i].exists && materialSnaps[i].get("published") !== true).map(m => m.id);
+  // A release replaces the live catalog as a whole: a material it leaves out disappears from every student's screen.
+  // Build each release with all live units; --allow-removal is for a deliberate withdrawal only.
+  const kept = new Set(materials.map(m => m.subject + "/" + m.id));
+  const dropped = current?.body ? (await liveMaterials(db, current.body)).filter(id => !kept.has(id)) : [];
+  if (dropped.length && !opt["allow-removal"]) {
+    throw new Error("This release leaves out materials that students can use now: " + dropped.join(", ") +
+      ". Include every live unit in the selected units, or pass --allow-removal for a deliberate withdrawal.");
+  }
   const createMaterials = Boolean(opt["create-materials"]);
   if (createMaterials && unregistered.some(m => !m.chapter)) throw new Error("A material spans several chapters; register it by hand.");
   console.log(JSON.stringify({emulator, project: opt.project, release: check.release, from: current?.release || null,
     questions: check.total, subjects: check.subjects, files: names.length, alreadyStored: names.length - missing.length,
     toWrite: missing.length, materials: materials.map(m => m.id), materialsNotRegistered: unregistered.map(m => m.id),
-    materialsNotPublished: unpublished, createMaterials, apply: Boolean(opt.apply)}, null, 2));
+    materialsNotPublished: unpublished, liveMaterialsDropped: dropped, createMaterials, apply: Boolean(opt.apply)}, null, 2));
   if (unregistered.length && !createMaterials) {
     console.log("Students cannot see " + unregistered.map(m => m.id).join(", ") + " until a material document exists (--create-materials).");
   }

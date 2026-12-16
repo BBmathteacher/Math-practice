@@ -156,6 +156,14 @@
   // Questions with mathFormat "texlite1" (数学Ⅱ packages) are rendered; all others keep plain text.
   const isMath = q => q && q.mathFormat === "texlite1" && window.MathPracticeMath;
   const richHTML = (q, text) => isMath(q) ? window.MathPracticeMath.render(text, q.mathFormat) : escapeHTML(text);
+  // 数学C figures: validated SVG shown as an image under the question (see math-figure.js).
+  const figureHTML = q => (q && q.figure && window.MathPracticeFigure) ? window.MathPracticeFigure.html(q) : "";
+  function showFigure(q) {
+    let box = $("question-figure");
+    if (!box) { box = document.createElement("div"); box.id = "question-figure"; $("question-text").after(box); }
+    box.innerHTML = figureHTML(q);
+    box.hidden = !box.innerHTML;
+  }
   const plainText = (q, text) => isMath(q) ? window.MathPracticeMath.plain(text, q.mathFormat) : String(text ?? "");
   function show(view) {
     if(view!=="practice-view" && weeklyRun) {weeklyRun.release();weeklyRun=null;clearInterval(weeklyTimer);clock.hidden=true;}
@@ -246,6 +254,7 @@
     $("practice-kind").textContent = q.kind || "演習問題";
     $("question-number").textContent = "QUESTION " + String(activeIndex + 1).padStart(2, "0");
     if (isMath(q)) $("question-text").innerHTML = richHTML(q, q.text); else $("question-text").textContent = q.text;
+    showFigure(q);
     $("question-choices").innerHTML = q.choices.map((choice, i) => '<button class="choice-button" data-choice="' + i + '" aria-pressed="false"><span class="choice-key">' + "ABCD"[i] + '</span><span>' + richHTML(q, choice) + '</span></button>').join("");
     $("answer-feedback").className = "feedback hidden";
     $("answer-feedback").replaceChildren();
@@ -1224,7 +1233,7 @@
     for(const [i,q] of activeQuestions.entries()){
       const details=document.createElement("details"), summary=document.createElement("summary"), explanation=document.createElement("div");
       summary.textContent=(i+1)+"問目の模範解答";
-      explanation.innerHTML=richHTML(q,q.text)+"<p>正答　"+richHTML(q,q.choices[q.answer])+"</p>"+
+      explanation.innerHTML=richHTML(q,q.text)+figureHTML(q)+"<p>正答　"+richHTML(q,q.choices[q.answer])+"</p>"+
         window.MathPracticeMath.explanation(q.explanation,q.mathFormat);
       details.append(summary,explanation);
       dialog.append(details);

@@ -125,6 +125,10 @@ const ok = (label, cond, detail) => { results.push(label); assert.ok(cond, label
   ok("diagnosis is read-only and finds the unpublished material", diag.code === 0
     && report.materials.find(m => m.id === "m1")?.studentsSee === true && report.materials.find(m => m.id === "m2")?.studentsSee === false
     && report.problems.some(p => p.includes("非公開") && p.includes("m2")) && !report.problems.some(p => p.includes("m1")), report.problems);
+  const dropsMath2 = release("r5", [["数学A", "m1", "c", "s", "u1", 3], ["数学C", "m3", "c", "s", "u4", 2]]);
+  const refused = publish(dropsMath2, "--apply");
+  ok("release leaving out a live material refused", refused.code === 1 && /数学Ⅱ\/m2/.test(refused.out) && (await live()).release === "r2");
+  ok("--allow-removal lets a deliberate withdrawal through (dry run)", publish(dropsMath2, "--allow-removal").code === 0 && (await live()).release === "r2");
   const conflict = release("r1", [["数学A", "m1", "c", "s", "u9", 1]], "r1-other");
   ok("reusing a version for different content refused", publish(conflict, "--apply").code === 1 && (await live()).release === "r2");
   ok("rollback dry run keeps r2", run("publish-bank.cjs", "--project", PROJECT, "--rollback", "r1").code === 0 && (await live()).release === "r2");
