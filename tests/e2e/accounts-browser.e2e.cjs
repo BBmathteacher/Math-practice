@@ -620,7 +620,9 @@ async function run(browser, name, viewport, classId) {
   await t.page.waitForSelector("#account-panel .account-row");
 
   // Teacher reads class learning status.
-  await t.page.click("#account-panel .learning-range > summary");
+  const learningRange=t.page.locator("#account-panel .learning-range");
+  await learningRange.waitFor();
+  if (!(await learningRange.evaluate(el=>el.open))) await learningRange.locator("summary").click();
   await t.page.click("#account-panel >> button:text-is(\"学習状況を読み込む\")");
   await t.page.waitForFunction(() => /取組 \d+人/.test(document.querySelector("#account-panel .account-learning")?.textContent || ""));
   const learning = await t.page.locator("#account-panel .account-learning").textContent();
