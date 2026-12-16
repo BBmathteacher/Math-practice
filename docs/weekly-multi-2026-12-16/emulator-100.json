@@ -3,7 +3,7 @@
   "classes": 3,
   "challenges": 4,
   "attempts": 140,
-  "concurrentFlowMs": 2634,
+  "concurrentFlowMs": 3195,
   "checks": 23,
   "readsPerStudentPerChallenge": {
     "list": "running challenges of the class (1 query, ≥1 read)",

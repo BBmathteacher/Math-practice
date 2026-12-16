@@ -1,6 +1,15 @@
 # HANDOVER — Math Practice
 
-最終更新：2026-12-16　担当：Claude（授業運用向け改修。版 2.1.0-rc）
+最終更新：2026-12-16　担当：Claude（緊急一斉改修。版 2.2.0-rc）
+
+## 12月16日 緊急一斉改修（ブランチ claude/urgent-stability-weekly-2026-12-16、基点 main 545b6f4）
+- 詳細・計測値と推定値・管理者手順：docs/urgent-stability-weekly-2026-12-16.md
+- P0：一時的な通信失敗の再試行と読み込み表示（net-retry.js）、読み取り上限（本人履歴400日・最大1,800文書/回、管理者集計14日・2,000文書、旧問題3,000、教材200）、Weekly 結果の端末保存と安全な再送、公開処理のチェックポイント・ロック・自動照合（scripts/ops-checkpoint.cjs）、教員ホームから配信中課題のランキングへ。
+- P1：Weekly 1クラス複数配信（weeklyEvents・mpWeeklyClaims・boards/{period}/scores）、タイトル・教員コメント、個別終了、表彰台・TOP10・自分の順位、更新時刻・手動更新・表示中のみの自動更新、誤答一覧（展開時描画）、解き直し（成績不変）、苦手克服連携。従来の weekly/event は終了まで動作。
+- 試験（エミュレータ）：ブラウザ 240/240、Rules 182/182、複数Weekly 100人・300人 各23/23、管理スクリプト 54/54、単体80。
+- 本番反映：CI 合格 → 管理者確認 → Rules 適用（追加のみ・索引変更なし）→ PR マージ。**数学Ⅱの公開処理（旧版スクリプト）が終わるまで Cloud Shell のスクリプトを更新しない。**
+- 未完了：300人規模の読み取り（推定、目標超過）、BB QUANTUM 側の再開対応（別リポジトリ）、Cloud Shell 実機・本番での確認。
+- 対象外（次回以降）：難易度3段階、初級・上級教材生成、数学C公開、全体デザイン刷新、Dev Core 容量監視。
 
 ## 12月16日 授業運用向け改修（ブランチ claude/classroom-ready-2026-12-16、基点 chatgpt/weekly-teacher-vnext ⊃ claude/release-2026-12-16）
 - 詳細・管理者手順：docs/classroom-release-2026-12-16.md

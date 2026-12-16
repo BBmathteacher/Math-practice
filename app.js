@@ -1113,16 +1113,27 @@
       attempts:legacy?"daily":d.attempts,from:weekly.millis(d.from),until:weekly.millis(d.until),endedAt:d.endedAt?weekly.millis(d.endedAt):null};
   }
   // Challenges of a class whose period has not passed (new ones: one bounded query; plus the legacy delivery).
-  async function weeklyChallenges(classId,{all=false}={}) {
-    const now=Date.now();
+  // Reads are saved twice: the list is reused for 60 s (home status → opening the list), and once the legacy
+  // delivery is found absent it is not asked again on this device the same day (no new legacy deliveries are made).
+  const challengeCache=new Map();
+  const legacyNoneKey=classId=>"mp-weekly-legacy-none:"+classId;
+  async function weeklyChallenges(classId,{all=false,fresh=false}={}) {
+    const now=Date.now(), cacheKey=classId+":"+all+":"+(cloudUser?.uid||"");
+    const hit=challengeCache.get(cacheKey);
+    if(!fresh&&hit&&now-hit.at<60000) return hit.rows;
     const query=all?weeklyEvents(classId).orderBy("until","desc").limit(20)
       :weeklyEvents(classId).where("until",">",firebase.firestore.Timestamp.fromMillis(now)).limit(20);
+    let skipLegacy=false;
+    try {skipLegacy=localStorage.getItem(legacyNoneKey(classId))===String(weekly.day(now));} catch {}
     const [list,legacy]=await Promise.all([netRetry(()=>query.get({source:"server"})),
-      netRetry(()=>weeklyEvent(classId).get({source:"server"})).catch(()=>null)]);
+      skipLegacy?null:netRetry(()=>weeklyEvent(classId).get({source:"server"})).catch(()=>null)]);
+    if(legacy&&!legacy.exists) {try {localStorage.setItem(legacyNoneKey(classId),String(weekly.day(now)));} catch {}}
     const rows=list.docs.map(d=>challengeOf(classId,d.id,d.data(),false));
     const old=legacy?.data();
     if(old&&(all||weekly.millis(old.until)>now)) rows.push(challengeOf(classId,old.id,old,true));
-    return rows.sort((a,b)=>a.from-b.from||a.title.localeCompare(b.title,"ja"));
+    rows.sort((a,b)=>a.from-b.from||a.title.localeCompare(b.title,"ja"));
+    challengeCache.set(cacheKey,{at:now,rows});
+    return rows;
   }
   const periodOf=(c,dayNumber=weekly.day())=>c.legacy?String(dayNumber):weekly.period(c,dayNumber);
   function claimRefOf(c,uid,dayNumber) {
@@ -1170,7 +1181,7 @@
   // ---- Ranking for students: top 10 and the student's own place, bounded reads (no listener) ----
   // New challenges: 10 reads for the top 10, plus (only when outside the top 10) the entries ahead of the student,
   // at most 60. Legacy delivery: the day's entries of the class (at most 100), as before.
-  async function studentBoard(c,periodKey,mine) {
+  async function studentBoard(c,periodKey,mine,{auto=false,previous=null}={}) {
     if(c.legacy) {
       const snap=await netRetry(()=>weeklyBoard(c.classId).where("day","==",Number(periodKey)).limit(100).get({source:"server"}));
       const rows=weekly.rank(snap.docs.map(d=>({...d.data(),id:d.id})));
@@ -1185,6 +1196,8 @@
     if(mine) {
       const inTop=rows.find(row=>row.id===mine.rankId);
       if(inTop) self={rank:inTop.rank};
+      // Automatic updates read the top 10 only; the student's own place outside it is re-read on a manual update.
+      else if(auto&&previous) self=previous;
       else if(Number.isFinite(mine.sortKey)) {
         const ahead=await netRetry(()=>scores.where("sortKey",">",mine.sortKey).orderBy("sortKey","desc").limit(60).get({source:"server"}));
         self=ahead.size<60?{rank:ahead.size+1}:{rank:null,over:60};
@@ -1219,7 +1232,7 @@
   }
 
   // The ranking block with its update time, a manual update button and a light auto-update that runs only while it
-  // is on screen and the page is visible (every 60 s, at most 10 times).
+  // is on screen and the page is visible (every 60 s, at most 5 times, top 10 only).
   function rankingBlock(c,periodKey,mine,onRank) {
     const box=el("section",{className:"weekly-ranking"});
     const head=el("div",{className:"weekly-ranking-head"},el("h3",{textContent:"ランキング"}));
@@ -1228,12 +1241,13 @@
     head.append(stamp,button);
     const area=el("div");area.setAttribute("aria-live","polite");
     box.append(head,area);
-    let busy=false;
-    const load=async()=>{
+    let busy=false, lastSelf=null;
+    const load=async(mode)=>{
       if(busy||!box.isConnected) return;
       busy=true;button.disabled=true;stamp.textContent="更新中…";
       try {
-        const board=await studentBoard(c,periodKey,mine);
+        const board=await studentBoard(c,periodKey,mine,{auto:mode==="auto",previous:lastSelf});
+        lastSelf=board.self;
         if(!box.isConnected) return;
         renderBoard(area,board,mine);
         onRank?.(board);
@@ -1241,8 +1255,8 @@
       } catch {if(box.isConnected) stamp.textContent="取得できませんでした（更新で再試行）";}
       finally {busy=false;button.disabled=false;}
     };
-    button.onclick=load;
-    const auto=weekly.autoRefresh(load,{interval:60000,maxRuns:10,visible:()=>document.visibilityState==="visible",shown:()=>box.isConnected});
+    button.onclick=()=>load("manual");
+    const auto=weekly.autoRefresh(load,{interval:60000,maxRuns:5,visible:()=>document.visibilityState==="visible",shown:()=>box.isConnected});
     return {box,load,stop:auto.stop};
   }
 
@@ -1590,7 +1604,7 @@
       const mine=++token, classId=pick.value;
       list.replaceChildren();status.textContent="読み込み中…";
       try {
-        const rows=await weeklyChallenges(classId,{all:true});
+        const rows=await weeklyChallenges(classId,{all:true,fresh:true});
         if(!live()||mine!==token) return;
         status.textContent=rows.length?"":"この授業集団への配信はありません。「新しく配信する」から作成できます。";
         for(const c of rows) list.append(teacherCard(c,live,load));
@@ -1652,7 +1666,7 @@
   }
   // Teacher ranking of one challenge: participants, finished, in progress, average accuracy, then every finished
   // student by rank (number, name, correct answers, accuracy, time). One bounded query (the class's claims of the
-  // period, at most 200) per update; auto-update every 60 s only while open and visible (at most 30 times).
+  // period, at most 200) per update; auto-update every 60 s only while open and visible (at most 15 times).
   function teacherRanking(panel,c,live) {
     panel.replaceChildren();
     const today=weekly.day();
@@ -1698,7 +1712,7 @@
       finally {busy=false;button.disabled=false;}
     };
     button.onclick=load;day.onchange=load;
-    weekly.autoRefresh(load,{interval:60000,maxRuns:30,visible:()=>document.visibilityState==="visible",shown:()=>panel.isConnected&&panel.childElementCount>0&&live()});
+    weekly.autoRefresh(load,{interval:60000,maxRuns:15,visible:()=>document.visibilityState==="visible",shown:()=>panel.isConnected&&panel.childElementCount>0&&live()});
     load();
   }
 

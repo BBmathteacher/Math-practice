@@ -621,9 +621,19 @@ async function run(browser, name, viewport, classId) {
     await s.page.click("#next-question");
   }
   const weeklyScore = weeklyAnswered - weeklyWrong;
+  // The connection drops just as time runs out: the result is kept on the device, shown as not saved, and sent
+  // automatically when the connection returns (exactly once).
+  if (name === "phone") await s.page.context().setOffline(true);
   await s.page.evaluate(()=>{ const original=Date.now; Date.now=()=>original()+11*60000;
     window.restoreWeeklyClock=()=>{Date.now=original;}; });
-  await s.page.getByText("結果を保存しました。").waitFor();
+  if (name === "phone") {
+    await s.page.getByText(/結果を保存できませんでした/).waitFor({timeout: 40000});
+    check(`${name}: Weekly result is kept on the device when the connection drops`,
+      await s.page.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith("math-practice-weekly2:")&&JSON.parse(localStorage.getItem(k)).result)));
+    await s.page.context().setOffline(false);
+    await s.page.getByText("結果を保存しました。").waitFor({timeout: 40000});
+    check(`${name}: Weekly result is sent automatically when the connection returns`, true);
+  } else await s.page.getByText("結果を保存しました。").waitFor();
   await s.page.evaluate(()=>window.restoreWeeklyClock());
   const finish=s.page.locator("dialog.weekly-finish");
   await finish.locator(".weekly-rank-table tbody tr").first().waitFor();

@@ -7,6 +7,13 @@
 //   node scripts/publish-bank.cjs --project pc-challenge-7245a --rollback RELEASE_VERSION [--apply]
 //   node scripts/publish-bank.cjs --project pc-challenge-7245a --status
 //
+// Interruption (Cloud Shell disconnect): run the same command again. RELEASE_DIR.publish-state.json records the
+// finished stages (verified → written → recorded → switched → materials → reconciled) for this exact content; the
+// rerun reuses the verification, writes only missing files and continues from the first unfinished stage. One
+// publish at a time (lock mpOps/publish, expires 5 minutes after an interrupted run stopped; --takeover-lock only
+// when sure the other run has stopped). After the switch the live release is read back and reconciled
+// automatically (release name, question count, every file's hash).
+//
 // Students see a material only when mathPracticeMaterials/{materialId} exists with published: true. A publish
 // lists the release's materials that have no such document; with --create-materials (and --apply) it creates
 // them, create-only and unpublished (title "<章>（<科目>）"). Existing material documents are never changed;
@@ -20,6 +27,7 @@
 const crypto = require("node:crypto");
 const {args, connect} = require("./admin-target.cjs");
 const {verify, readDirectory} = require("../question-bank-verify.cjs");
+const {digestFiles, checkpoint, acquireLock} = require("./ops-checkpoint.cjs");
 
 const sha = body => crypto.createHash("sha256").update(body, "utf8").digest("hex");
 const MAX_BATCH_BYTES = 8 * 1024 * 1024;
@@ -106,7 +114,11 @@ async function main() {
     console.log(JSON.stringify({emulator, from: current?.release || null, to: snap.id, check}, null, 2));
     if (!check.ok) throw new Error("The stored release is incomplete; rollback refused.");
     if (!opt.apply) { console.log("Dry run only. Re-run with --apply to switch."); return; }
-    await switchRoot(db, FieldValue, {release: snap.id, body, count: check.total});
+    const lock = await acquireLock(db, {name: "publish", release: "rollback:" + snap.id, takeover: Boolean(opt["takeover-lock"])});
+    try {
+      await switchRoot(db, FieldValue, {release: snap.id, body, count: check.total});
+      console.log(JSON.stringify({reconciled: await reconcile(db, {release: snap.id, expect: check.total})}, null, 2));
+    } finally { await lock.release(); }
     console.log("Switched to release " + snap.id);
     return;
   }
@@ -115,9 +127,18 @@ async function main() {
   if (!opt.report) throw new Error("--report is required: the builder's reconciliation report (approved count)");
   const report = JSON.parse(require("node:fs").readFileSync(opt.report, "utf8"));
   const files = readDirectory(opt.dir);
-  const check = await verify(files, {expect: report.released});
+  const cp = checkpoint(opt.state || String(opt.dir).replace(/\/+$/, "") + ".publish-state.json",
+    {release: report.release, digest: digestFiles(files)});
+  const reuse = cp.get("verified");
+  const check = reuse && reuse.expect === report.released ? reuse.check : await verify(files, {expect: report.released});
   if (!check.ok) throw new Error("Release verification failed: " + check.problems.join("; "));
   if (check.release !== report.release) throw new Error("Report and release versions differ");
+  if (!reuse) cp.mark("verified", {expect: report.released, check});
+  else console.log("Verification reused from " + cp.file + " (same content).");
+  if (opt.apply && cp.done("reconciled") && current?.release === check.release) {
+    console.log("Release " + check.release + " is already published and reconciled (" + cp.get("reconciled").at + "). Nothing to do.");
+    return;
+  }
   const root = files["manifest.json"];
   const existingRelease = await db.collection("mpReleases").doc(check.release).get();
   if (existingRelease.exists && existingRelease.get("body") !== root) {
@@ -150,34 +171,78 @@ async function main() {
     console.log("Students cannot see " + unregistered.map(m => m.id).join(", ") + " until a material document exists (--create-materials).");
   }
   if (!opt.apply) { console.log("Dry run only. Re-run with --apply to publish."); return; }
+  if (cp.resumed) console.log("Resuming from " + cp.file + ": done " + Object.keys(cp.state.stages).join(", "));
+  // Emulator-only test hooks: simulate a Cloud Shell disconnect after a stage, small batches, a short lock and a slow run.
+  const test = emulator ? process.env : {};
+  const batchLimit = Number(test.MP_TEST_BATCH) || 400;
+  if (test.MP_TEST_INTERRUPT_AT) { const mark = cp.mark; cp.mark = (stage, info) => { mark(stage, info); if (stage === test.MP_TEST_INTERRUPT_AT) process.exit(75); }; }
 
-  let batch = db.batch(), bytes = 0, pending = 0;
-  for (const name of missing) {
-    const size = Buffer.byteLength(files[name]);
-    if (pending && (bytes + size > MAX_BATCH_BYTES || pending >= 400)) { await batch.commit(); batch = db.batch(); bytes = pending = 0; }
-    batch.create(docFor(db, name), {body: files[name], bytes: size});
-    bytes += size; pending++;
-  }
-  if (pending) await batch.commit();
-  const stored = await getAll(db, names.map(n => docFor(db, n)));
-  const bad = names.filter((n, i) => !stored[i].exists || sha(stored[i].get("body")) !== n.replace(/^index\//, "").replace(/\.json$/, ""));
-  if (bad.length) throw new Error(bad.length + " files failed read-back; the live release was not changed.");
-  if (!existingRelease.exists) {
-    await db.collection("mpReleases").doc(check.release).create({body: root, count: check.total,
-      previous: current?.release || null, createdAt: FieldValue.serverTimestamp(), createdBy: "admin-sdk"});
-  }
-  await switchRoot(db, FieldValue, {release: check.release, body: root, count: check.total});
-  if (createMaterials) {
-    for (const m of unregistered) {
-      // create() fails if the document appeared meanwhile, so an existing material is never overwritten.
-      await db.collection("mathPracticeMaterials").doc(m.id).create({title: m.chapter + "（" + m.subject + "）", subject: m.subject,
-        unit: m.subject, chapter: m.chapter, published: false, createdAt: FieldValue.serverTimestamp(), createdBy: "admin-sdk"});
-      console.log("Registered material " + m.id + " (unpublished). Tick 公開 in the teacher screen to show it to students.");
+  const lock = await acquireLock(db, {name: "publish", release: check.release, takeover: Boolean(opt["takeover-lock"]),
+    ttl: Number(test.MP_LOCK_TTL_MS) || undefined});
+  if (test.MP_TEST_PAUSE_MS) await new Promise(r => setTimeout(r, Number(test.MP_TEST_PAUSE_MS)));
+  try {
+    // Files are content-addressed and created only when missing, so a rerun writes just the rest.
+    let batch = db.batch(), bytes = 0, pending = 0, written = 0;
+    const commit = async () => {
+      await batch.commit(); written += pending; cp.progress("written", {count: written, of: missing.length}); batch = db.batch(); bytes = pending = 0;
+      if (test.MP_TEST_INTERRUPT_AT === "written-partial") process.exit(75);
+    };
+    for (const name of missing) {
+      const size = Buffer.byteLength(files[name]);
+      if (pending && (bytes + size > MAX_BATCH_BYTES || pending >= batchLimit)) await commit();
+      batch.create(docFor(db, name), {body: files[name], bytes: size});
+      bytes += size; pending++;
     }
+    if (pending) await commit();
+    const stored = await getAll(db, names.map(n => docFor(db, n)));
+    const bad = names.filter((n, i) => !stored[i].exists || sha(stored[i].get("body")) !== n.replace(/^index\//, "").replace(/\.json$/, ""));
+    if (bad.length) throw new Error(bad.length + " files failed read-back; the live release was not changed.");
+    cp.mark("written", {files: names.length, newlyWritten: written});
+    if (!existingRelease.exists) {
+      await db.collection("mpReleases").doc(check.release).create({body: root, count: check.total,
+        previous: current?.release || null, createdAt: FieldValue.serverTimestamp(), createdBy: "admin-sdk"});
+    }
+    cp.mark("recorded");
+    await lock.assertHeld(); // never switch the live root after the lock was taken over
+    if (current?.release !== check.release || current?.body !== root) {
+      await switchRoot(db, FieldValue, {release: check.release, body: root, count: check.total});
+    }
+    const previous = (await db.collection("mpReleases").doc(check.release).get()).get("previous") ?? null;
+    cp.mark("switched", {previous});
+    if (createMaterials) {
+      const created = [];
+      for (const m of unregistered) {
+        // create() fails if the document appeared meanwhile, so an existing material is never overwritten.
+        // A rerun recomputes `unregistered`, so materials created before an interruption are not created again.
+        await db.collection("mathPracticeMaterials").doc(m.id).create({title: m.chapter + "（" + m.subject + "）", subject: m.subject,
+          unit: m.subject, chapter: m.chapter, published: false, createdAt: FieldValue.serverTimestamp(), createdBy: "admin-sdk"});
+        created.push(m.id);
+        cp.progress("materials", {created: [...(cp.get("materials")?.created || []), m.id]});
+        console.log("Registered material " + m.id + " (unpublished). Tick 公開 in the teacher screen to show it to students.");
+      }
+      cp.mark("materials", {created: [...new Set([...(cp.get("materials")?.created || []), ...created])]});
+    }
+    const reconciled = await reconcile(db, {release: check.release, expect: check.total});
+    cp.mark("reconciled", reconciled);
+    console.log(JSON.stringify({reconciled}, null, 2));
+    console.log("Published release " + check.release + " (" + check.total + " questions). Previous: " + (previous || "none"));
+  } finally {
+    await lock.release();
   }
-  console.log("Published release " + check.release + " (" + check.total + " questions). Previous: " + (current?.release || "none"));
+}
+
+// After a publish: the live root names the release, and the release read back from Firestore verifies with the
+// expected question count (every page and unit file present with its hash).
+async function reconcile(db, {release, expect}) {
+  const live = (await db.collection("mpCatalog").doc("current").get()).data();
+  if (live?.release !== release) throw new Error("Reconcile: the live release is " + (live?.release || "none") + ", expected " + release);
+  const check = await verify(await loadRelease(db, live.body), {expect});
+  if (!check.ok || check.total !== expect || live.count !== expect) {
+    throw new Error("Reconcile failed: " + (check.problems || []).join("; ") + " (count " + live.count + "/" + check.total + ", expected " + expect + ")");
+  }
+  return {release, questions: check.total, subjects: check.subjects};
 }
 
 if (require.main === module) main().catch(error => { console.error(error.message); process.exitCode = 1; });
 
-module.exports = {loadRelease, releaseMaterials};
+module.exports = {loadRelease, releaseMaterials, reconcile};

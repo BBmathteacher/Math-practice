@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "app": "Math Practice",
   "repository": "BBmathteacher/Math-practice",
-  "version": "2.1.0-rc（授業運用版・専用Firebase）",
+  "version": "2.2.0-rc（通信安定化・Weekly 複数配信）",
   "stage": "検証待ち",
   "publicUrl": "https://bbmathteacher.github.io/Math-practice/",
   "updatedAt": "2026-12-16",
@@ -382,9 +382,61 @@
       "verified": true,
       "released": true,
       "evidence": "tests/admin-scripts.e2e.cjs 45/45（2026-12-16、エミュレータ）。2026-12-16 管理者承認により main にマージ（GitHub Pages に反映。Rules・索引の変更なし）"
+    },
+    {
+      "id": "net-stability",
+      "title": "通信の安定化：一時的な失敗の再試行・読み込み表示・読み取り上限（本人履歴・管理者集計・旧問題一覧）",
+      "implemented": true,
+      "verified": true,
+      "released": false,
+      "evidence": "エミュレータ：ブラウザ 240/240、Rules 182/182、複数Weekly 100人・300人 各23/23、管理スクリプト 54/54、単体80。本番未反映（PR・Rules 適用待ち）。docs/urgent-stability-weekly-2026-12-16.md"
+    },
+    {
+      "id": "publish-resume",
+      "title": "公開処理の中断・再開（工程別チェックポイント、ロック、公開後の自動照合）",
+      "implemented": true,
+      "verified": true,
+      "released": false,
+      "evidence": "admin-scripts.e2e.cjs 54/54（中断・再開・同時実行の9件を追加）。Cloud Shell 実機は未試験"
+    },
+    {
+      "id": "weekly-multi",
+      "title": "Weekly 1クラス複数配信（タイトル・コメント・個別終了・チャレンジ別の受験制限とランキング）",
+      "implemented": true,
+      "verified": true,
+      "released": false,
+      "evidence": "エミュレータ：ブラウザ 240/240、Rules 182/182、複数Weekly 100人・300人 各23/23、管理スクリプト 54/54、単体80。本番未反映（PR・Rules 適用待ち）。docs/urgent-stability-weekly-2026-12-16.md"
+    },
+    {
+      "id": "weekly-ranking-v2",
+      "title": "Weekly ランキング刷新（表彰台・TOP10・自分の順位、更新時刻・手動更新・表示中のみ自動更新）と教員ランキング",
+      "implemented": true,
+      "verified": true,
+      "released": false,
+      "evidence": "エミュレータ：ブラウザ 240/240、Rules 182/182、複数Weekly 100人・300人 各23/23、管理スクリプト 54/54、単体80。本番未反映（PR・Rules 適用待ち）。docs/urgent-stability-weekly-2026-12-16.md"
+    },
+    {
+      "id": "weekly-wrong-retry",
+      "title": "Weekly 誤答一覧（展開時に解説描画）・解き直し（成績不変）・苦手克服との連携",
+      "implemented": true,
+      "verified": true,
+      "released": false,
+      "evidence": "エミュレータ：ブラウザ 240/240、Rules 182/182、複数Weekly 100人・300人 各23/23、管理スクリプト 54/54、単体80。本番未反映（PR・Rules 適用待ち）。docs/urgent-stability-weekly-2026-12-16.md"
     }
   ],
   "tasks": [
+    {
+      "id": "urgent-1216",
+      "title": "緊急一斉改修の本番反映：CI 合格 → 管理者確認 → Rules 適用 → PR マージ（docs/urgent-stability-weekly-2026-12-16.md）。数学Ⅱ公開完了までスクリプト更新しない",
+      "status": "検証待ち",
+      "priority": "高"
+    },
+    {
+      "id": "scale-300",
+      "title": "300人規模の読み取り（推定5.8万〜10万回/日）を5万回以内にする（ランキング集計方式の検討）",
+      "status": "未着手",
+      "priority": "中"
+    },
     {
       "id": "classroom-1216",
       "title": "授業運用向け改修の本番反映：Rules 適用 → PR マージ → Weekly 有効化（docs/classroom-release-2026-12-16.md）",
@@ -518,11 +570,11 @@
     }
   ],
   "tests": {
-    "lastRunAt": "2026-12-16T11:00:00+09:00",
-    "passed": 481,
+    "lastRunAt": "2026-12-16T15:30:00+09:00",
+    "passed": 580,
     "failed": 0,
     "skipped": 0,
-    "source": "単体72（node --test）＋learning-migration、Rules 182（account-access.py）＋役割行列26（final-access.py）、ブラウザ199（accounts-browser.e2e.cjs）、Weekly 40人（weekly-emulator.cjs）。すべてエミュレータ（2026-12-16）"
+    "source": "単体80（node --test）＋learning-migration、Rules 182（account-access.py）＋役割行列（final-access.py）、管理スクリプト54、複数Weekly 23（100人・300人）、従来Weekly 40人、ブラウザ240（docs/e2e-2026-12-16-weekly/results.json）。すべてエミュレータ（2026-12-16）"
   },
   "deploy": {
     "status": "success",

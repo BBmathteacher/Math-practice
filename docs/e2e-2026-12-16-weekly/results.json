@@ -1,0 +1,1272 @@
+{
+  "date": "2026-12-16T06:29:21.620Z",
+  "environment": "Firebase Auth/Firestore emulator (demo project), Chromium",
+  "passed": 240,
+  "total": 240,
+  "modes": {
+    "pc": {
+      "今日の苦手克服": "practice opened",
+      "間隔反復トレーニング": "practice opened",
+      "今日の解き直し": "practice opened",
+      "授業前5分チャレンジ": "practice opened",
+      "単元確認テスト": "practice opened",
+      "学習カルテ": "dialog opened",
+      "ウィークリーチャレンジ": "dialog opened"
+    },
+    "tablet": {
+      "今日の苦手克服": "practice opened",
+      "間隔反復トレーニング": "practice opened",
+      "今日の解き直し": "practice opened",
+      "授業前5分チャレンジ": "practice opened",
+      "単元確認テスト": "practice opened",
+      "学習カルテ": "dialog opened",
+      "ウィークリーチャレンジ": "dialog opened"
+    },
+    "phone": {
+      "今日の苦手克服": "practice opened",
+      "間隔反復トレーニング": "practice opened",
+      "今日の解き直し": "practice opened",
+      "授業前5分チャレンジ": "practice opened",
+      "単元確認テスト": "practice opened",
+      "学習カルテ": "dialog opened",
+      "ウィークリーチャレンジ": "dialog opened"
+    }
+  },
+  "checks": [
+    {
+      "label": "release published through the trusted-environment script",
+      "ok": true,
+      "detail": {
+        "count": 13,
+        "published": true
+      }
+    },
+    {
+      "label": "stored unit files hold only approved questions",
+      "ok": true
+    },
+    {
+      "label": "pc: Google sign-in alone opens application",
+      "ok": true
+    },
+    {
+      "label": "pc: unknown class code names no class",
+      "ok": true
+    },
+    {
+      "label": "pc: application is pending and says it starts on approval",
+      "ok": true
+    },
+    {
+      "label": "pc: application takes seconds, not minutes",
+      "ok": true,
+      "detail": 387
+    },
+    {
+      "label": "pc: pending student not in student view",
+      "ok": true
+    },
+    {
+      "label": "pc: no question bodies read before approval",
+      "ok": true
+    },
+    {
+      "label": "pc: duplicate class and number refused",
+      "ok": true
+    },
+    {
+      "label": "pc: corrected number accepted",
+      "ok": true
+    },
+    {
+      "label": "pc: teacher sees the class code",
+      "ok": true
+    },
+    {
+      "label": "pc: teacher sees applicant name",
+      "ok": true
+    },
+    {
+      "label": "pc: roster counts registrations",
+      "ok": true,
+      "detail": "E2E pc登録 2承認待ち 2利用可 0利用停止 0null"
+    },
+    {
+      "label": "pc: 4-digit attendance number listed",
+      "ok": true
+    },
+    {
+      "label": "pc: teacher home shows the group card and key figures",
+      "ok": true
+    },
+    {
+      "label": "pc: teacher bulk approval saved",
+      "ok": true
+    },
+    {
+      "label": "pc: approval starts the waiting students",
+      "ok": true
+    },
+    {
+      "label": "pc: history starts collapsed",
+      "ok": true
+    },
+    {
+      "label": "pc: Weekly flags a selected range with too few questions",
+      "ok": true
+    },
+    {
+      "label": "pc: Weekly preview shows ten approved questions",
+      "ok": true
+    },
+    {
+      "label": "pc: two Weekly challenges run in one class at the same time",
+      "ok": true
+    },
+    {
+      "label": "pc: teacher 5min Review range lists the published units",
+      "ok": true,
+      "detail": [
+        " 場合の数（6問）",
+        " 確率の基本性質（6問）"
+      ]
+    },
+    {
+      "label": "pc: teacher 5min Review range saved",
+      "ok": true,
+      "detail": {
+        "enabled": {
+          "booleanValue": true
+        },
+        "units": {
+          "arrayValue": {
+            "values": [
+              {
+                "stringValue": "場合の数"
+              }
+            ]
+          }
+        },
+        "count": {
+          "integerValue": "3"
+        }
+      }
+    },
+    {
+      "label": "pc: 5min Review shows the 5-minute clock",
+      "ok": true
+    },
+    {
+      "label": "pc: 5min Review shows the explanation",
+      "ok": true
+    },
+    {
+      "label": "pc: 5min Review uses the teacher's count",
+      "ok": true,
+      "detail": [
+        "次の問題へ →",
+        "次の問題へ →",
+        "演習を終了する"
+      ]
+    },
+    {
+      "label": "pc: 5min Review shows the result at the end",
+      "ok": true,
+      "detail": "5分チャレンジ終了3 / 3 問正解（100%）場合の数：3 / 3回答は学習記録に保存されます。間違えた問題は「今日の解き直し」で復習でき、次回の5分チャレンジでも優先して出題されます。閉じる"
+    },
+    {
+      "label": "pc: 5min Review answers saved as daily5",
+      "ok": true,
+      "detail": [
+        "daily5",
+        "daily5",
+        "daily5"
+      ]
+    },
+    {
+      "label": "pc: 5min Review once a day per material",
+      "ok": true
+    },
+    {
+      "label": "pc: 5min Review set without leaving the teacher home",
+      "ok": true
+    },
+    {
+      "label": "pc: teacher can open the student screen as a trial",
+      "ok": true
+    },
+    {
+      "label": "pc: teacher trial 5min Review shows the result",
+      "ok": true
+    },
+    {
+      "label": "pc: teacher trial free practice shows the explanation",
+      "ok": true
+    },
+    {
+      "label": "pc: teacher trial saves nothing",
+      "ok": true
+    },
+    {
+      "label": "pc: teacher returns to the teacher screen",
+      "ok": true
+    },
+    {
+      "label": "pc: approved student enters without the class code again",
+      "ok": true
+    },
+    {
+      "label": "pc: login read 0 unit files",
+      "ok": true,
+      "detail": {
+        "reads": 1,
+        "cacheHits": 4,
+        "mpCatalog": 1,
+        "lastStatus": 200
+      }
+    },
+    {
+      "label": "pc: first practice read 1 unit file",
+      "ok": true,
+      "detail": {
+        "reads": 2,
+        "cacheHits": 4,
+        "mpCatalog": 1,
+        "lastStatus": 200,
+        "mpUnits": 1
+      }
+    },
+    {
+      "label": "pc: unapproved question never delivered",
+      "ok": true
+    },
+    {
+      "label": "pc: answers saved with class",
+      "ok": true,
+      "detail": 5
+    },
+    {
+      "label": "pc: same unit re-practice read 0 more",
+      "ok": true,
+      "detail": {
+        "reads": 2,
+        "cacheHits": 4,
+        "mpCatalog": 1,
+        "lastStatus": 200,
+        "mpUnits": 1
+      }
+    },
+    {
+      "label": "pc: problem report saved",
+      "ok": true,
+      "detail": 1
+    },
+    {
+      "label": "pc: explanation shown at once, before sending",
+      "ok": true
+    },
+    {
+      "label": "pc: answer kept on the device, not yet sent",
+      "ok": true
+    },
+    {
+      "label": "pc: 5 answers stored as one record",
+      "ok": true,
+      "detail": {
+        "before": 5,
+        "after": 10,
+        "answered": 5
+      }
+    },
+    {
+      "label": "pc: no Firestore read while answering, one write per 5 answers",
+      "ok": true,
+      "detail": {
+        "docGets": 0,
+        "queries": 0,
+        "docsRead": 0,
+        "recordWrites": 1
+      }
+    },
+    {
+      "label": "pc: unsent answers stored on the device",
+      "ok": true,
+      "detail": 2
+    },
+    {
+      "label": "pc: unsent answers survive closing the tab",
+      "ok": true
+    },
+    {
+      "label": "pc: answers from the closed tab sent once at the next start",
+      "ok": true
+    },
+    {
+      "label": "pc: failed send reported, answer kept",
+      "ok": true
+    },
+    {
+      "label": "pc: unsent answer marked in history",
+      "ok": true
+    },
+    {
+      "label": "pc: logout warns about unsent answers",
+      "ok": true,
+      "detail": [
+        "サーバーに保存されていない学習記録が 1 問あります。\n\n通信できる場所でもう一度ログアウトを押すと、送信してからログアウトします。\nこのままログアウトすると、記録はこの端末に残り、次に同じアカウントでこの端末からログインしたときに送信されます。その前にこの端末のブラウザデータを消すと失われます。\n\nこのままログアウトしますか？"
+      ]
+    },
+    {
+      "label": "pc: declining keeps the student signed in",
+      "ok": true
+    },
+    {
+      "label": "pc: resent after reconnecting, stored once",
+      "ok": true
+    },
+    {
+      "label": "pc: practice modes open",
+      "ok": true,
+      "detail": {
+        "今日の苦手克服": "practice opened",
+        "間隔反復トレーニング": "practice opened",
+        "今日の解き直し": "practice opened",
+        "授業前5分チャレンジ": "practice opened",
+        "単元確認テスト": "practice opened",
+        "学習カルテ": "dialog opened",
+        "ウィークリーチャレンジ": "dialog opened"
+      }
+    },
+    {
+      "label": "pc: 10-minute mode uses the normal question view and starts a timer",
+      "ok": true
+    },
+    {
+      "label": "pc: student sees both challenges with the title and the teacher's comment",
+      "ok": true
+    },
+    {
+      "label": "pc: Weekly uses free-practice rendering and applies its response lock",
+      "ok": true
+    },
+    {
+      "label": "pc: student home lists every running challenge",
+      "ok": true
+    },
+    {
+      "label": "pc: Weekly reload retains the same question and choice order",
+      "ok": true
+    },
+    {
+      "label": "pc: Weekly completion shows score, accuracy, time, own rank, podium and at most ten rows",
+      "ok": true
+    },
+    {
+      "label": "pc: the ranking has a manual update button",
+      "ok": true
+    },
+    {
+      "label": "pc: wrong answers are listed after the challenge",
+      "ok": true
+    },
+    {
+      "label": "pc: explanations are not drawn until opened",
+      "ok": true
+    },
+    {
+      "label": "pc: an opened wrong answer shows the question, own answer, correct answer and explanation",
+      "ok": true
+    },
+    {
+      "label": "pc: retry starts with only the wrong questions",
+      "ok": true
+    },
+    {
+      "label": "pc: retry does not change the challenge result",
+      "ok": true
+    },
+    {
+      "label": "pc: Weekly refuses another start of the same challenge on the same day",
+      "ok": true
+    },
+    {
+      "label": "pc: the other challenge of the class is still open to start",
+      "ok": true
+    },
+    {
+      "label": "pc: teacher weekly settings open",
+      "ok": true
+    },
+    {
+      "label": "pc: teacher ranking shows participants, finished, average accuracy and the ranked table",
+      "ok": true
+    },
+    {
+      "label": "pc: ending one challenge keeps the other running",
+      "ok": true
+    },
+    {
+      "label": "pc: class learning status",
+      "ok": true,
+      "detail": "期間を指定して学習状況を読み込む開始 終了 学習状況を読み込む新しい学習記録 7件を取得しました（それ以前の分はこの端末に保存済み）。取組 2人／利用可 2人・総演習 16問（生徒の端末で未送信の分は含みません）"
+    },
+    {
+      "label": "pc: class status re-read asks only for records created since the first read",
+      "ok": true,
+      "detail": {
+        "queries": 1,
+        "reads": 7,
+        "fetched": 7,
+        "mode": "diff"
+      }
+    },
+    {
+      "label": "pc: analysis shows units and students",
+      "ok": true,
+      "detail": "E2E pc の学習状況今日直近7日直近30日最新の記録を取得生徒の端末で未送信の解答は含みません。記録はこの端末に保存され、次回は新しい記録だけを取得します。取組人数2人利用可 2人中演習数18問送信済みの記録正答率17%1人あたり9問取組者平均学習推移（演習数）12/1012/1112/12212/1312/1412/151612/16単元別正答率（低い順・5問以上）数学A｜場合の数17%（18問）生徒別（氏名を押すと個別の学習状況）番号氏名演習数正答率最終学習苦手単元7合成 生徒pc15 0%12/16場合の数2308合成 重複3 100%12/16—"
+    },
+    {
+      "label": "pc: individual learning view opens",
+      "ok": true
+    },
+    {
+      "label": "pc: suspension revokes open session",
+      "ok": true
+    },
+    {
+      "label": "pc: resumed student re-enters",
+      "ok": true
+    },
+    {
+      "label": "pc: own history cached on device",
+      "ok": true,
+      "detail": 15
+    },
+    {
+      "label": "pc: history restored after reload",
+      "ok": true,
+      "detail": [
+        "15問",
+        "15問"
+      ]
+    },
+    {
+      "label": "pc: teacher home has no material management",
+      "ok": true
+    },
+    {
+      "label": "pc: Math II standalone question is selectable, graded and explained",
+      "ok": true
+    },
+    {
+      "label": "pc: no page errors (student)",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "label": "pc: no page errors (teacher)",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "label": "tablet: Google sign-in alone opens application",
+      "ok": true
+    },
+    {
+      "label": "tablet: unknown class code names no class",
+      "ok": true
+    },
+    {
+      "label": "tablet: application is pending and says it starts on approval",
+      "ok": true
+    },
+    {
+      "label": "tablet: application takes seconds, not minutes",
+      "ok": true,
+      "detail": 267
+    },
+    {
+      "label": "tablet: pending student not in student view",
+      "ok": true
+    },
+    {
+      "label": "tablet: no question bodies read before approval",
+      "ok": true
+    },
+    {
+      "label": "tablet: duplicate class and number refused",
+      "ok": true
+    },
+    {
+      "label": "tablet: corrected number accepted",
+      "ok": true
+    },
+    {
+      "label": "tablet: teacher sees the class code",
+      "ok": true
+    },
+    {
+      "label": "tablet: teacher sees applicant name",
+      "ok": true
+    },
+    {
+      "label": "tablet: roster counts registrations",
+      "ok": true,
+      "detail": "E2E tablet登録 2承認待ち 2利用可 0利用停止 0null"
+    },
+    {
+      "label": "tablet: 4-digit attendance number listed",
+      "ok": true
+    },
+    {
+      "label": "tablet: teacher home shows the group card and key figures",
+      "ok": true
+    },
+    {
+      "label": "tablet: teacher bulk approval saved",
+      "ok": true
+    },
+    {
+      "label": "tablet: approval starts the waiting students",
+      "ok": true
+    },
+    {
+      "label": "tablet: history starts collapsed",
+      "ok": true
+    },
+    {
+      "label": "tablet: Weekly flags a selected range with too few questions",
+      "ok": true
+    },
+    {
+      "label": "tablet: Weekly preview shows ten approved questions",
+      "ok": true
+    },
+    {
+      "label": "tablet: two Weekly challenges run in one class at the same time",
+      "ok": true
+    },
+    {
+      "label": "tablet: teacher 5min Review range lists the published units",
+      "ok": true,
+      "detail": [
+        " 場合の数（6問）",
+        " 確率の基本性質（6問）"
+      ]
+    },
+    {
+      "label": "tablet: teacher 5min Review range saved",
+      "ok": true,
+      "detail": {
+        "enabled": {
+          "booleanValue": true
+        },
+        "units": {
+          "arrayValue": {
+            "values": [
+              {
+                "stringValue": "場合の数"
+              }
+            ]
+          }
+        },
+        "count": {
+          "integerValue": "3"
+        }
+      }
+    },
+    {
+      "label": "tablet: 5min Review shows the 5-minute clock",
+      "ok": true
+    },
+    {
+      "label": "tablet: 5min Review shows the explanation",
+      "ok": true
+    },
+    {
+      "label": "tablet: 5min Review uses the teacher's count",
+      "ok": true,
+      "detail": [
+        "次の問題へ →",
+        "次の問題へ →",
+        "演習を終了する"
+      ]
+    },
+    {
+      "label": "tablet: 5min Review shows the result at the end",
+      "ok": true,
+      "detail": "5分チャレンジ終了3 / 3 問正解（100%）場合の数：3 / 3回答は学習記録に保存されます。間違えた問題は「今日の解き直し」で復習でき、次回の5分チャレンジでも優先して出題されます。閉じる"
+    },
+    {
+      "label": "tablet: 5min Review answers saved as daily5",
+      "ok": true,
+      "detail": [
+        "daily5",
+        "daily5",
+        "daily5"
+      ]
+    },
+    {
+      "label": "tablet: 5min Review once a day per material",
+      "ok": true
+    },
+    {
+      "label": "tablet: 5min Review set without leaving the teacher home",
+      "ok": true
+    },
+    {
+      "label": "tablet: teacher can open the student screen as a trial",
+      "ok": true
+    },
+    {
+      "label": "tablet: teacher trial 5min Review shows the result",
+      "ok": true
+    },
+    {
+      "label": "tablet: teacher trial free practice shows the explanation",
+      "ok": true
+    },
+    {
+      "label": "tablet: teacher trial saves nothing",
+      "ok": true
+    },
+    {
+      "label": "tablet: teacher returns to the teacher screen",
+      "ok": true
+    },
+    {
+      "label": "tablet: approved student enters without the class code again",
+      "ok": true
+    },
+    {
+      "label": "tablet: login read 0 unit files",
+      "ok": true,
+      "detail": {
+        "reads": 1,
+        "cacheHits": 4,
+        "mpCatalog": 1,
+        "lastStatus": 200
+      }
+    },
+    {
+      "label": "tablet: first practice read 1 unit file",
+      "ok": true,
+      "detail": {
+        "reads": 2,
+        "cacheHits": 4,
+        "mpCatalog": 1,
+        "lastStatus": 200,
+        "mpUnits": 1
+      }
+    },
+    {
+      "label": "tablet: unapproved question never delivered",
+      "ok": true
+    },
+    {
+      "label": "tablet: answers saved with class",
+      "ok": true,
+      "detail": 5
+    },
+    {
+      "label": "tablet: same unit re-practice read 0 more",
+      "ok": true,
+      "detail": {
+        "reads": 2,
+        "cacheHits": 4,
+        "mpCatalog": 1,
+        "lastStatus": 200,
+        "mpUnits": 1
+      }
+    },
+    {
+      "label": "tablet: problem report saved",
+      "ok": true,
+      "detail": 1
+    },
+    {
+      "label": "tablet: practice modes open",
+      "ok": true,
+      "detail": {
+        "今日の苦手克服": "practice opened",
+        "間隔反復トレーニング": "practice opened",
+        "今日の解き直し": "practice opened",
+        "授業前5分チャレンジ": "practice opened",
+        "単元確認テスト": "practice opened",
+        "学習カルテ": "dialog opened",
+        "ウィークリーチャレンジ": "dialog opened"
+      }
+    },
+    {
+      "label": "tablet: 10-minute mode uses the normal question view and starts a timer",
+      "ok": true
+    },
+    {
+      "label": "tablet: student sees both challenges with the title and the teacher's comment",
+      "ok": true
+    },
+    {
+      "label": "tablet: Weekly uses free-practice rendering and applies its response lock",
+      "ok": true
+    },
+    {
+      "label": "tablet: student home lists every running challenge",
+      "ok": true
+    },
+    {
+      "label": "tablet: Weekly reload retains the same question and choice order",
+      "ok": true
+    },
+    {
+      "label": "tablet: Weekly completion shows score, accuracy, time, own rank, podium and at most ten rows",
+      "ok": true
+    },
+    {
+      "label": "tablet: the ranking has a manual update button",
+      "ok": true
+    },
+    {
+      "label": "tablet: wrong answers are listed after the challenge",
+      "ok": true
+    },
+    {
+      "label": "tablet: explanations are not drawn until opened",
+      "ok": true
+    },
+    {
+      "label": "tablet: an opened wrong answer shows the question, own answer, correct answer and explanation",
+      "ok": true
+    },
+    {
+      "label": "tablet: retry starts with only the wrong questions",
+      "ok": true
+    },
+    {
+      "label": "tablet: retry does not change the challenge result",
+      "ok": true
+    },
+    {
+      "label": "tablet: Weekly refuses another start of the same challenge on the same day",
+      "ok": true
+    },
+    {
+      "label": "tablet: the other challenge of the class is still open to start",
+      "ok": true
+    },
+    {
+      "label": "tablet: teacher weekly settings open",
+      "ok": true
+    },
+    {
+      "label": "tablet: teacher ranking shows participants, finished, average accuracy and the ranked table",
+      "ok": true
+    },
+    {
+      "label": "tablet: ending one challenge keeps the other running",
+      "ok": true
+    },
+    {
+      "label": "tablet: class learning status",
+      "ok": true,
+      "detail": "期間を指定して学習状況を読み込む開始 終了 学習状況を読み込む新しい学習記録 4件を取得しました（それ以前の分はこの端末に保存済み）。取組 2人／利用可 2人・総演習 8問（生徒の端末で未送信の分は含みません）"
+    },
+    {
+      "label": "tablet: class status re-read asks only for records created since the first read",
+      "ok": true,
+      "detail": {
+        "queries": 1,
+        "reads": 4,
+        "fetched": 4,
+        "mode": "diff"
+      }
+    },
+    {
+      "label": "tablet: analysis shows units and students",
+      "ok": true,
+      "detail": "E2E tablet の学習状況今日直近7日直近30日最新の記録を取得生徒の端末で未送信の解答は含みません。記録はこの端末に保存され、次回は新しい記録だけを取得します。取組人数2人利用可 2人中演習数10問送信済みの記録正答率30%1人あたり5問取組者平均学習推移（演習数）12/1012/1112/12212/1312/1412/15812/16単元別正答率（低い順・5問以上）数学A｜場合の数38%（8問）生徒別（氏名を押すと個別の学習状況）番号氏名演習数正答率最終学習苦手単元7合成 生徒tablet7 0%12/16場合の数2308合成 重複3 100%12/16—"
+    },
+    {
+      "label": "tablet: individual learning view opens",
+      "ok": true
+    },
+    {
+      "label": "tablet: suspension revokes open session",
+      "ok": true
+    },
+    {
+      "label": "tablet: resumed student re-enters",
+      "ok": true
+    },
+    {
+      "label": "tablet: own history cached on device",
+      "ok": true,
+      "detail": 7
+    },
+    {
+      "label": "tablet: history restored after reload",
+      "ok": true,
+      "detail": [
+        "7問",
+        "7問"
+      ]
+    },
+    {
+      "label": "tablet: teacher home has no material management",
+      "ok": true
+    },
+    {
+      "label": "tablet: Math II standalone question is selectable, graded and explained",
+      "ok": true
+    },
+    {
+      "label": "tablet: logout clears cached history",
+      "ok": true
+    },
+    {
+      "label": "tablet: no page errors (student)",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "label": "tablet: no page errors (teacher)",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "label": "phone: Google sign-in alone opens application",
+      "ok": true
+    },
+    {
+      "label": "phone: unknown class code names no class",
+      "ok": true
+    },
+    {
+      "label": "phone: application is pending and says it starts on approval",
+      "ok": true
+    },
+    {
+      "label": "phone: application takes seconds, not minutes",
+      "ok": true,
+      "detail": 185
+    },
+    {
+      "label": "phone: pending student not in student view",
+      "ok": true
+    },
+    {
+      "label": "phone: no question bodies read before approval",
+      "ok": true
+    },
+    {
+      "label": "phone: duplicate class and number refused",
+      "ok": true
+    },
+    {
+      "label": "phone: corrected number accepted",
+      "ok": true
+    },
+    {
+      "label": "phone: teacher sees the class code",
+      "ok": true
+    },
+    {
+      "label": "phone: teacher sees applicant name",
+      "ok": true
+    },
+    {
+      "label": "phone: roster counts registrations",
+      "ok": true,
+      "detail": "E2E phone登録 2承認待ち 2利用可 0利用停止 0null"
+    },
+    {
+      "label": "phone: 4-digit attendance number listed",
+      "ok": true
+    },
+    {
+      "label": "phone: teacher home shows the group card and key figures",
+      "ok": true
+    },
+    {
+      "label": "phone: teacher bulk approval saved",
+      "ok": true
+    },
+    {
+      "label": "phone: approval starts the waiting students",
+      "ok": true
+    },
+    {
+      "label": "phone: history starts collapsed",
+      "ok": true
+    },
+    {
+      "label": "phone: Weekly flags a selected range with too few questions",
+      "ok": true
+    },
+    {
+      "label": "phone: Weekly preview shows ten approved questions",
+      "ok": true
+    },
+    {
+      "label": "phone: two Weekly challenges run in one class at the same time",
+      "ok": true
+    },
+    {
+      "label": "phone: teacher 5min Review range lists the published units",
+      "ok": true,
+      "detail": [
+        " 場合の数（6問）",
+        " 確率の基本性質（6問）"
+      ]
+    },
+    {
+      "label": "phone: teacher 5min Review range saved",
+      "ok": true,
+      "detail": {
+        "enabled": {
+          "booleanValue": true
+        },
+        "units": {
+          "arrayValue": {
+            "values": [
+              {
+                "stringValue": "場合の数"
+              }
+            ]
+          }
+        },
+        "count": {
+          "integerValue": "3"
+        }
+      }
+    },
+    {
+      "label": "phone: 5min Review shows the 5-minute clock",
+      "ok": true
+    },
+    {
+      "label": "phone: 5min Review shows the explanation",
+      "ok": true
+    },
+    {
+      "label": "phone: 5min Review uses the teacher's count",
+      "ok": true,
+      "detail": [
+        "次の問題へ →",
+        "次の問題へ →",
+        "演習を終了する"
+      ]
+    },
+    {
+      "label": "phone: 5min Review shows the result at the end",
+      "ok": true,
+      "detail": "5分チャレンジ終了3 / 3 問正解（100%）場合の数：3 / 3回答は学習記録に保存されます。間違えた問題は「今日の解き直し」で復習でき、次回の5分チャレンジでも優先して出題されます。閉じる"
+    },
+    {
+      "label": "phone: 5min Review answers saved as daily5",
+      "ok": true,
+      "detail": [
+        "daily5",
+        "daily5",
+        "daily5"
+      ]
+    },
+    {
+      "label": "phone: 5min Review once a day per material",
+      "ok": true
+    },
+    {
+      "label": "phone: 5min Review set without leaving the teacher home",
+      "ok": true
+    },
+    {
+      "label": "phone: teacher can open the student screen as a trial",
+      "ok": true
+    },
+    {
+      "label": "phone: teacher trial 5min Review shows the result",
+      "ok": true
+    },
+    {
+      "label": "phone: teacher trial free practice shows the explanation",
+      "ok": true
+    },
+    {
+      "label": "phone: teacher trial saves nothing",
+      "ok": true
+    },
+    {
+      "label": "phone: teacher returns to the teacher screen",
+      "ok": true
+    },
+    {
+      "label": "phone: 5min Review stops at five minutes and shows the result",
+      "ok": true,
+      "detail": "5分経過！0 / 1 問正解（0%）場合の数：0 / 1回答は学習記録に保存されます。間違えた問題は「今日の解き直し」で復習でき、次回の5分チャレンジでも優先して出題されます。閉じる"
+    },
+    {
+      "label": "phone: approved student enters without the class code again",
+      "ok": true
+    },
+    {
+      "label": "phone: login read 0 unit files",
+      "ok": true,
+      "detail": {
+        "reads": 1,
+        "cacheHits": 4,
+        "mpCatalog": 1,
+        "lastStatus": 200
+      }
+    },
+    {
+      "label": "phone: first practice read 1 unit file",
+      "ok": true,
+      "detail": {
+        "reads": 2,
+        "cacheHits": 4,
+        "mpCatalog": 1,
+        "lastStatus": 200,
+        "mpUnits": 1
+      }
+    },
+    {
+      "label": "phone: unapproved question never delivered",
+      "ok": true
+    },
+    {
+      "label": "phone: answers saved with class",
+      "ok": true,
+      "detail": 5
+    },
+    {
+      "label": "phone: same unit re-practice read 0 more",
+      "ok": true,
+      "detail": {
+        "reads": 2,
+        "cacheHits": 4,
+        "mpCatalog": 1,
+        "lastStatus": 200,
+        "mpUnits": 1
+      }
+    },
+    {
+      "label": "phone: problem report saved",
+      "ok": true,
+      "detail": 1
+    },
+    {
+      "label": "phone: practice modes open",
+      "ok": true,
+      "detail": {
+        "今日の苦手克服": "practice opened",
+        "間隔反復トレーニング": "practice opened",
+        "今日の解き直し": "practice opened",
+        "授業前5分チャレンジ": "practice opened",
+        "単元確認テスト": "practice opened",
+        "学習カルテ": "dialog opened",
+        "ウィークリーチャレンジ": "dialog opened"
+      }
+    },
+    {
+      "label": "phone: 10-minute mode uses the normal question view and starts a timer",
+      "ok": true
+    },
+    {
+      "label": "phone: student sees both challenges with the title and the teacher's comment",
+      "ok": true
+    },
+    {
+      "label": "phone: Weekly uses free-practice rendering and applies its response lock",
+      "ok": true
+    },
+    {
+      "label": "phone: student home lists every running challenge",
+      "ok": true
+    },
+    {
+      "label": "phone: Weekly reload retains the same question and choice order",
+      "ok": true
+    },
+    {
+      "label": "phone: Weekly result is kept on the device when the connection drops",
+      "ok": true
+    },
+    {
+      "label": "phone: Weekly result is sent automatically when the connection returns",
+      "ok": true
+    },
+    {
+      "label": "phone: Weekly completion shows score, accuracy, time, own rank, podium and at most ten rows",
+      "ok": true
+    },
+    {
+      "label": "phone: the ranking has a manual update button",
+      "ok": true
+    },
+    {
+      "label": "phone: wrong answers are listed after the challenge",
+      "ok": true
+    },
+    {
+      "label": "phone: explanations are not drawn until opened",
+      "ok": true
+    },
+    {
+      "label": "phone: an opened wrong answer shows the question, own answer, correct answer and explanation",
+      "ok": true
+    },
+    {
+      "label": "phone: retry starts with only the wrong questions",
+      "ok": true
+    },
+    {
+      "label": "phone: retry does not change the challenge result",
+      "ok": true
+    },
+    {
+      "label": "phone: Weekly refuses another start of the same challenge on the same day",
+      "ok": true
+    },
+    {
+      "label": "phone: the other challenge of the class is still open to start",
+      "ok": true
+    },
+    {
+      "label": "phone: teacher weekly settings open",
+      "ok": true
+    },
+    {
+      "label": "phone: teacher ranking shows participants, finished, average accuracy and the ranked table",
+      "ok": true
+    },
+    {
+      "label": "phone: ending one challenge keeps the other running",
+      "ok": true
+    },
+    {
+      "label": "phone: class learning status",
+      "ok": true,
+      "detail": "期間を指定して学習状況を読み込む開始 終了 学習状況を読み込む新しい学習記録 5件を取得しました（それ以前の分はこの端末に保存済み）。取組 3人／利用可 3人・総演習 9問（生徒の端末で未送信の分は含みません）"
+    },
+    {
+      "label": "phone: class status re-read asks only for records created since the first read",
+      "ok": true,
+      "detail": {
+        "queries": 1,
+        "reads": 5,
+        "fetched": 5,
+        "mode": "diff"
+      }
+    },
+    {
+      "label": "phone: analysis shows units and students",
+      "ok": true,
+      "detail": "E2E phone の学習状況今日直近7日直近30日最新の記録を取得生徒の端末で未送信の解答は含みません。記録はこの端末に保存され、次回は新しい記録だけを取得します。取組人数3人利用可 3人中演習数11問送信済みの記録正答率27%1人あたり4問取組者平均学習推移（演習数）12/1012/1112/12212/1312/1412/15912/16単元別正答率（低い順・5問以上）数学A｜場合の数33%（9問）生徒別（氏名を押すと個別の学習状況）番号氏名演習数正答率最終学習苦手単元7合成 生徒phone7 0%12/16場合の数30合成 遅刻1 0%12/16—2308合成 重複3 100%12/16—"
+    },
+    {
+      "label": "phone: individual learning view opens",
+      "ok": true
+    },
+    {
+      "label": "phone: suspension revokes open session",
+      "ok": true
+    },
+    {
+      "label": "phone: resumed student re-enters",
+      "ok": true
+    },
+    {
+      "label": "phone: own history cached on device",
+      "ok": true,
+      "detail": 7
+    },
+    {
+      "label": "phone: history restored after reload",
+      "ok": true,
+      "detail": [
+        "7問",
+        "7問"
+      ]
+    },
+    {
+      "label": "phone: teacher home has no material management",
+      "ok": true
+    },
+    {
+      "label": "phone: Math II standalone question is selectable, graded and explained",
+      "ok": true
+    },
+    {
+      "label": "phone: logout clears cached history",
+      "ok": true
+    },
+    {
+      "label": "phone: no page errors (student)",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "label": "phone: no page errors (teacher)",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "label": "admin: catalog counts delivered standalone questions",
+      "ok": true
+    },
+    {
+      "label": "admin: material list carries no lesson delivery settings",
+      "ok": true
+    },
+    {
+      "label": "admin: Weekly release switch shown",
+      "ok": true
+    },
+    {
+      "label": "admin: a new class gets a class code at once",
+      "ok": true
+    },
+    {
+      "label": "admin: emergency stop closes student and teacher sessions",
+      "ok": true
+    },
+    {
+      "label": "admin: student cannot re-enter during stop",
+      "ok": true
+    },
+    {
+      "label": "admin: access restored after stop",
+      "ok": true
+    },
+    {
+      "label": "device cache: cleared by the emergency stop, unit read again after it is lifted",
+      "ok": true,
+      "detail": {
+        "reads": 6,
+        "cacheHits": 0,
+        "mpCatalog": 1,
+        "lastStatus": 200,
+        "mpCatalogPages": 4,
+        "mpUnits": 1
+      }
+    },
+    {
+      "label": "device cache: practice after re-entry reads the root only, no unit files",
+      "ok": true,
+      "detail": {
+        "reads": 1,
+        "cacheHits": 5,
+        "mpCatalog": 1,
+        "lastStatus": 200
+      }
+    },
+    {
+      "label": "admin: graduation action offered",
+      "ok": true
+    },
+    {
+      "label": "admin: no page errors",
+      "ok": true,
+      "detail": []
+    }
+  ]
+}
