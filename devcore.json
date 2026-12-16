@@ -452,8 +452,8 @@
       "title": "Weekly教材取得の切り分け・再試行",
       "implemented": true,
       "verified": true,
-      "released": false,
-      "evidence": "ローカル単体21/21。本番未確認。"
+      "released": true,
+      "evidence": "CI合格・Pages 49932889172。本番操作未確認。"
     }
   ],
   "tasks": [
