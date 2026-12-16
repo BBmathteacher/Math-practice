@@ -447,14 +447,7 @@
       "released": false,
       "evidence": "未着手。手入力の教材形式（content）に下書きとして取り込む想定（docs/5min-review-studio.md）"
     },
-    {
-      "id": "firebase-keyless-connection",
-      "title": "Firebase 鍵なし接続（データベースメタデータの読み取り）",
-      "implemented": true,
-      "verified": false,
-      "released": false,
-      "evidence": "手動起動専用 GitHub Actions。クラウド IAM 設定・実行前。文書アクセスなし。"
-    }
+    {"id":"wif-smoke","title":"Firebase鍵なし接続","implemented":true,"verified":false,"released":false}
   ],
   "tasks": [
     {
@@ -595,12 +588,7 @@
       "status": "検証待ち",
       "priority": "中"
     },
-    {
-      "id": "firebase-keyless-live-check",
-      "title": "鍵なし接続の初回設定と接続確認",
-      "status": "検証待ち",
-      "priority": "高"
-    }
+    {"id":"wif-live","title":"鍵なし接続の初回確認","status":"検証待ち","priority":"高"}
   ],
   "bugs": [
     {
