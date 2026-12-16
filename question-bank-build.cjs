@@ -6,10 +6,12 @@ const path = require("node:path");
 const crypto = require("node:crypto");
 const { checkImport } = require("./import-check.js");
 const { migration } = require("./question-bank-audit.cjs");
+const figureCheck = require("./math-figure.js");
 
 const publicFields = [
   "id", "materialId", "subject", "chapter", "section", "subunit", "originalId",
   "problemNumber", "kind", "text", "choices", "answer", "explanation", "published", "mathFormat",
+  "figure",
 ];
 const requiredStrings = ["subject", "materialId", "subunit", "text"];
 const optionalStrings = ["chapter", "section", "originalId", "problemNumber", "explanation"];
@@ -41,6 +43,7 @@ function build(rows, approvedIds) {
     if (!requiredStrings.every(key => nonempty(q[key])) ||
         !optionalStrings.every(key => q[key] == null || typeof q[key] === "string") ||
         ![undefined, null, "texlite1"].includes(q.mathFormat) ||
+        (q.figure != null && !figureCheck.valid(q.figure)) ||
         !Array.isArray(q.choices) || q.choices.length !== 4 || !q.choices.every(nonempty) ||
         !Number.isInteger(q.answer) || q.answer < 0 || q.answer > 3) {
       throw Error("Invalid approved question: " + q.id);

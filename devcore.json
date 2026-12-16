@@ -5,7 +5,7 @@
   "version": "2.0.0-rc（開発版・専用Firebase）",
   "stage": "検証待ち",
   "publicUrl": "https://bbmathteacher.github.io/Math-practice/",
-  "updatedAt": "2026-12-15T18:00:00+09:00",
+  "updatedAt": "2026-12-16T14:00:00+09:00",
   "features": [
     {
       "id": "auth-roles",
@@ -326,6 +326,22 @@
       "verified": false,
       "released": false,
       "evidence": "授業向けのブラウザ回帰試験で確認対象"
+    },
+    {
+      "id": "mathC-vector-figures",
+      "title": "数学C「ベクトル」の受け入れ：texlite1 のベクトル記法と、検査済み SVG の問題図（取込・配信・表示）",
+      "implemented": true,
+      "verified": true,
+      "released": true,
+      "evidence": "tests/math-figure.test.cjs 4件、エミュレータ E2E 44/44（確定版パッケージ、2026-12-16、docs/e2e-mathC-vector/results.json）、管理スクリプト45/45。CI（PR #25）成功。docs/mathC-vector-integration.md。2026-12-16 管理者承認により main にマージ（GitHub Pages に反映。Rules・索引の変更なし）"
+    },
+    {
+      "id": "publish-keeps-live-materials",
+      "title": "配信版の公開で、公開中の教材が抜けた版を拒否（--allow-removal で意図的な取り下げのみ）",
+      "implemented": true,
+      "verified": true,
+      "released": true,
+      "evidence": "tests/admin-scripts.e2e.cjs 45/45（2026-12-16、エミュレータ）。2026-12-16 管理者承認により main にマージ（GitHub Pages に反映。Rules・索引の変更なし）"
     }
   ],
   "tasks": [
@@ -430,6 +446,12 @@
       "title": "数学Ⅱ 内容重複22組と QUANTUM「同値重複0」の食い違いを QUANTUM 側で確認",
       "status": "未着手",
       "priority": "中"
+    },
+    {
+      "id": "mathC-vector-release",
+      "title": "数学C ベクトル 1,368問（公開候補として確定）：非公開登録（BB QUANTUM releases/mathC-vector-A の手順1）→ 教員確認（50形式・159問）→ 管理者承認後に配信版（数学A・Ⅱを含む）の公開",
+      "status": "検証待ち",
+      "priority": "中"
     }
   ],
   "bugs": [
@@ -450,11 +472,11 @@
     }
   ],
   "tests": {
-    "lastRunAt": "2026-12-15T18:00:00+09:00",
-    "passed": 430,
+    "lastRunAt": "2026-12-16T11:00:00+09:00",
+    "passed": 480,
     "failed": 0,
     "skipped": 0,
-    "source": "単体63（node --test）＋learning-migration、Rules 171（account-access.py）＋役割行列（final-access.py）、ブラウザ154（accounts-browser.e2e.cjs）、管理スクリプト42。すべてエミュレータ。負荷 docs/load-test-class-start-2026-12-15.json（40人）、docs/load-test-batch-2026-12-14.json（100人）"
+    "source": "単体63（node --test）＋learning-migration、Rules 171（account-access.py）＋役割行列（final-access.py）、ブラウザ154（accounts-browser.e2e.cjs）、管理スクリプト42。すべてエミュレータ。負荷 docs/load-test-class-start-2026-12-15.json（40人）、docs/load-test-batch-2026-12-14.json（100人）。追加（2026-12-16）：単体 math-figure 4件、数学C ベクトル E2E 44件（mathC-vector-emulator.e2e.cjs、確定版で再実行）、管理スクリプトの拒否試験2件"
   },
   "deploy": {
     "status": "success",
@@ -491,7 +513,7 @@
   ],
   "resources": {
     "firebaseProject": "pc-challenge-7245a",
-    "notes": "専用プロジェクト（Spark）。本番の読み書き・容量は未取得（null）。推計（100人・教員1人）：改修後の読み取り/日 30問 約5,440・100問 約11,040（改修前 23,734・72,734）、書き込み/日 30問 700・100問 2,100。容量は30問/日で3年 約1.05 GiB（docs/answer-queue-2026-12-14.md）。共有プロジェクト bb-education-cf310 は main の公開版が使用中"
+    "notes": "専用プロジェクト（Spark）。本番の読み書き・容量は未取得（null）。推計（100人・教員1人）：改修後の読み取り/日 30問 約5,440・100問 約11,040（改修前 23,734・72,734）、書き込み/日 30問 700・100問 2,100。容量は30問/日で3年 約1.05 GiB（docs/answer-queue-2026-12-14.md）。共有プロジェクト bb-education-cf310 は main の公開版が使用中。数学C ベクトル（推計、未登録）：問題文書 約1.6 MB＋配信ファイル 約1.6 MB、登録時の書き込み 約1,370回（1回限り）、教員の「従来の教材管理」を開くたびの読み取り +約1,370"
   },
   "handover": "HANDOVER.md"
 }

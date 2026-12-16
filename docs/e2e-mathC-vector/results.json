@@ -1,0 +1,323 @@
+{
+ "date": "2026-12-16T00:55:11.809Z",
+ "environment": "Firebase Auth/Firestore emulator (demo project), Chromium",
+ "package": {
+  "questions": 1368,
+  "figures": 454
+ },
+ "passed": 44,
+ "total": 44,
+ "checks": [
+  {
+   "label": "teacher: package registered (1368 questions)",
+   "ok": true,
+   "detail": {
+    "seconds": 9.018
+   }
+  },
+  {
+   "label": "teacher: all stored unpublished, 類題 with original ID",
+   "ok": true,
+   "detail": 1368
+  },
+  {
+   "label": "teacher: 454 figures stored with the questions",
+   "ok": true,
+   "detail": 454
+  },
+  {
+   "label": "teacher: hierarchy 数学C／ベクトル／平面・空間",
+   "ok": true,
+   "detail": [
+    "平面上のベクトル",
+    "空間のベクトル"
+   ]
+  },
+  {
+   "label": "teacher: material created unpublished",
+   "ok": true,
+   "detail": {
+    "id": "mathC-vector-A",
+    "title": "ベクトル（数学C）",
+    "unit": "数学C",
+    "subject": "数学C",
+    "chapter": "ベクトル",
+    "published": false
+   }
+  },
+  {
+   "label": "teacher: re-import skips every existing ID",
+   "ok": true
+  },
+  {
+   "label": "teacher: question list shows no raw TeX",
+   "ok": true,
+   "detail": 0
+  },
+  {
+   "label": "teacher: no page errors",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "label": "release: 数学C and 数学A published to the emulator",
+   "ok": true,
+   "detail": {
+    "count": 1374,
+    "units": 13
+   }
+  },
+  {
+   "label": "release: every unit file within the 900 KiB document limit",
+   "ok": true,
+   "detail": {
+    "largest": 233963,
+    "total": 1567582
+   }
+  },
+  {
+   "label": "phone: 数学C offered next to 数学A",
+   "ok": true,
+   "detail": [
+    "数学Ⅰ",
+    "数学Ⅱ",
+    "数学Ⅲ",
+    "数学A",
+    "数学B",
+    "数学C"
+   ]
+  },
+  {
+   "label": "phone: units of ベクトル listed",
+   "ok": true,
+   "detail": {
+    "units": 12,
+    "target": "対象 40問"
+   }
+  },
+  {
+   "label": "phone: figure shown with its question (CVA-01(1))",
+   "ok": true,
+   "detail": {
+    "shown": true,
+    "loaded": true,
+    "width": 332,
+    "height": 248,
+    "inView": true,
+    "dataUrl": true
+   }
+  },
+  {
+   "label": "phone: wrong answer graded, explanation shown",
+   "ok": true,
+   "detail": "mcva-01-1-03"
+  },
+  {
+   "label": "phone: correct answer graded",
+   "ok": true,
+   "detail": "mcva-01-3-03"
+  },
+  {
+   "label": "phone: questions with figures met (ベクトルの意味)",
+   "ok": true,
+   "detail": {
+    "figures": 5,
+    "answered": 5
+   }
+  },
+  {
+   "label": "phone: only questions of the chosen unit",
+   "ok": true,
+   "detail": 5
+  },
+  {
+   "label": "phone: answers stored with subject 数学C and the unit",
+   "ok": true,
+   "detail": {
+    "stored": 5,
+    "answered": 5
+   }
+  },
+  {
+   "label": "phone: recent history shows no raw TeX",
+   "ok": true,
+   "detail": 0
+  },
+  {
+   "label": "phone: no page errors",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "label": "tablet: 数学C offered next to 数学A",
+   "ok": true,
+   "detail": [
+    "数学Ⅰ",
+    "数学Ⅱ",
+    "数学Ⅲ",
+    "数学A",
+    "数学B",
+    "数学C"
+   ]
+  },
+  {
+   "label": "tablet: units of ベクトル listed",
+   "ok": true,
+   "detail": {
+    "units": 12,
+    "target": "対象 70問"
+   }
+  },
+  {
+   "label": "tablet: figure shown with its question (CVA-29(1))",
+   "ok": true,
+   "detail": {
+    "shown": true,
+    "loaded": true,
+    "width": 340,
+    "height": 206,
+    "inView": true,
+    "dataUrl": true
+   }
+  },
+  {
+   "label": "tablet: wrong answer graded, explanation shown",
+   "ok": true,
+   "detail": "mcva-29-1-10"
+  },
+  {
+   "label": "tablet: correct answer graded",
+   "ok": true,
+   "detail": "mcva-29-3-07"
+  },
+  {
+   "label": "tablet: questions with figures met (空間のベクトル)",
+   "ok": true,
+   "detail": {
+    "figures": 5,
+    "answered": 5
+   }
+  },
+  {
+   "label": "tablet: only questions of the chosen unit",
+   "ok": true,
+   "detail": 5
+  },
+  {
+   "label": "tablet: answers stored with subject 数学C and the unit",
+   "ok": true,
+   "detail": {
+    "stored": 5,
+    "answered": 5
+   }
+  },
+  {
+   "label": "tablet: recent history shows no raw TeX",
+   "ok": true,
+   "detail": 0
+  },
+  {
+   "label": "tablet: no page errors",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "label": "pc: 数学C offered next to 数学A",
+   "ok": true,
+   "detail": [
+    "数学Ⅰ",
+    "数学Ⅱ",
+    "数学Ⅲ",
+    "数学A",
+    "数学B",
+    "数学C"
+   ]
+  },
+  {
+   "label": "pc: units of ベクトル listed",
+   "ok": true,
+   "detail": {
+    "units": 12,
+    "target": "対象 144問"
+   }
+  },
+  {
+   "label": "pc: wrong answer graded, explanation shown",
+   "ok": true,
+   "detail": "mcva-22-1-07"
+  },
+  {
+   "label": "pc: correct answer graded",
+   "ok": true,
+   "detail": "mcva-22-1-10"
+  },
+  {
+   "label": "pc: figure shown with its question (CVA-19(1))",
+   "ok": true,
+   "detail": {
+    "shown": true,
+    "loaded": true,
+    "width": 340,
+    "height": 258,
+    "inView": true,
+    "dataUrl": true
+   }
+  },
+  {
+   "label": "pc: questions with figures met (位置ベクトル)",
+   "ok": true,
+   "detail": {
+    "figures": 3,
+    "answered": 5
+   }
+  },
+  {
+   "label": "pc: only questions of the chosen unit",
+   "ok": true,
+   "detail": 5
+  },
+  {
+   "label": "pc: answers stored with subject 数学C and the unit",
+   "ok": true,
+   "detail": {
+    "stored": 5,
+    "answered": 5
+   }
+  },
+  {
+   "label": "pc: recent history shows no raw TeX",
+   "ok": true,
+   "detail": 0
+  },
+  {
+   "label": "pc: no page errors",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "label": "数学A: practice and grading unchanged, no figure area",
+   "ok": true,
+   "detail": {
+    "id": "e2e-a-1",
+    "fig": {
+     "shown": false,
+     "hidden": true
+    }
+   }
+  },
+  {
+   "label": "数学A: no page errors",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "label": "数学A・Ⅱ materials, questions and learning history unchanged",
+   "ok": true
+  },
+  {
+   "label": "learning records added only by this run's students",
+   "ok": true
+  }
+ ],
+ "note": "Synthetic accounts on the Firebase emulator. The release was approved with a synthetic ledger for the emulator only. Final package (2026-12-16, parallelepiped labels revised). Screenshots were reviewed but are not stored here (they show question bodies)."
+}

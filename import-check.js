@@ -1,12 +1,15 @@
 // Math Practice import checks for the teacher screen "問題データ一括登録（JSON）".
 // schemaVersion 1: QS 数学A packages (material qs035-probability), unchanged behaviour.
 // schemaVersion 2: several materials and subjects (e.g. 数学Ⅱ), kinds 原題・類題・演習,
-//   optional mathFormat "texlite1".  Nothing is overwritten: callers skip existing IDs.
+//   optional mathFormat "texlite1" and optional figure {svg, alt} (math-figure.js).
+//   Nothing is overwritten: callers skip existing IDs.
 // Pure function, also run under Node by external package tests (keep it free of DOM access).
 (function (root) {
   const MATERIAL_ID = /^[A-Za-z0-9_-]{1,80}$/;
   const KINDS = new Set(["原題", "類題", "演習"]);
   const FORMATS = new Set([undefined, null, "texlite1"]);
+  const figures = () => root.MathPracticeFigure || (typeof require === "function" ? require("./math-figure.js") : null);
+  const figureOk = figure => figure === undefined || figure === null || Boolean(figures()?.valid(figure));
   function checkImport(payload, existing) {
     existing = existing || {};
     if (!payload || ![1, 2].includes(payload.schemaVersion) || !Array.isArray(payload.questions) || !payload.questions.length) throw Error("形式が違います");
@@ -34,7 +37,7 @@
       const c = q && q.classification, materialId = v2 ? q && q.materialId : "qs035-probability", practice = v2 && q && q.kind === "演習";
       const base = q && typeof q.id === "string" && q.id && !q.id.includes("/") && !ids.has(q.id) && typeof q.text === "string" && q.text.trim() && Array.isArray(q.choices) && q.choices.length === 4 && q.choices.every(x => typeof x === "string" && x.trim()) && new Set(q.choices.map(x => x.trim())).size === 4 && Number.isInteger(q.answer) && q.answer >= 0 && q.answer <= 3 && c && c.subunit;
       const linked = practice ? q.originalId === null || q.originalId === undefined : originals.has(q && q.originalId);
-      const v2ok = !v2 || (KINDS.has(q.kind) && typeof materialId === "string" && (materials.has(materialId) || known.has(materialId)) && FORMATS.has(q.mathFormat));
+      const v2ok = !v2 || (KINDS.has(q.kind) && typeof materialId === "string" && (materials.has(materialId) || known.has(materialId)) && FORMATS.has(q.mathFormat) && figureOk(q.figure));
       if (!base || !linked || !v2ok) throw Error("不正な問題: " + (q && q.id));
       ids.add(q.id);
       const { source, ...fields } = q;

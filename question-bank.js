@@ -2,6 +2,8 @@
   const digestPattern = /^[a-f0-9]{64}$/;
   const validText = value => typeof value === "string" && Boolean(value.trim());
   const optionalText = value => value === null || typeof value === "string";
+  // Figures (数学C) are checked with math-figure.js, loaded before this file in the app and required under Node.
+  const validFigure = figure => Boolean((root.MathPracticeFigure || (typeof require === "function" ? require("./math-figure.js") : null))?.valid(figure));
 
   function catalog(manifest) {
     if (manifest?.schemaVersion !== 2 || !Array.isArray(manifest.units)) {
@@ -69,11 +71,12 @@
         const key = [q.subject, q.materialId, q.chapter || "", q.section || "", q.subunit];
         if (Object.keys(q).some(key => ![
           "id","originalId","problemNumber","kind","subject","materialId","chapter","section","subunit",
-          "text","choices","answer","explanation","published","mathFormat"
+          "text","choices","answer","explanation","published","mathFormat","figure"
         ].includes(key)) || q.id !== id || (q.originalId ?? null) !== originalId || (q.problemNumber ?? null) !== problemNumber ||
             key.some((value, i) => unit.key[i] !== value) || q.kind !== kind || q.published !== true ||
             !validText(q.text) || !Array.isArray(q.choices) || q.choices.length !== 4 ||
-            !q.choices.every(validText) || !Number.isInteger(q.answer) || q.answer < 0 || q.answer > 3) {
+            !q.choices.every(validText) || !Number.isInteger(q.answer) || q.answer < 0 || q.answer > 3 ||
+            (q.figure != null && !validFigure(q.figure))) {
           throw Error("Question unit does not match catalog");
         }
         byQuestionId.set(id, q);
