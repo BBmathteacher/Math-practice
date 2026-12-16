@@ -114,7 +114,7 @@
 
   // ---- Staff panel -------------------------------------------------------------------------------
   let ctx = null, version = 0, roster = [], classes = [];
-  const panel = el("section", {id:"account-panel", className:"panel staff-page"});
+  const panel = el("section", {id:"account-panel", className:"panel account-workspace"});
   const classSelect = el("select", {name:"classId", "aria-label":"クラス"});
   const search = el("input", {type:"search", placeholder:"氏名・出席番号で検索", "aria-label":"生徒検索"});
   const statusFilter = el("select", {"aria-label":"状態"},
@@ -183,12 +183,12 @@
   function summary(classId, full) {
     const count = state => roster.filter(row => row.status === state).length;
     const numbers = new Set(roster.map(row => row.number));
-    const top = Math.max(0, ...numbers);
+    const top = Math.min(100, Math.max(0, ...numbers));
     const gaps = [];
     for (let n = 1; n < top; n++) if (!numbers.has(n)) gaps.push(n);
     return className(classId) + "：登録 " + roster.length + "人（承認待ち " + count("pending") + "・利用可 " + count("approved")
       + (count("suspended") ? "・停止 " + count("suspended") : "") + "）。出席番号の重複はありません"
-      + (gaps.length ? "。未登録の番号：" + gaps.join(", ") : "") + (full ? "（100人を超える分は表示されません）" : "");
+      + (gaps.length ? "。未登録の番号：" + gaps.length + "件" : "") + (full ? "（100人を超える分は表示されません）" : "");
   }
 
   async function approveSelected(button) {
