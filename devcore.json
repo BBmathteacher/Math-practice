@@ -452,8 +452,8 @@
       "title": "Weekly教材取得・Safari互換性",
       "implemented": true,
       "verified": true,
-      "released": false,
-      "evidence": "Safari再現試験・単体22/22。本番実機未確認。"
+      "released": true,
+      "evidence": "単体22/22・Pages 49933882098。実機未確認。"
     }
   ],
   "tasks": [
