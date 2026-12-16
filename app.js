@@ -1414,7 +1414,7 @@
         const selected=weekly.draw(await weeklyPool(scopes),c.n,user.uid,today,c.id);
         rows=await bank.questions(selected.map(q=>q.id));
         if(!live()) return;
-        progress={classId:c.classId,eventId:c.id,legacy:c.legacy,title:c.title,period:periodOf(c,today),rankId:crypto.randomUUID(),scopes,ids:rows.map(q=>q.id),index:0,
+        progress={classId:c.classId,eventId:c.id,legacy:c.legacy,title:c.title,period:periodOf(c,today),day:today,rankId:crypto.randomUUID(),scopes,ids:rows.map(q=>q.id),index:0,
           limit:c.min*60000,lock:c.lock*1000,started:Date.now(),results:[],answered:false};
         weeklyStore(key,progress);
         status.textContent="受験を登録中…";
@@ -1435,7 +1435,8 @@
       release=null;
       reviewMode="weekly";
       reviewTags=new Map(rows.map(q=>[q.id,"weekly:"+c.id]));
-      activeQuestions=rows.map(q=>weekly.permute(q,user.uid,today,progress.eventId));
+      // Choice order from the day the attempt started (a period-long attempt resumed after midnight keeps its order).
+      activeQuestions=rows.map(q=>weekly.permute(q,user.uid,progress.day??today,progress.eventId));
       activeIndex=progress.index;
       activeMaterial=data.materials.find(m=>m.id===activeQuestions[0].materialId);
       weeklyClose();
