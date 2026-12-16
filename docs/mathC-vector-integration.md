@@ -55,9 +55,9 @@ FIREBASE_COMPAT_DIR=<node_modules/firebase@10.14.1> PACKAGE=<リポジトリ外�
 
 ## 本番までに必要なこと（管理者）
 
-0. この PR のマージとアプリへの反映（反映前に登録するとベクトル記号と図が表示されない）。
-1. 登録：教員画面の「問題データ一括登録（JSON）」で BB QUANTUM の `releases/mathC-vector-A/package.json`（非公開で登録、生徒画面は変わらない）。
-2. 教員確認：品質7項目のうち教員4項目（BB QUANTUM `docs/mathC-vector-quality.md`）。承認は内容ハッシュに結び付く。
+0. この PR のマージとアプリへの反映（2026-12-16 実施。反映前に登録するとベクトル記号と図が表示されない）。
+1. 登録：教員画面の「問題データ一括登録（JSON）」で BB QUANTUM の `releases/mathC-vector-A/package.json`（非公開で登録、生徒画面は変わらない）。前後に Cloud Shell で読み取りだけの確認（各1ブロック、公開中の版が変わらないこと）。
+2. 教員確認：品質7項目のうち教員4項目。形式ごと（50形式）に代表問題と特殊ケース計159問を確認（BB QUANTUM `docs/mathC-vector-quality.md`）。承認は内容ハッシュに結び付く。
 3. 公開：runbook §8。単元一覧に**公開中の数学A・Ⅱの単元を必ず含める**（含めない版は publish-bank が拒否）。
 4. 教材 `mathC-vector-A` の公開チェック。
 

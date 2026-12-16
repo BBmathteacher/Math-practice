@@ -5,7 +5,7 @@
   "version": "2.0.0-rc（開発版・専用Firebase）",
   "stage": "検証待ち",
   "publicUrl": "https://bbmathteacher.github.io/Math-practice/",
-  "updatedAt": "2026-12-16T11:00:00+09:00",
+  "updatedAt": "2026-12-16T14:00:00+09:00",
   "features": [
     {
       "id": "auth-roles",
@@ -332,16 +332,16 @@
       "title": "数学C「ベクトル」の受け入れ：texlite1 のベクトル記法と、検査済み SVG の問題図（取込・配信・表示）",
       "implemented": true,
       "verified": true,
-      "released": false,
-      "evidence": "tests/math-figure.test.cjs 4件、エミュレータ E2E 44/44（確定版パッケージ、2026-12-16、docs/e2e-mathC-vector/results.json）、管理スクリプト45/45。CI（PR #25）成功。docs/mathC-vector-integration.md。本番未反映"
+      "released": true,
+      "evidence": "tests/math-figure.test.cjs 4件、エミュレータ E2E 44/44（確定版パッケージ、2026-12-16、docs/e2e-mathC-vector/results.json）、管理スクリプト45/45。CI（PR #25）成功。docs/mathC-vector-integration.md。2026-12-16 管理者承認により main にマージ（GitHub Pages に反映。Rules・索引の変更なし）"
     },
     {
       "id": "publish-keeps-live-materials",
       "title": "配信版の公開で、公開中の教材が抜けた版を拒否（--allow-removal で意図的な取り下げのみ）",
       "implemented": true,
       "verified": true,
-      "released": false,
-      "evidence": "tests/admin-scripts.e2e.cjs 45/45（2026-12-16、エミュレータ）"
+      "released": true,
+      "evidence": "tests/admin-scripts.e2e.cjs 45/45（2026-12-16、エミュレータ）。2026-12-16 管理者承認により main にマージ（GitHub Pages に反映。Rules・索引の変更なし）"
     }
   ],
   "tasks": [
@@ -449,7 +449,7 @@
     },
     {
       "id": "mathC-vector-release",
-      "title": "数学C ベクトル 1,368問（図454）：PR #25 のマージ・反映 → 非公開登録 → 教員4項目の確認 → 配信版（数学A・Ⅱを含む）の公開（いずれも管理者承認後）",
+      "title": "数学C ベクトル 1,368問（公開候補として確定）：非公開登録（BB QUANTUM releases/mathC-vector-A の手順1）→ 教員確認（50形式・159問）→ 管理者承認後に配信版（数学A・Ⅱを含む）の公開",
       "status": "検証待ち",
       "priority": "中"
     }
