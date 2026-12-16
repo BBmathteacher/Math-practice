@@ -1,6 +1,7 @@
 # CHANGELOG — Math Practice
 
 ## Unreleased
+- 数学C「ベクトル」の受け入れ：texlite1 に `\vec`・`\overrightarrow`・`\sin\cos\tan`・`\theta` を追加。問題に任意の図（`figure: {svg, alt}`）を追加し、取込・配信版作成・端末読込の3か所で検査（要素・属性の許可リスト、4 KB 以下）、画像として表示。図のない既存問題の承認ハッシュは不変。エミュレータ E2E 44/44（docs/mathC-vector-integration.md）。
 - 10分チャレンジをフリー演習の範囲選択・出題・保存で実装。Weeklyは結果の信頼性確認まで本番UIとFirestoreの既定設定で保留。
 - Weeklyを既存の配信・フリー演習・Firestoreで実行する学習イベントへ変更。日付・生徒ごとの抽選、選択肢の並べ替え、Rulesの日次参加制限、教員の参加状況を追加。
 - フリー演習の数学Ⅱ初期選択と章別単元表示、本人履歴の折りたたみを追加。

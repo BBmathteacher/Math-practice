@@ -56,10 +56,13 @@ function duplicateKey(row) {
 }
 
 function snapshotHash(row) {
-  return hash([
+  const fields = [
     row.id, row.originalId, row.materialId, row.subject, row.chapter, row.section, row.subunit,
     row.kind, row.text, row.choices, row.answer, row.explanation, row.mathFormat,
-  ].map(value => value ?? null));
+  ].map(value => value ?? null);
+  // A figure is part of what the teacher approves; rows without one keep their earlier hash.
+  if (row.figure != null) fields.push(row.figure);
+  return hash(fields);
 }
 
 // Verification rows must carry a fingerprint for the same normalized comparison record.

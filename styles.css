@@ -39,6 +39,14 @@ button,input,textarea,select{font-family:inherit}
 .mp-sqrt{white-space:nowrap}
 .mp-rad{border-top:1px solid currentColor;padding:0 .1em 0 .05em}
 @media (max-width:480px){.mp-math{white-space:normal}}
+/* 数学C: vector arrow over a letter or a pair of points, and upright function names */
+.mp-vec{display:inline-block;position:relative;padding-top:.38em;line-height:1}
+.mp-vec::before{content:"";position:absolute;left:.06em;right:.1em;top:.22em;border-top:1px solid currentColor}
+.mp-vec::after{content:"";position:absolute;right:.08em;top:.1em;width:.22em;height:.22em;border:solid currentColor;border-width:1px 1px 0 0;transform:rotate(45deg)}
+.mp-fn{font-style:normal;margin-right:.12em}
+/* 数学C: question figure (validated SVG drawn as an image) */
+.mp-figure{margin:.6rem auto;max-width:340px;width:100%}
+.mp-figure img{display:block;width:100%;height:auto;background:#fff;border:1px solid #e1e6ef;border-radius:8px}
 
 /* V2 visual foundation — role authorization unchanged */
 :root{--navy:#142c50;--blue:#245cc2;--line:#dce5f0;--muted:#52647b;background:#f0f4fa}
