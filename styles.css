@@ -423,3 +423,26 @@ footer{font-size:12px;color:#8090a6;text-align:center;padding:18px 0}
 .analysis-head select{width:auto!important;flex:0 0 auto;max-width:160px}
 .roster-toolbar label{white-space:nowrap}
 @media(max-width:700px){#student-view .stats-grid.student-kpis{grid-template-columns:repeat(6,minmax(0,1fr))}#student-view .student-kpis .stat-card{grid-column:span 2}#student-view .student-kpis .stat-card:nth-child(n+4){grid-column:span 3}}
+
+/* Weekly teacher builder: scoped to avoid changing student exercises. */
+.weekly-builder{font-family:inherit;font-size:14px;color:var(--navy);display:grid;gap:14px;line-height:1.6}
+.weekly-builder .weekly-section{min-width:0;border:1px solid var(--line);border-radius:14px;padding:16px;background:#fff;margin:0}
+.weekly-builder h3{font-size:16px;font-weight:800;margin:0 0 12px}
+.weekly-builder .weekly-hint{font-size:12px;color:var(--muted);margin:0 0 10px}
+.weekly-builder .weekly-fields{gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.weekly-builder .weekly-fields label,.weekly-monitor>label{font-size:12px;font-weight:700;color:var(--muted);min-width:0}
+.weekly-builder select,.weekly-builder input:not([type=checkbox]){width:100%;min-width:0;max-width:100%;font:inherit;font-size:14px;padding:9px 10px;border:1px solid var(--line);border-radius:9px;background:#f8faff;color:var(--navy)}
+.weekly-options{display:grid;gap:6px;margin-top:8px}
+.weekly-builder .weekly-option{display:flex;align-items:center;gap:10px;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font-size:14px;font-weight:500;cursor:pointer;overflow-wrap:anywhere}
+.weekly-option:has(input:checked){border-color:var(--blue);background:#eef4ff;color:var(--blue)}
+.weekly-option input{accent-color:var(--blue);width:17px;height:17px;flex:none;margin:0}
+.weekly-unit-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;font-size:13px}
+.weekly-select-all{font:inherit;font-size:12px;color:var(--blue);background:transparent;border:0;padding:8px;cursor:pointer}
+.weekly-builder [data-ranges]{display:flex;flex-wrap:wrap;gap:6px;list-style:none;padding:0;margin:12px 0 0}
+.weekly-builder [data-ranges] li{font-size:12px;background:#eef4ff;border-radius:8px;padding:5px 8px}
+.weekly-builder [data-ranges] button{font:inherit;border:0;background:transparent;color:var(--blue);cursor:pointer}
+.weekly-summary{font-weight:700;font-size:13px;margin:0;color:var(--muted)}
+.weekly-preview-button{width:100%;min-height:44px}
+.weekly-monitor summary{font-weight:700;cursor:pointer}
+.weekly-monitor[open] summary{margin-bottom:12px}
+@media(max-width:480px){.weekly-builder .weekly-section{padding:12px}.weekly-builder .weekly-fields{grid-template-columns:minmax(0,1fr)}.weekly-builder .weekly-option{font-size:13px}}
