@@ -173,17 +173,37 @@ service cloud.firestore {
         }
         allow get: if activeClass(classId) && (manages(classId) || inClass(classId));
         allow list: if request.query.limit <= 20 && activeClass(classId) && (manages(classId) || inClass(classId));
+        function common() {
+          return nonempty(d().title, 80) && d().minutes is int && d().minutes >= 1 && d().minutes <= 60
+            && d().n is int && d().n >= 1 && d().n <= 10
+            && d().createdBy == request.auth.uid && d().createdAt == request.time && d().from == request.time
+            && d().until is timestamp && d().until > request.time && d().until <= request.time + duration.value(14, 'd');
+        }
+        // Teacher items: questions without answers + a key document written in the same batch.
+        function teacherItems() {
+          return d().keys().hasOnly(['title','minutes','n','questions','itemIds','hashes','from','until','createdBy','createdAt'])
+            && d().questions is list && d().questions.size() == d().n
+            && d().itemIds is list && d().itemIds.size() == d().n && d().itemIds.toSet().size() == d().n
+            && d().hashes is list && d().hashes.size() == d().n
+            && existsAfter(/databases/$(database)/documents/mpClasses/$(classId)/reviewKeys/$(deliveryId))
+            && itemsOk();
+        }
+        // 教材から作成: references to approved catalog questions ({s: subject, m: material, q: question ID}) only.
+        // No bodies and no answers are copied: students read them from the catalog they already use for practice.
+        function refOk(k) {
+          let r = d().refs[k];
+          return r is map && r.keys().hasOnly(['s','m','q']) && r.keys().hasAll(['s','m','q'])
+            && nonempty(r.s, 200) && nonempty(r.m, 200) && nonempty(r.q, 200);
+        }
+        function bankRefs() {
+          let n = d().n;
+          return d().keys().hasOnly(['title','minutes','n','source','refs','from','until','createdBy','createdAt'])
+            && d().source == 'bank' && d().refs is list && d().refs.size() == n
+            && refOk(0) && (n < 2 || refOk(1)) && (n < 3 || refOk(2)) && (n < 4 || refOk(3)) && (n < 5 || refOk(4))
+            && (n < 6 || refOk(5)) && (n < 7 || refOk(6)) && (n < 8 || refOk(7)) && (n < 9 || refOk(8)) && (n < 10 || refOk(9));
+        }
         allow create: if manages(classId) && activeClass(classId) && deliveryId.matches('^[0-9a-f-]{36}$')
-          && d().keys().hasOnly(['title','minutes','n','questions','itemIds','hashes','from','until','createdBy','createdAt'])
-          && nonempty(d().title, 80) && d().minutes is int && d().minutes >= 1 && d().minutes <= 60
-          && d().n is int && d().n >= 1 && d().n <= 10
-          && d().questions is list && d().questions.size() == d().n
-          && d().itemIds is list && d().itemIds.size() == d().n && d().itemIds.toSet().size() == d().n
-          && d().hashes is list && d().hashes.size() == d().n
-          && d().createdBy == request.auth.uid && d().createdAt == request.time && d().from == request.time
-          && d().until is timestamp && d().until > request.time && d().until <= request.time + duration.value(14, 'd')
-          && existsAfter(/databases/$(database)/documents/mpClasses/$(classId)/reviewKeys/$(deliveryId))
-          && itemsOk();
+          && common() && (teacherItems() || bankRefs());
         // Ending early: only the end time moves, to now.
         allow update: if manages(classId) && d().diff(resource.data).affectedKeys().hasOnly(['until'])
           && d().until == request.time && resource.data.until > request.time;

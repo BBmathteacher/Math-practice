@@ -619,3 +619,25 @@ footer{font-size:12px;color:#8090a6;text-align:center;padding:18px 0}
 .rv-segment label{flex:1 1 160px;white-space:nowrap}
 .rv-field select{max-width:none!important}
 .rv-check[hidden]{display:none!important}
+/* 5min Review: 教材から作成・写真から作成 */
+.rv-entry{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}.rv-entry .primary-button{flex:1 1 120px}
+.rv-cands{display:grid;gap:8px}
+.rv-cand{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff;display:grid;gap:6px;min-width:0}
+.rv-cand.is-picked{border-color:#536df0;background:#f7f8ff}
+.rv-cand-head{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.rv-cand-head small{color:#58677c;font-size:12px;flex:1 1 160px}
+.rv-cand-head button{min-height:40px}
+.rv-cand-text{font-size:15px;line-height:1.8;overflow-wrap:anywhere;white-space:pre-wrap}
+.rv-cand-choices{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:2px 12px;font-size:14px}
+.rv-match{font-size:12px;font-weight:800;color:#3349bd;background:#eef0ff;border-radius:7px;padding:3px 8px}
+.rv-figure{max-width:420px}.rv-figure svg,.rv-figure img{max-width:100%;height:auto}
+.rv-tray{border:1px dashed #c6cdf6;border-radius:14px;padding:12px;background:#fbfbff;display:grid;gap:10px}
+.rv-tray-title{margin:0;font-size:15px}
+.rv-tray-list{margin:0;padding:0;list-style:none;display:grid;gap:6px}
+.rv-tray-row{display:flex;gap:8px;align-items:center;justify-content:space-between;background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.rv-tray-row small{color:#58677c;font-size:12px;margin-right:6px}.rv-tray-text{display:block;font-size:13px;color:#3a4660;overflow-wrap:anywhere}
+.rv-photo-input{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.rv-file{font-size:13px;min-height:44px}
+.rv-photo img{max-width:100%;max-height:360px;border-radius:10px;border:1px solid var(--line);display:block}
+.rv-photo small{color:#58677c;font-size:12px}
+@media(max-width:600px){.rv-photo-input{grid-template-columns:1fr}.rv-cand-choices{grid-template-columns:1fr 1fr}}
+.rv-quantum{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff;display:grid;gap:8px}.rv-quantum summary{cursor:pointer;font-weight:800;font-size:14px;min-height:32px}

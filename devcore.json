@@ -440,12 +440,20 @@
       "evidence": "同上。正答は提出後か受付終了2分後まで生徒に非公開（Rules）。設計：docs/5min-review-studio.md。Rules 適用と本番確認は管理者承認待ち"
     },
     {
-      "id": "review-photo-pdf",
-      "title": "5min Review 写真・PDFからの登録と誘導付き問題への自動変換（SPECTRA・QUANTUM 連携）",
-      "implemented": false,
-      "verified": false,
+      "id": "review-bank-reuse",
+      "title": "5min Review 教材から作成：承認済み問題を単元・出題形式で絞り、ランダム／手動で配信（参照のみ保存）",
+      "implemented": true,
+      "verified": true,
       "released": false,
-      "evidence": "未着手。手入力の教材形式（content）に下書きとして取り込む想定（docs/5min-review-studio.md）"
+      "evidence": "claude/5min-review-reuse。単体8・Rules 104・ブラウザ51（エミュレータ）。Rules 適用は承認待ち"
+    },
+    {
+      "id": "review-photo-pdf",
+      "title": "5min Review 写真から作成：規則ベースの類題候補、SPECTRA出力の読込、QUANTUM依頼ファイル",
+      "implemented": true,
+      "verified": true,
+      "released": false,
+      "evidence": "同上（docs/5min-review-reuse.md）。写真のOCRは未接続"
     }
   ],
   "tasks": [
@@ -457,7 +465,7 @@
     },
     {
       "id": "review-studio-release",
-      "title": "5min Review 教材作成の本番反映：Rules 適用 → PR マージ → テストクラスで1問配信を確認（docs/5min-review-studio.md）",
+      "title": "5min Review 本番反映：Rules 適用→PR マージ→テストクラスで確認（docs/5min-review-reuse.md）",
       "status": "検証待ち",
       "priority": "高"
     },
@@ -469,7 +477,7 @@
     },
     {
       "id": "review-real-problems",
-      "title": "5min Review：実際の持ち込み問題2〜3問で入力・誘導の所要時間と品質を確認（教員）",
+      "title": "5min Review：実際の問題で手入力の所要時間と、写真から作成の候補の適合率を確認（教員）",
       "status": "未着手",
       "priority": "中"
     },
@@ -606,11 +614,11 @@
     }
   ],
   "tests": {
-    "lastRunAt": "2026-12-16T21:00:00+09:00",
-    "passed": 762,
+    "lastRunAt": "2026-12-16T23:59:00+09:00",
+    "passed": 758,
     "failed": 0,
     "skipped": 0,
-    "source": "#31＋#36統合後（エミュレータ）：単体95＋migration、Rules 182＋役割26＋5min 83、ブラウザ240＋5min 52、管理61、複数Weekly23"
+    "source": "エミュレータ（5min-review-reuse）：単体103、Rules 312、ブラウザ343"
   },
   "deploy": {
     "status": "success",

@@ -1882,7 +1882,11 @@ window.MathPracticeApp={
   dailyCount:()=>cloudReady&&["teacher","admin"].includes(cloudRole)?data.materials.filter(m=>m.published&&m.dailyChallenge?.enabled).length:null,
   ownHistory:()=>data.history.filter(h=>h.uid===cloudUser?.uid),
   dailyOptions:()=>cloudRole==="student"?dailyOptions().map(x=>({title:x.m.title,count:Math.min(x.qs.length,x.m.dailyChallenge?.count||5),done:data.history.some(h=>h.uid===cloudUser?.uid&&h.date===today()&&h.practiceMode==="daily5"&&h.materialId===x.m.id)})):[],
-  today
+  today,
+  // 5min Review「教材から作成」(review-studio.js): the session's question catalog (content-addressed, cached on the
+  // device) and the material list already loaded at sign-in. No extra reads.
+  bank:()=>cloudReady?bank:null,
+  materials:()=>cloudReady?data.materials.filter(m=>["teacher","admin"].includes(cloudRole)||m.published).map(m=>({id:m.id,title:m.title||m.id,subject:m.subject||"",published:Boolean(m.published)})):[]
 };
 renderStudent=function(){
   rsWeakOverview();
