@@ -389,7 +389,7 @@
       "implemented": true,
       "verified": true,
       "released": false,
-      "evidence": "エミュレータ：ブラウザ 240/240、Rules 182/182、複数Weekly 100人・300人 各23/23、管理スクリプト 54/54、単体80。本番未反映（PR・Rules 適用待ち）。docs/urgent-stability-weekly-2026-12-16.md"
+      "evidence": "エミュレータ：ブラウザ 240/240、Rules 182/182、複数Weekly 100人・300人 各23/23、管理スクリプト 61/61（main の PR #33 統合後）、単体80。本番未反映（PR・Rules 適用待ち）。docs/urgent-stability-weekly-2026-12-16.md"
     },
     {
       "id": "publish-resume",
@@ -397,7 +397,7 @@
       "implemented": true,
       "verified": true,
       "released": false,
-      "evidence": "admin-scripts.e2e.cjs 54/54（中断・再開・同時実行の9件を追加）。Cloud Shell 実機は未試験"
+      "evidence": "admin-scripts.e2e.cjs 61/61（中断・再開・同時実行の9件を追加、PR #33 の非公開登録と統合）。Cloud Shell 実機は未試験"
     },
     {
       "id": "weekly-multi",
@@ -571,7 +571,7 @@
   ],
   "tests": {
     "lastRunAt": "2026-12-16T15:30:00+09:00",
-    "passed": 580,
+    "passed": 587,
     "failed": 0,
     "skipped": 0,
     "source": "単体80（node --test）＋learning-migration、Rules 182（account-access.py）＋役割行列（final-access.py）、管理スクリプト54、複数Weekly 23（100人・300人）、従来Weekly 40人、ブラウザ240（docs/e2e-2026-12-16-weekly/results.json）。すべてエミュレータ（2026-12-16）"

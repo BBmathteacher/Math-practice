@@ -102,7 +102,11 @@ const ok = (label, cond, detail) => { results.push(label); assert.ok(cond, label
   const live = async () => (await db.collection("mpCatalog").doc("current").get()).data();
   ok("publish refuses shared project", run("publish-bank.cjs", "--project", "bb-education-cf310", "--dir", r1.dir, "--report", r1.report, "--apply").code === 1);
   ok("publish dry run writes nothing", publish(r1).code === 0 && !(await live()) && (await db.collection("mpUnits").get()).empty);
-  ok("publish r1", publish(r1, "--apply").code === 0 && (await live()).release === "r1" && (await live()).count === 5);
+  const blocked = publish(r1, "--apply");
+  ok("unregistered material blocks apply", blocked.code === 1 && /Register new materials/.test(blocked.out) && !(await live()), blocked.out);
+  const first = publish(r1, "--apply", "--create-materials");
+  ok("publish r1", first.code === 0 && (await live()).release === "r1" && (await live()).count === 5, first.out);
+  ok("first release creates unpublished materials", (await db.collection("mathPracticeMaterials").doc("m2").get()).data().published === false);
   ok("re-publishing the same release writes nothing new", /"toWrite": 0/.test(publish(r1).out));
   const tampered = release("r3", UNITS);
   const unit = fs.readdirSync(tampered.dir).find(n => /^[a-f0-9]{64}\.json$/.test(n));
@@ -114,7 +118,7 @@ const ok = (label, cond, detail) => { results.push(label); assert.ok(cond, label
   const wrongCount = {...r2, report: path.join(work, "wrong.json")};
   fs.writeFileSync(wrongCount.report, JSON.stringify({...r2.built.report, released: 99}));
   ok("count mismatch with the approval ledger refused", publish(wrongCount, "--apply").code === 1);
-  ok("publish reports materials students cannot see yet", /"materialsNotRegistered": \[\s*"m1",\s*"m2"\s*\]/.test(publish(r2).out));
+  ok("publish reports materials students cannot see yet", /"materialsNotPublished": \[\s*"m1",\s*"m2"\s*\]/.test(publish(r2).out));
   await db.collection("mathPracticeMaterials").doc("m1").set({title: "既存の教材", subject: "数学A", published: true, dailyChallenge: {enabled: true}});
   ok("publish r2", publish(r2, "--apply", "--create-materials").code === 0 && (await live()).release === "r2" && (await live()).count === 7);
   const m1 = (await db.collection("mathPracticeMaterials").doc("m1").get()).data(), m2 = (await db.collection("mathPracticeMaterials").doc("m2").get()).data();
@@ -149,8 +153,8 @@ const ok = (label, cond, detail) => { results.push(label); assert.ok(cond, label
   const r6 = release("r6", BIG);
   const cut = runEnv({MP_TEST_BATCH: "2", MP_TEST_INTERRUPT_AT: "written-partial"}, "--dir", r6.dir, "--report", r6.report, "--apply");
   ok("interrupted while writing files: the live release is unchanged", cut.code === 75 && (await live()).release === "r1" && state(r6).stages.written.count === 2);
-  const blocked = runEnv({}, "--dir", r6.dir, "--report", r6.report, "--apply");
-  ok("a second run is refused while the interrupted run's lock is valid", blocked.code === 1 && /Another publish is running/.test(blocked.out) && (await live()).release === "r1");
+  const locked = runEnv({}, "--dir", r6.dir, "--report", r6.report, "--apply");
+  ok("a second run is refused while the interrupted run's lock is valid", locked.code === 1 && /Another publish is running/.test(locked.out) && (await live()).release === "r1", locked.out);
   const resumed = runEnv({}, "--dir", r6.dir, "--report", r6.report, "--apply", "--takeover-lock");
   ok("resume reuses the verification, writes only the rest and switches", resumed.code === 0 && /Verification reused/.test(resumed.out)
     && /Resuming from/.test(resumed.out) && (await live()).release === "r6", resumed.out);
@@ -173,11 +177,31 @@ const ok = (label, cond, detail) => { results.push(label); assert.ok(cond, label
     let out = ""; child.stdout.on("data", d => out += d); child.stderr.on("data", d => out += d);
     child.on("close", code => resolve({code, out}));
   });
-  const first = start(r8, {MP_TEST_PAUSE_MS: "4000"});
+  const firstRun = start(r8, {MP_TEST_PAUSE_MS: "4000"});
   await new Promise(r => setTimeout(r, 2500));
-  const [a8, a9] = await Promise.all([first, start(r9, {})]);
+  const [a8, a9] = await Promise.all([firstRun, start(r9, {})]);
   ok("two publishes at the same time: the second is refused", a8.code === 0 && a9.code === 1 && /Another publish is running/.test(a9.out)
     && (await live()).release === "r8", a8.out + a9.out);
+  // Private package registration: synthetic data, no original bodies.
+  const privatePayload = {schemaVersion: 2, materials: [{id:"private-c", title:"合成教材", subject:"数学C", chapter:"ベクトル"}], questions: [{id:"private-c-1", materialId:"private-c", kind:"演習", text:"合成問題", choices:["1","2","3","4"], answer:0, explanation:"合成解説", classification:{subject:"数学C",chapter:"ベクトル",section:"平面",subunit:"成分"}}]};
+  const packagePath = path.join(work, "private.json");
+  const packageBody = JSON.stringify(privatePayload);
+  fs.writeFileSync(packagePath, packageBody);
+  const checksum = require("node:crypto").createHash("sha256").update(packageBody).digest("hex");
+  const register = (...extra) => run("register-private-bank.cjs", "--project", PROJECT, "--package", packagePath, "--sha256", checksum, ...extra);
+  const privateRef = db.collection("mathPracticeQuestions").doc("private-c-1");
+  const privateMaterial = db.collection("mathPracticeMaterials").doc("private-c");
+  const beforePrivate = await live();
+  const privateDry = register();
+  ok("private import dry run", privateDry.code === 0 && !(await privateRef.get()).exists && !(await privateMaterial.get()).exists, privateDry.out);
+  const privateApply = register("--apply");
+  ok("private import creates unpublished documents", privateApply.code === 0 && (await privateRef.get()).get("published") === false && (await privateMaterial.get()).get("published") === false, privateApply.out);
+  const privateAgain = register("--apply");
+  ok("private import rerun skips existing documents", privateAgain.code === 0 && /"created": 0/.test(privateAgain.out), privateAgain.out);
+  await privateRef.update({text:"changed"});
+  const privateConflict = register("--apply");
+  ok("private import refuses conflicting existing ID", privateConflict.code === 1 && (await privateRef.get()).get("text") === "changed", privateConflict.out);
+  ok("private import leaves live release untouched", (await live()).body === beforePrivate.body && (await live()).release === beforePrivate.release);
   console.log(JSON.stringify({adminScriptChecks: results.length, passed: results.length}));
   fs.rmSync(work, {recursive: true, force: true});
   process.exit(0);

@@ -42,7 +42,24 @@ function docFor(db, name) {
 
 async function getAll(db, refs) {
   const out = [];
-  for (let i = 0; i < refs.length; i += 100) out.push(...(refs.length ? await db.getAll(...refs.slice(i, i + 100)) : []));
+  for (let i = 0; i < refs.length; i += 5) {
+    const chunk = refs.slice(i, i + 5);
+    console.error(`[read] ${i + 1}-${i + chunk.length}/${refs.length}`);
+    let snapshots;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        snapshots = await db.getAll(...chunk);
+        break;
+      } catch (error) {
+        const code = String(error.code || "").toLowerCase();
+        if (attempt === 3 || !["4", "8", "10", "13", "14", "deadline-exceeded", "resource-exhausted", "aborted", "internal", "unavailable"].includes(code)) throw error;
+        console.error(`[read retry] attempt ${attempt + 1}/3: ${code}`);
+        await new Promise(resolve => setTimeout(resolve, 1000 * 2 ** (attempt - 1)));
+      }
+    }
+    out.push(...snapshots);
+    console.error(`[read complete] ${out.length}/${refs.length}`);
+  }
   return out;
 }
 
@@ -162,6 +179,7 @@ async function main() {
       ". Include every live unit in the selected units, or pass --allow-removal for a deliberate withdrawal.");
   }
   const createMaterials = Boolean(opt["create-materials"]);
+  if (opt.apply && unregistered.length && !createMaterials) throw new Error("Register new materials as unpublished with --create-materials before switching the catalog.");
   if (createMaterials && unregistered.some(m => !m.chapter)) throw new Error("A material spans several chapters; register it by hand.");
   console.log(JSON.stringify({emulator, project: opt.project, release: check.release, from: current?.release || null,
     questions: check.total, subjects: check.subjects, files: names.length, alreadyStored: names.length - missing.length,
@@ -185,6 +203,7 @@ async function main() {
     let batch = db.batch(), bytes = 0, pending = 0, written = 0;
     const commit = async () => {
       await batch.commit(); written += pending; cp.progress("written", {count: written, of: missing.length}); batch = db.batch(); bytes = pending = 0;
+      console.error(`[write complete] ${written}/${missing.length}; rerun the same command to resume`);
       if (test.MP_TEST_INTERRUPT_AT === "written-partial") process.exit(75);
     };
     for (const name of missing) {
@@ -203,12 +222,6 @@ async function main() {
         previous: current?.release || null, createdAt: FieldValue.serverTimestamp(), createdBy: "admin-sdk"});
     }
     cp.mark("recorded");
-    await lock.assertHeld(); // never switch the live root after the lock was taken over
-    if (current?.release !== check.release || current?.body !== root) {
-      await switchRoot(db, FieldValue, {release: check.release, body: root, count: check.total});
-    }
-    const previous = (await db.collection("mpReleases").doc(check.release).get()).get("previous") ?? null;
-    cp.mark("switched", {previous});
     if (createMaterials) {
       const created = [];
       for (const m of unregistered) {
@@ -222,6 +235,12 @@ async function main() {
       }
       cp.mark("materials", {created: [...new Set([...(cp.get("materials")?.created || []), ...created])]});
     }
+    await lock.assertHeld(); // never switch the live root after the lock was taken over
+    if (current?.release !== check.release || current?.body !== root) {
+      await switchRoot(db, FieldValue, {release: check.release, body: root, count: check.total});
+    }
+    const previous = (await db.collection("mpReleases").doc(check.release).get()).get("previous") ?? null;
+    cp.mark("switched", {previous});
     const reconciled = await reconcile(db, {release: check.release, expect: check.total});
     cp.mark("reconciled", reconciled);
     console.log(JSON.stringify({reconciled}, null, 2));

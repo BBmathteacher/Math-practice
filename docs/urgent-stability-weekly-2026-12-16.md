@@ -94,7 +94,7 @@
 ## 7. 管理者の確認手順（本番反映は承認後）
 
 1. PR の CI 合格を確認。
-2. Rules の差分を確認し適用（`firebase deploy --only firestore:rules --project pc-challenge-7245a`）。索引の変更なし。
+2. Rules の差分を確認し適用（Cloud Shell を使わない場合は `docs/rules-console-update-2026-12-16.md` の Console 手順、使う場合は `firebase deploy --only firestore:rules --project pc-challenge-7245a`）。索引の変更なし。
 3. PR をマージ（GitHub Pages に反映）。
 4. 教員アカウントで「新しく配信する」→ タイトル・コメント付きで2件配信 → テスト生徒で受験・ランキング・誤答・解き直しを確認。
 5. 数学Ⅱの公開処理が完了してから、Cloud Shell のスクリプトを更新。
