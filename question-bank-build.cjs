@@ -171,6 +171,8 @@ function buildRelease(rows, verification, selectedUnits, release) {
 // is validated again (variants with an original ID only, published, four choices, ...), duplicates by content
 // are refused, and the total must equal the count the administrator read from QUANTUM's approval screen.
 const normal = value => String(value ?? "").normalize("NFKC").replace(/\s+/g, "");
+// Same question and same correct answer = the same content, whatever the wrong choices are.
+const contentSignature = q => JSON.stringify([normal(q.text), normal(q.choices?.[q.answer])]);
 function fromUnitBank(bank, { expect, release }) {
   if (!Number.isInteger(expect) || expect < 1) throw Error("Give the approved count from BB QUANTUM (--expect N, at least 1)");
   const manifest = bank?.manifest;
@@ -199,7 +201,7 @@ function fromUnitBank(bank, { expect, release }) {
     if (!variantKinds.has(q?.kind)) throw Error("Only variants may be released from BB QUANTUM: " + q?.id);
     // Same question and same correct answer is a duplicate even when the wrong choices differ
     // (the 数学Ⅱ trial bank had 22 such pairs between generator forms).
-    const sign = JSON.stringify([normal(q.text), normal(q.choices?.[q.answer])]);
+    const sign = contentSignature(q);
     if (signatures.has(sign)) throw Error(`Duplicate content: ${signatures.get(sign)} and ${q.id}`);
     signatures.set(sign, q.id);
   }
@@ -238,4 +240,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { build, buildDelivery, buildMigration, buildRelease, fromUnitBank, hierarchy, releaseApproval, writeRelease, MAX_FILE_BYTES };
+module.exports = { build, buildDelivery, buildMigration, buildRelease, contentSignature, fromUnitBank, hierarchy, releaseApproval, writeRelease, MAX_FILE_BYTES };

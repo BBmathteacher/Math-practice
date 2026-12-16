@@ -26,7 +26,7 @@
 // question IDs and a rollback restores the previous release exactly.
 const fs = require("node:fs");
 const path = require("node:path");
-const {fromUnitBank, hierarchy, writeRelease} = require("../question-bank-build.cjs");
+const {build, contentSignature, fromUnitBank, hierarchy, writeRelease} = require("../question-bank-build.cjs");
 const {verify} = require("../question-bank-verify.cjs");
 
 const same = (a, b) => String(a ?? "").normalize("NFKC") === String(b ?? "").normalize("NFKC");
@@ -45,6 +45,12 @@ function unitsOf(files) {
 // Pure: live release files + unit-bank export → new release (files) and a report. No Firestore access.
 function replaceSubject(current, bank, {subject, expect, release}) {
   if (!subject) throw Error("--subject is required");
+  const fresh = fromUnitBank(bank, {expect, release}); // validates hashes, counts, kinds, duplicates
+  return combine(current, fresh, {subject, added: expect, release});
+}
+
+// Live release with every unit of `subject` swapped for the units of `fresh` (an already validated release).
+function combine(current, fresh, {subject, added, release}) {
   const {root, units} = unitsOf(current);
   const kept = [], files = {}, keptBySubject = {};
   let removed = 0, removedUnits = 0;
@@ -55,7 +61,6 @@ function replaceSubject(current, bank, {subject, expect, release}) {
     files[unit.file] = current[unit.file];
     keptBySubject[unit.key[0]] = (keptBySubject[unit.key[0]] || 0) + unit.count;
   }
-  const fresh = fromUnitBank(bank, {expect, release}); // validates hashes, counts, kinds, duplicates
   const freshUnits = unitsOf(fresh.files).units;
   for (const unit of freshUnits) {
     if (!same(unit.key[0], subject)) throw Error("The unit bank contains another subject: " + unit.key[0]);
@@ -64,11 +69,11 @@ function replaceSubject(current, bank, {subject, expect, release}) {
   const keptIds = new Set(kept.flatMap(u => u.items.map(i => i[0])));
   const clash = freshUnits.flatMap(u => u.items.map(i => i[0])).filter(id => keptIds.has(id));
   if (clash.length) throw Error("Question IDs already used by another subject: " + clash.slice(0, 3).join(", "));
-  const count = kept.reduce((n, u) => n + u.count, 0) + expect;
+  const count = kept.reduce((n, u) => n + u.count, 0) + fresh.manifest.count;
   const out = hierarchy({manifest: {schemaVersion: 2, count, units: [...kept, ...freshUnits]}, files}, release);
   const materials = [...new Set(freshUnits.map(u => u.key[1]))];
   return {...out, report: {release, released: count, source: "replace-subject", previous: root.release || null,
-    subject, added: expect, removed, removedUnits, kept: keptBySubject, newMaterials: materials,
+    subject, added, removed, removedUnits, kept: keptBySubject, newMaterials: materials,
     units: freshUnits.map(u => ({key: u.key, count: u.count}))}};
 }
 
@@ -77,41 +82,38 @@ function questionsOf(files, units) {
 }
 
 // Pure: live release + unit bank → release where the subject keeps every live question and gains the bank's.
+// Only the bank goes through fromUnitBank (variants only, hashes, counts, duplicates). The live questions were
+// released before and may include standalone exercises (演習, no original ID): they are kept as they are and
+// re-validated with build(), which accepts exactly the kinds a release may hold. A new question may not repeat
+// a live question's ID or content.
 function appendSubject(current, bank, {subject, expect, release}) {
   if (!subject) throw Error("--subject is required");
   const {units} = unitsOf(current);
   const liveUnits = units.filter(u => same(u.key[0], subject));
-  const liveCount = liveUnits.reduce((n, u) => n + u.count, 0);
+  const liveRows = questionsOf(current, liveUnits);
   const fresh = fromUnitBank(bank, {expect, release}); // the bank alone: hashes, counts, kinds, duplicates
   const freshUnits = unitsOf(fresh.files).units;
   for (const unit of freshUnits) if (!same(unit.key[0], subject)) throw Error("The unit bank contains another subject: " + unit.key[0]);
-  const byKey = new Map();
-  for (const [unitsHere, filesHere] of [[liveUnits, current], [freshUnits, fresh.files]]) {
-    for (const u of unitsHere) {
-      const k = JSON.stringify(u.key);
-      if (!byKey.has(k)) byKey.set(k, {key: u.key, questions: []});
-      byKey.get(k).questions.push(...JSON.parse(filesHere[u.file]));
-    }
+  const freshRows = questionsOf(fresh.files, freshUnits);
+  const liveIds = new Set(liveRows.map(q => q.id));
+  const idClash = freshRows.filter(q => liveIds.has(q.id)).map(q => q.id);
+  if (idClash.length) throw Error("Question IDs already live in " + subject + ": " + idClash.slice(0, 3).join(", "));
+  const liveSigns = new Map(liveRows.map(q => [contentSignature(q), q.id]));
+  for (const q of freshRows) {
+    const twin = liveSigns.get(contentSignature(q));
+    if (twin) throw Error(`Duplicate content: ${twin} (live) and ${q.id}`);
   }
-  const merged = {files: {}, units: []};
-  for (const {key, questions} of byKey.values()) {
-    questions.sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
-    const body = JSON.stringify(questions);
-    const sha = require("node:crypto").createHash("sha256").update(body).digest("hex");
-    merged.files[sha + ".json"] = body;
-    merged.units.push({key, file: sha + ".json", sha256: sha, count: questions.length,
-      items: questions.map(q => [q.id, q.originalId ?? null, q.problemNumber ?? null, q.kind])});
-  }
-  const total = liveCount + expect;
-  const out = replaceSubject(current, {manifest: {schemaVersion: 2, count: total, units: merged.units}, files: merged.files},
-    {subject, expect: total, release});
-  const liveIds = new Set(questionsOf(current, liveUnits).map(q => q.id));
-  const mergedIds = new Set(merged.units.flatMap(u => u.items.map(i => i[0])));
+  const rows = [...liveRows, ...freshRows]; // unit files hold the public fields, published included
+  const flat = build(rows, rows.map(q => q.id)); // validates every question again; IDs, original IDs, kinds unchanged
+  const total = liveRows.length + expect;
+  if (flat.manifest.count !== total) throw Error(`Merged count ${flat.manifest.count} differs from ${total}`);
+  const out = combine(current, hierarchy(flat, release), {subject, added: expect, release});
+  const mergedIds = new Set(flat.manifest.units.flatMap(u => u.items.map(i => i[0])));
   const lost = [...liveIds].filter(id => !mergedIds.has(id));
   if (lost.length) throw Error("Live questions would be dropped: " + lost.slice(0, 3).join(", "));
   return {...out, report: {...out.report, source: "append-subject", mode: "append", added: expect, removed: 0,
-    removedUnits: 0, previousSubjectCount: liveCount, subjectCount: total, newMaterials: [],
-    materials: [...new Set(merged.units.map(u => u.key[1]))]}};
+    removedUnits: 0, previousSubjectCount: liveRows.length, subjectCount: total, newMaterials: [],
+    materials: [...new Set(flat.manifest.units.map(u => u.key[1]))]}};
 }
 
 function readBank(dir) {

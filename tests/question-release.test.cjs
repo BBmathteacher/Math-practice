@@ -196,6 +196,42 @@ test("adding to one subject keeps every live question, merges units by key and l
   assert.throws(() => appendSubject(live.files, quantumUnitBank(extra.map(q => ({ ...q, subject: "数学A" }))), { subject: "数学Ⅱ", expect: extra.length, release: "x" }), /another subject/);
 });
 
+test("adding to a subject whose live questions include standalone exercises (演習) keeps them; new ones stay variants only", async () => {
+  // Reproduces the 2026-12-16 failure: the live 数学Ⅱ had 演習 questions (no original ID), and the merged set went
+  // through the variants-only check meant for the new unit bank ("Only variants may be released from BB QUANTUM").
+  const { appendSubject } = require("../scripts/replace-subject-release.cjs");
+  const { build, hierarchy } = require("../question-bank-build.cjs");
+  const m2 = ["数学Ⅱ", "m2-clearA-fukuso", "複素数と方程式", "複素数と二次方程式", "二次方程式の解と判別式"];
+  const practice = [1, 2, 3].map(n => question("m2q-discriminantrange-" + n, ...m2, { kind: "演習", originalId: null, published: true }));
+  const liveVariants = [4, 5].map(n => question("lv" + n, ...m2, { published: true }));
+  const mathA = [6, 7].map(n => question("a" + n, "数学A", "mA-v2-baai", "場合の数", "場合の数", "順列", { published: true }));
+  const liveRows = [...practice, ...liveVariants, ...mathA];
+  const live = hierarchy(build(liveRows, liveRows.map(q => q.id)), "live-1");
+  const aBefore = Object.entries(live.files).filter(([n, b]) => !n.startsWith("index/") && n !== "manifest.json" && b.includes("数学A"));
+  const extra = [8, 9, 10].map(n => question("add" + n, ...m2));
+  const out = appendSubject(live.files, quantumUnitBank(extra), { subject: "数学Ⅱ", expect: 3, release: "live-2" });
+  assert.equal(out.report.released, liveRows.length + 3);
+  assert.equal(out.report.previousSubjectCount, 5);
+  assert.equal(out.report.subjectCount, 8);
+  for (const [name, body] of aBefore) assert.equal(out.files[name], body);
+  const checked = await verify(out.files, { expect: out.report.released });
+  assert.equal(checked.ok, true, JSON.stringify(checked.problems));
+  const all = Object.entries(out.files).filter(([n]) => !n.startsWith("index/") && n !== "manifest.json").flatMap(([, b]) => JSON.parse(b));
+  for (const q of practice) assert.deepEqual(all.find(x => x.id === q.id), q, "live 演習 kept unchanged: " + q.id);
+  // The bank itself is still variants only, and may not repeat a live question's ID or content.
+  const bankPractice = extra.map((q, i) => (i ? q : { ...q, kind: "演習", originalId: null }));
+  const raw = quantumUnitBank(extra); // rebuild with one 演習 row: quantumUnitBank forces 類題, so patch the file
+  const unit = raw.manifest.units[0], qs = JSON.parse(raw.files[unit.file]);
+  qs[0] = { ...qs[0], kind: bankPractice[0].kind, originalId: null };
+  const body = JSON.stringify(qs), sha = require("node:crypto").createHash("sha256").update(body).digest("hex");
+  delete raw.files[unit.file]; raw.files[sha + ".json"] = body;
+  Object.assign(unit, { file: sha + ".json", sha256: sha, items: qs.map(q => [q.id, q.originalId, q.problemNumber, q.kind]) });
+  assert.throws(() => appendSubject(live.files, raw, { subject: "数学Ⅱ", expect: 3, release: "x" }), /Only variants/);
+  assert.throws(() => appendSubject(live.files, quantumUnitBank([{ ...extra[0], id: practice[0].id }]), { subject: "数学Ⅱ", expect: 1, release: "x" }), /already live/);
+  const twin = { ...extra[0], text: practice[0].text, choices: practice[0].choices, answer: practice[0].answer };
+  assert.throws(() => appendSubject(live.files, quantumUnitBank([twin]), { subject: "数学Ⅱ", expect: 1, release: "x" }), /Duplicate content/);
+});
+
 test("pruning old material removes only documents the live release does not use, never other subjects' materials", () => {
   const { plan } = require("../scripts/prune-old-materials.cjs");
   const { rows } = inventory([["数学Ⅱ", "m2-ch1", "式と証明", "式と計算", "整式の除法", 3],

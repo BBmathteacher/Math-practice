@@ -1,6 +1,7 @@
 # CHANGELOG — Math Practice
 
 ## Unreleased
+- 修正：科目への問題追加（--append）が、配信中の演習（原題IDなし）まで新規分の「類題のみ」検査にかけて止まっていた（Only variants may be released from BB QUANTUM）。検査は新規の単元別エクスポートだけに行い、配信中の問題は build() で再検証して合流。新規と配信中の問題ID・内容の重複は拒否。
 - 科目への問題追加（replace-subject-release.cjs --append、既存問題は残し同じ単元に合流）と、配信中の問題の読み出し（--dump-subject、重複除外用）。
 - 旧教材の削除（scripts/prune-old-materials.cjs）：公開中の版が使わない単元・目録・旧版と、以前に配信した非公開教材・旧問題を、予行・件数確認・バックアップのうえ削除。学習記録・利用者・クラス・教員の下書き教材は対象外。
 - 1科目の教材を差し替える公開手順（scripts/replace-subject-release.cjs）。他科目の単元ファイルは公開中の版から同一のまま引き継ぎ、旧教材は削除しない。教材の公開切替と復元。数学Aの章を「場合の数」「確率」に分割。
