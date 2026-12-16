@@ -1,6 +1,10 @@
 # HANDOVER — Math Practice
 
-最終更新：2026-12-16　担当：Claude（緊急一斉改修。版 2.2.0-rc）
+最終更新：2026-12-16　担当：Claude（緊急一斉改修＋5min Review の統合。版 2.2.0-rc）
+
+## 12月16日 PR #31 と PR #36 の統合（Rules を1回で適用するため）
+- 本番の Rules は PR #31（25e8f93）版。PR #36（5min Review）を PR #31 のブランチに統合し、Weekly 複数配信と 5min Review の両方を含む `firestore.math-practice.rules` を作成（両方の追加分の和。既存規則は不変）。
+- 本番反映：管理者確認 → Console で統合版 Rules を1回公開（docs/rules-console-update-2026-12-16.md）→ PR #31 をマージ（PR #36 は統合済みのため閉じる）。
 
 ## 12月16日 緊急一斉改修（ブランチ claude/urgent-stability-weekly-2026-12-16、基点 main 545b6f4）
 - 詳細・計測値と推定値・管理者手順：docs/urgent-stability-weekly-2026-12-16.md
@@ -12,6 +16,16 @@
 - 本番反映：CI 合格 → 管理者確認 → Rules 適用（追加のみ・索引変更なし）→ PR マージ。**数学Ⅱの公開処理（旧版スクリプト）が終わるまで Cloud Shell のスクリプトを更新しない。**
 - 未完了：300人規模の読み取り（推定、目標超過）、BB QUANTUM 側の再開対応（別リポジトリ）、Cloud Shell 実機・本番での確認。
 - 対象外（次回以降）：難易度3段階、初級・上級教材生成、数学C公開、全体デザイン刷新、Dev Core 容量監視。
+
+
+## 12月16日 5min Review 教材作成・承認・クラス配信（Issue #34 P0 の手入力版、ブランチ claude/5min-review-studio、基点 main b56ad8d）
+- 現在地：教員が問題文・数式・空欄・正答（数字／選択）・解説を入力 → 下書き保存 → 自動検査 → 生徒画面プレビュー → 承認 → 担当クラスへ配信（初期値2問・5分、教員が変更可）→ 生徒の解答・提出・〇×と解説 → 教員の結果（空欄別正答率・生徒別）。教材の一覧・検索・複製・保管・削除。詳細 docs/5min-review-studio.md。
+- 新ファイル：review-studio-core.js（検査・ハッシュ・配信データ・採点・集計。DOM・Firestore なし）、review-studio.js（画面）。教員ホームの操作1を「5min Review（教材・配信）」に変更し、従来の範囲指定配信（授業前5分チャレンジ・単元確認テスト）は「クラス配信」タブ下部から開く。
+- Rules 追加：mpReviewItems（教員のみ、承認は保存済み内容のハッシュに限定・内容変更で承認解除）、mpClasses/{c}/reviews（正答なしの問題、承認済み項目のハッシュを1問ずつ照合）、mpClasses/{c}/reviewKeys（正答・解説、提出後か受付終了2分後のみ生徒に公開）、mpReviewSubmissions（本人の作成1回のみ、得点は保存しない）。索引の追加なし。
+- 検証（エミュレータ）：単体11、Rules 83、ブラウザ52（PC・タブレット・スマホ）。既存の Rules 182・役割行列・ブラウザ202・管理スクリプト52 に影響なし。
+- 本番反映に必要な管理者操作：① Rules 適用（firestore:rules のみ）② PR マージ ③ テストクラスで1問配信・テスト生徒で確認。Rules を先に適用すること（アプリだけ先に出すと保存が拒否されるだけで既存機能は動く）。
+- 未実装：写真・PDF登録（SPECTRA）、誘導付きへの自動変換・独自類題生成・独立検証（QUANTUM）、図表、学習カルテ等への集計連携、実問題での所要時間評価。
+- 注意：個人の制限時間は端末管理（Rules は受付期間のみ強制）。問題の内容は Firestore だけに置き、リポジトリ・ログに入れない。
 
 ## 12月16日 授業運用向け改修（ブランチ claude/classroom-ready-2026-12-16、基点 chatgpt/weekly-teacher-vnext ⊃ claude/release-2026-12-16）
 - 詳細・管理者手順：docs/classroom-release-2026-12-16.md

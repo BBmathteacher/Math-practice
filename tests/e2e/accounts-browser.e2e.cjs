@@ -379,7 +379,10 @@ async function run(browser, name, viewport, classId) {
   check(`${name}: two Weekly challenges run in one class at the same time`,
     await weeklyPreview.locator(".weekly-card .state-配信中").count() === 2);
   await weeklyPreview.locator("[data-close]").click();
+  // The 5min Review card opens the studio; range delivery from the approved bank is one step further.
   await t.page.locator("#teacher-home-view .material-card:has(h3:text-is('5min Review')) button").click();
+  await t.page.click(".rv-tabs button:text-is('クラス配信')");
+  await t.page.click(".rv-pane button:text-is('範囲指定の配信設定')");
   await t.page.selectOption('[data-d="material"]', MATERIAL);
   await t.page.waitForSelector('[data-d="units"] input');
   const offered = await t.page.locator('[data-d="units"] label').allTextContents();

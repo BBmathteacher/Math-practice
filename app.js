@@ -1023,7 +1023,7 @@
     const wrap=document.createElement("details");wrap.className="admin-setting-card";const head=document.createElement("summary");head.innerHTML="<strong>"+title+"</strong><small>"+desc+"</small>";wrap.append(head,panel);settingsGrid.append(wrap);panel.classList.add("admin-setting-body");
   }
   // Teacher home: the 5min Review card opens the range settings (material, units, number of questions).
-  const dailyCard=[...document.querySelectorAll("#teacher-home-view .material-card")].find(c=>c.querySelector("h3")?.textContent==="5min Review"),dailyOpen=dailyCard?.querySelector("button");
+  const dailyCard=document.querySelector('#teacher-home-view .action-card[data-action="delivery"]'),dailyOpen=dailyCard?.querySelector("button");
   if(dailyOpen){dailyOpen.disabled=false;dailyOpen.onclick=()=>{if(!["teacher","admin"].includes(cloudRole)||!cloudReady)return;window.MathPracticeDashboard?.open("delivery");};}
 
   const shuffle07=qs=>{const a=qs.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};

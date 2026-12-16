@@ -1,0 +1,206 @@
+// 5min Review studio: teacher-made review items, checks, grading and class-delivery payloads.
+// Pure functions only (no DOM, no Firestore) so the same code runs in the browser and in node tests.
+// Content is written in texlite1 (see math-render.js). Answers never travel in the student payload:
+// the delivery is split into a question document (no answers) and a key document that Rules release
+// to a student only after the student's own submission exists, or after the delivery has ended.
+(function (root) {
+  const LABELS = [..."アイウエオカキクケコサシスセソタチツテト"];
+  const PLACEHOLDER = /\{\{([^{}]{1,2})\}\}/g;
+  const LIMITS = {title:80, subject:40, scope:120, stem:6000, solution:10000, choice:300, choices:6, blanks:LABELS.length,
+    content:20000, questions:10, minutes:60, response:32, answersText:4000};
+  const DEFAULTS = {questions:2, minutes:5};
+  const FORMATS = {final:"最終解答のみ", guided:"誘導付き（複数の空欄）"};
+  const ORIGINS = {own:"自作問題", variant:"独自類題", original:"原題（利用権限確認済み）"};
+  const STATUS = {draft:"下書き", approved:"承認済み", archived:"保管（非表示）"};
+
+  // Numeric answers: integers and decimals, with an optional sign. Full-width input is accepted.
+  // Fractions and roots are split into separate blanks (numerator / denominator, coefficient / radicand).
+  function numeric(value) {
+    const text = String(value ?? "").normalize("NFKC").trim().replace(/^[−‐ー－]/u, "-");
+    if (!text || text.length > LIMITS.response || !/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(text)) return null;
+    const unsigned = text.replace(/^[+-]/, "");
+    const [whole, decimal = ""] = unsigned.split(".");
+    const integer = whole.replace(/^0+/, "") || "0";
+    const fraction = decimal.replace(/0+$/, "");
+    const negative = text.startsWith("-") && (integer !== "0" || fraction);
+    return (negative ? "-" : "") + integer + (fraction ? "." + fraction : "");
+  }
+
+  const str = (v, max) => typeof v === "string" ? v.slice(0, max) : "";
+  const placeholders = stem => [...String(stem || "").matchAll(PLACEHOLDER)].map(m => m[1]);
+
+  // A normalised copy of an item's teaching content. Unknown fields are dropped.
+  function normalize(input) {
+    const format = input?.format === "guided" ? "guided" : "final";
+    const blanks = Array.isArray(input?.blanks) ? input.blanks.slice(0, LIMITS.blanks) : [];
+    return {
+      format,
+      stem: str(input?.stem, LIMITS.stem).replace(/\r\n?/g, "\n"),
+      blanks: blanks.map((b, i) => {
+        const kind = b?.kind === "choice" ? "choice" : "number";
+        const label = format === "final" ? "答" : LABELS[i];
+        if (kind === "choice") {
+          const choices = (Array.isArray(b.choices) ? b.choices : []).slice(0, LIMITS.choices).map(c => str(c, LIMITS.choice).trim());
+          return {label, kind, choices, answer:Number.isInteger(b.answer) ? b.answer : -1};
+        }
+        return {label, kind, answer:str(String(b?.answer ?? ""), LIMITS.response).trim()};
+      }),
+      solution: str(input?.solution, LIMITS.solution).replace(/\r\n?/g, "\n")
+    };
+  }
+
+  // Mechanical checks of one item. Returns a list of problems in Japanese; empty means the item can be approved.
+  // This is not a mathematical verification: the teacher still checks that the answers are right.
+  function check(content, meta = {}) {
+    const c = normalize(content), problems = [];
+    if (meta.title !== undefined && !String(meta.title).trim()) problems.push("題名を入力してください。");
+    if (meta.origin === "original" && meta.rightsConfirmed !== true) problems.push("原題を使う場合は、利用権限の確認が必要です。");
+    if (!c.stem.trim()) problems.push("問題文を入力してください。");
+    if (!c.solution.trim()) problems.push("解説（模範解答）を入力してください。");
+    if (!c.blanks.length) problems.push("解答欄を1つ以上設定してください。");
+    const used = placeholders(c.stem);
+    if (c.format === "final") {
+      if (used.length) problems.push("最終解答のみの形式では、問題文に空欄記号 {{ア}} を入れません（誘導付き形式を選んでください）。");
+      if (c.blanks.length > 1) problems.push("最終解答のみの形式の解答欄は1つです。");
+    } else {
+      const expected = LABELS.slice(0, c.blanks.length);
+      if (!used.length) problems.push("誘導付き形式では、問題文に {{ア}}、{{イ}} … の空欄を入れてください。");
+      else if (used.length !== new Set(used).size) problems.push("同じ空欄記号が2回以上あります。");
+      else if (used.join() !== expected.join()) problems.push("空欄記号は {{ア}} から順に、解答欄の数（" + c.blanks.length + "個）と同じだけ入れてください。現在：" + used.join("・"));
+    }
+    c.blanks.forEach(b => {
+      const name = c.format === "final" ? "解答" : "空欄「" + b.label + "」";
+      if (b.kind === "number") {
+        if (numeric(b.answer) === null) problems.push(name + "の正答は整数または小数で入力してください（分数・根号は欄を分けます）。");
+      } else {
+        if (b.choices.length < 2) problems.push(name + "の選択肢は2つ以上必要です。");
+        if (b.choices.some(x => !x)) problems.push(name + "に空の選択肢があります。");
+        if (new Set(b.choices).size !== b.choices.length) problems.push(name + "に同じ選択肢があります。");
+        if (!(b.answer >= 0 && b.answer < b.choices.length)) problems.push(name + "の正しい選択肢を選んでください。");
+      }
+    });
+    const texts = [c.stem, c.solution, ...c.blanks.flatMap(b => b.choices || [])];
+    if (texts.some(t => (String(t).split("$").length - 1) % 2)) problems.push("数式の $ が閉じていません。");
+    if (serialize(c).length > LIMITS.content) problems.push("内容が長すぎます。");
+    return problems;
+  }
+
+  // Deterministic text of the content (key order fixed): what is stored, hashed and approved.
+  function serialize(content) {
+    const c = normalize(content);
+    return JSON.stringify({format:c.format, stem:c.stem, blanks:c.blanks.map(b => b.kind === "choice"
+      ? {label:b.label, kind:b.kind, choices:b.choices, answer:b.answer}
+      : {label:b.label, kind:b.kind, answer:numeric(b.answer) ?? b.answer}), solution:c.solution});
+  }
+  function parse(text) {
+    try { return normalize(JSON.parse(text)); } catch { return null; }
+  }
+
+  // SHA-256 of the serialized content (hex). Any change of stem, blanks, answers or solution changes it,
+  // and Rules keep an item approved only while approvedHash equals the hash of the content it carries.
+  async function digest(content) {
+    const text = serialize(content);
+    if (root.crypto?.subtle && typeof TextEncoder !== "undefined") {
+      const bytes = await root.crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+      return [...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, "0")).join("");
+    }
+    return require("node:crypto").createHash("sha256").update(text).digest("hex");
+  }
+
+  // Split the stem around {{ア}} placeholders: [{text}, {blank:0}, {text}, ...]. Final format: text only.
+  function segments(stem) {
+    const out = [];
+    let last = 0, index = 0;
+    for (const m of String(stem || "").matchAll(PLACEHOLDER)) {
+      out.push({text:stem.slice(last, m.index)});
+      out.push({blank:index++, label:m[1]});
+      last = m.index + m[0].length;
+    }
+    out.push({text:String(stem || "").slice(last)});
+    return out.filter(s => s.blank !== undefined || s.text);
+  }
+
+  function markBlank(blank, response) {
+    const raw = String(response ?? "").trim();
+    if (!raw) return "blank";
+    if (blank.kind === "choice") return Number(raw) === blank.answer ? "correct" : "incorrect";
+    return numeric(raw) !== null && numeric(raw) === numeric(blank.answer) ? "correct" : "incorrect";
+  }
+  // responses: one list of strings per question (choice blanks hold the chosen index as a string).
+  function grade(keyQuestions, responses) {
+    return keyQuestions.map((q, i) => {
+      const row = Array.isArray(responses?.[i]) ? responses[i] : [];
+      const blanks = q.blanks.map((b, j) => ({label:b.label, kind:b.kind, response:String(row[j] ?? ""), status:markBlank(b, row[j]),
+        answer:b.kind === "choice" ? b.answer : numeric(b.answer), choices:b.choices}));
+      return {blanks, correct:blanks.filter(b => b.status === "correct").length, total:blanks.length};
+    });
+  }
+
+  // ---- Class delivery -------------------------------------------------------------------------------
+  // items: [{id, title, hash, approvedHash, status, content}] in the order the teacher chose.
+  function buildDelivery(items, {minutes = DEFAULTS.minutes, title = ""} = {}) {
+    if (!Array.isArray(items) || !items.length || items.length > LIMITS.questions) throw Error("出題する問題を1〜" + LIMITS.questions + "問選んでください。");
+    if (!(Number.isInteger(minutes) && minutes >= 1 && minutes <= LIMITS.minutes)) throw Error("制限時間は1〜" + LIMITS.minutes + "分です。");
+    if (new Set(items.map(i => i.id)).size !== items.length) throw Error("同じ問題が2回選ばれています。");
+    const parsed = items.map(item => {
+      if (item.status !== "approved" || !item.hash || item.approvedHash !== item.hash) throw Error("承認済みの問題だけを配信できます：" + (item.title || item.id));
+      const content = typeof item.content === "string" ? parse(item.content) : normalize(item.content);
+      if (!content || check(content).length) throw Error("内容の検査に通らない問題があります：" + (item.title || item.id));
+      return {item, content};
+    });
+    const questions = parsed.map(({item, content}) => ({id:item.id, title:str(item.title, LIMITS.title), format:content.format, stem:content.stem,
+      blanks:content.blanks.map(b => b.kind === "choice" ? {label:b.label, kind:b.kind, choices:b.choices} : {label:b.label, kind:b.kind})}));
+    const key = parsed.map(({content}) => ({blanks:content.blanks.map(b => b.kind === "choice"
+      ? {label:b.label, kind:b.kind, choices:b.choices, answer:b.answer} : {label:b.label, kind:b.kind, answer:numeric(b.answer)}), solution:content.solution}));
+    return {
+      public:{title:str(title || parsed.map(p => p.item.title).join("・"), LIMITS.title), minutes, n:questions.length, questions,
+        itemIds:parsed.map(p => p.item.id), hashes:parsed.map(p => p.item.hash)},
+      key:JSON.stringify(key)
+    };
+  }
+
+  // A student's responses, stored as one JSON string (Rules check its type and size only).
+  function encodeResponses(delivery, values) {
+    const rows = delivery.questions.map((q, i) => q.blanks.map((b, j) => {
+      const v = String(values?.[i]?.[j] ?? "").normalize("NFKC").trim().slice(0, LIMITS.response);
+      return b.kind === "choice" ? (/^\d$/.test(v) && Number(v) < b.choices.length ? v : "") : v;
+    }));
+    const text = JSON.stringify(rows);
+    if (text.length > LIMITS.answersText) throw Error("解答が長すぎます。");
+    return text;
+  }
+  function decodeResponses(text) {
+    try { const rows = JSON.parse(text); return Array.isArray(rows) ? rows.map(r => Array.isArray(r) ? r.map(x => String(x ?? "")) : []) : []; }
+    catch { return []; }
+  }
+
+  // Teacher summary: per-student marks and per-blank rates, computed from raw responses and the key
+  // (a student's own score is never trusted). roster: optional list of {seat} for not-submitted counts.
+  function summarize(keyQuestions, submissions, rosterSize = null) {
+    const students = submissions.map(s => {
+      const graded = grade(keyQuestions, decodeResponses(s.answers));
+      return {uid:s.uid, seat:s.seat ?? null, submittedAt:s.submittedAt ?? null, graded,
+        correct:graded.reduce((n, g) => n + g.correct, 0), total:graded.reduce((n, g) => n + g.total, 0)};
+    }).sort((a, b) => (a.seat ?? 1e9) - (b.seat ?? 1e9));
+    const blanks = keyQuestions.map((q, i) => q.blanks.map((b, j) => {
+      const rows = students.map(s => s.graded[i].blanks[j]);
+      const correct = rows.filter(r => r.status === "correct").length, blank = rows.filter(r => r.status === "blank").length;
+      const wrong = new Map();
+      for (const r of rows) if (r.status === "incorrect") wrong.set(r.response, (wrong.get(r.response) || 0) + 1);
+      return {question:i, label:b.label, correct, blank, incorrect:rows.length - correct - blank,
+        rate:rows.length ? Math.round(correct / rows.length * 100) : null,
+        commonWrong:[...wrong].sort((x, y) => y[1] - x[1]).slice(0, 3)};
+    }));
+    return {submitted:students.length, notSubmitted:Number.isInteger(rosterSize) ? Math.max(0, rosterSize - students.length) : null,
+      students, blanks};
+  }
+
+  // Deadline of one attempt: the earlier of (start + minutes) and the end of the delivery.
+  function deadline(startedAt, minutes, until) {
+    return Math.min(startedAt + minutes * 60000, until);
+  }
+
+  const api = {LABELS, LIMITS, DEFAULTS, FORMATS, ORIGINS, STATUS, numeric, normalize, check, serialize, parse, digest, segments,
+    placeholders, markBlank, grade, buildDelivery, encodeResponses, decodeResponses, summarize, deadline};
+  if (typeof module !== "undefined") module.exports = api; else root.MathPracticeReviewCore = api;
+})(typeof window === "undefined" ? globalThis : window);
