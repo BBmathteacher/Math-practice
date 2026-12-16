@@ -498,7 +498,7 @@
 
   function mount() {
     const host = document.getElementById(ctx?.viewRole === "teacher" ? "teacher-home-view" : "teacher-insights-tab");
-    if (host) host.querySelector(".section-heading")?.after(panel);
+    if (host) (host.querySelector("#teacher-roster-column .section-heading") || host.querySelector(".section-heading"))?.after(panel);
   }
   loadButton.onclick = loadRoster;
   classSelect.onchange = () => { loadRoster(); };
