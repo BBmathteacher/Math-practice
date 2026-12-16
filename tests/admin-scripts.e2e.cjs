@@ -140,6 +140,26 @@ const ok = (label, cond, detail) => { results.push(label); assert.ok(cond, label
   ok("nothing was deleted by publish or rollback", (await db.collection("mpUnits").get()).size ===
     Object.keys(r2.built.files).filter(n => /^[a-f0-9]{64}\.json$/.test(n)).length);
   ok("unknown rollback target refused", run("publish-bank.cjs", "--project", PROJECT, "--rollback", "r9", "--apply").code === 1);
+  // Private package registration: synthetic data, no original bodies.
+  const privatePayload = {schemaVersion: 2, materials: [{id:"private-c", title:"合成教材", subject:"数学C", chapter:"ベクトル"}], questions: [{id:"private-c-1", materialId:"private-c", kind:"演習", text:"合成問題", choices:["1","2","3","4"], answer:0, explanation:"合成解説", classification:{subject:"数学C",chapter:"ベクトル",section:"平面",subunit:"成分"}}]};
+  const packagePath = path.join(work, "private.json");
+  const packageBody = JSON.stringify(privatePayload);
+  fs.writeFileSync(packagePath, packageBody);
+  const checksum = require("node:crypto").createHash("sha256").update(packageBody).digest("hex");
+  const register = (...extra) => run("register-private-bank.cjs", "--project", PROJECT, "--package", packagePath, "--sha256", checksum, ...extra);
+  const privateRef = db.collection("mathPracticeQuestions").doc("private-c-1");
+  const privateMaterial = db.collection("mathPracticeMaterials").doc("private-c");
+  const beforePrivate = await live();
+  const privateDry = register();
+  ok("private import dry run", privateDry.code === 0 && !(await privateRef.get()).exists && !(await privateMaterial.get()).exists, privateDry.out);
+  const privateApply = register("--apply");
+  ok("private import creates unpublished documents", privateApply.code === 0 && (await privateRef.get()).get("published") === false && (await privateMaterial.get()).get("published") === false, privateApply.out);
+  const privateAgain = register("--apply");
+  ok("private import rerun skips existing documents", privateAgain.code === 0 && /"created": 0/.test(privateAgain.out), privateAgain.out);
+  await privateRef.update({text:"changed"});
+  const privateConflict = register("--apply");
+  ok("private import refuses conflicting existing ID", privateConflict.code === 1 && (await privateRef.get()).get("text") === "changed", privateConflict.out);
+  ok("private import leaves live release untouched", (await live()).body === beforePrivate.body && (await live()).release === beforePrivate.release);
   console.log(JSON.stringify({adminScriptChecks: results.length, passed: results.length}));
   fs.rmSync(work, {recursive: true, force: true});
   process.exit(0);
