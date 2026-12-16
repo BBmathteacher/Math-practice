@@ -34,7 +34,12 @@ function docFor(db, name) {
 
 async function getAll(db, refs) {
   const out = [];
-  for (let i = 0; i < refs.length; i += 100) out.push(...(refs.length ? await db.getAll(...refs.slice(i, i + 100)) : []));
+  for (let i = 0; i < refs.length; i += 5) {
+    const chunk = refs.slice(i, i + 5);
+    console.error(`[read] ${i + 1}-${i + chunk.length}/${refs.length}`);
+    out.push(...await db.getAll(...chunk));
+    console.error(`[read complete] ${out.length}/${refs.length}`);
+  }
   return out;
 }
 
