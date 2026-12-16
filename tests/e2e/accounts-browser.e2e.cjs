@@ -353,6 +353,7 @@ async function run(browser, name, viewport, classId) {
   await weeklyPreview.locator("[data-unit] option").first().waitFor({state:"attached"});
   await weeklyPreview.locator("[data-subject]").selectOption("数学A");
   await weeklyPreview.locator("[data-class]").selectOption(classId);
+  await weeklyPreview.locator("[data-destinations] input").evaluateAll((inputs,id)=>inputs.forEach(input=>{input.checked=input.value===id;input.dispatchEvent(new Event("change",{bubbles:true}));}),classId);
   await weeklyPreview.locator("[data-add]").click();
   await weeklyPreview.locator("[data-preview]").click();
   check(`${name}: Weekly flags a selected range with too few questions`,
@@ -362,8 +363,8 @@ async function run(browser, name, viewport, classId) {
   await weeklyPreview.locator("[data-preview]").click();
   await weeklyPreview.locator("[data-preview-output] li").first().waitFor();
   check(`${name}: Weekly preview shows ten approved questions`, await weeklyPreview.locator("[data-preview-output] li").count() === 10);
-  await weeklyPreview.getByRole("button",{name:"この範囲を正式クラスへ配信"}).click();
-  await weeklyPreview.getByText("正式クラスに配信しました。").waitFor();
+  await weeklyPreview.getByRole("button",{name:"選択した授業集団へ配信"}).click();
+  await weeklyPreview.getByText("1授業集団に配信しました。").waitFor();
   await weeklyPreview.locator("[data-close]").click();
   await t.page.locator("#teacher-home-view .material-card:has(h3:text-is('5min Review')) button").click();
   await t.page.selectOption('[data-d="material"]', MATERIAL);
