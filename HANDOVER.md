@@ -1,5 +1,10 @@
 # HANDOVER — Math Practice
 
+## 12月17日 数式の遅延描画（KaTeX）
+- 既存texlite1を保持し、表示領域に近い数式のみ同一オリジンのKaTeX 0.19.1に段階的に置き換える。読込障害・未対応式は従来表示。
+- 既存単体95、新規4、migration、合成ブラウザ4幅・障害試験合格。初回数式の追加コア4ファイル、同一ページの再読込0。本番反映なし。全体CI・実機検証は次工程。
+- docs/math-katex-rendering.md、vendor/katex-0.19.1/manifest.json。手動切替は `?mathRenderer=legacy`。データ・Rules・認証・採点の変更なし。
+
 最終更新：2026-12-16　担当：Claude（緊急一斉改修＋5min Review の統合。版 2.2.0-rc）
 
 ## 12月16日 PR #31 と PR #36 の統合（Rules を1回で適用するため）

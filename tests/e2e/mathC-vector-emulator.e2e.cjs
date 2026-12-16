@@ -157,7 +157,7 @@ async function answer(page, q, correct) {
   await page.click("#check-answer");
   await page.waitForSelector("#next-question:not(.hidden)");
   const status = await page.locator("#answer-status").textContent();
-  return page.$eval("#answer-feedback", (el, status) => ({cls: el.className, text: status + "\n" + el.innerText, math: el.querySelectorAll(".mp-math").length,
+  return page.$eval("#answer-feedback", (el, status) => ({cls: el.className, text: status + "\n" + el.innerText, math: el.querySelectorAll(".mp-math, .katex").length,
     raw: /\$|\\vec|\\overrightarrow|\\frac|\\sqrt/.test(el.innerText)}), status);
 }
 
@@ -317,7 +317,7 @@ function publishRelease(rows) {
     check(`${name}: answers stored with subject 数学C and the unit`, mine.length === answered && w && r && w.correct === false && r.correct === true &&
       mine.every(a => a.subject === "数学C" && a.chapter === "ベクトル" && a.subunit === unit && a.materialId === MATERIAL),
       {stored: mine.length, answered, sample: w && {subject: w.subject, chapter: w.chapter, section: w.section, subunit: w.subunit, kind: w.kind}});
-    const histRaw = await page.$$eval("#student-history small", els => els.filter(e => /\$|\\vec|\\overrightarrow/.test(e.textContent)).length);
+    const histRaw = await page.$$eval("#student-history small", els => els.filter(e => { const copy=e.cloneNode(true); copy.querySelectorAll("annotation").forEach(n=>n.remove()); return /\$|\\vec|\\overrightarrow/.test(copy.textContent); }).length);
     check(`${name}: recent history shows no raw TeX`, histRaw === 0, histRaw);
     await page.screenshot({path: path.join(OUT, `${name}-dashboard.png`)});
     check(`${name}: no page errors`, page.errors.length === 0, page.errors);
