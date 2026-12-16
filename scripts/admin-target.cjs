@@ -29,9 +29,9 @@ function connect(project) {
   }
   const {initializeApp} = require("firebase-admin/app");
   const {getAuth} = require("firebase-admin/auth");
-  const {getFirestore, FieldValue} = require("firebase-admin/firestore");
+  const {initializeFirestore, FieldValue} = require("firebase-admin/firestore");
   const app = initializeApp({projectId: project}, "math-practice-" + Date.now());
-  return {FieldValue, app, auth: getAuth(app), db: getFirestore(app), emulator};
+  return {FieldValue, app, auth: getAuth(app), db: initializeFirestore(app, {preferRest: !emulator}), emulator};
 }
 
 module.exports = {args, connect, DEDICATED};
