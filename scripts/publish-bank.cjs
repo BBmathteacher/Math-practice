@@ -146,6 +146,7 @@ async function main() {
       ". Include every live unit in the selected units, or pass --allow-removal for a deliberate withdrawal.");
   }
   const createMaterials = Boolean(opt["create-materials"]);
+  if (opt.apply && unregistered.length && !createMaterials) throw new Error("Register new materials as unpublished with --create-materials before switching the catalog.");
   if (createMaterials && unregistered.some(m => !m.chapter)) throw new Error("A material spans several chapters; register it by hand.");
   console.log(JSON.stringify({emulator, project: opt.project, release: check.release, from: current?.release || null,
     questions: check.total, subjects: check.subjects, files: names.length, alreadyStored: names.length - missing.length,
@@ -171,7 +172,6 @@ async function main() {
     await db.collection("mpReleases").doc(check.release).create({body: root, count: check.total,
       previous: current?.release || null, createdAt: FieldValue.serverTimestamp(), createdBy: "admin-sdk"});
   }
-  await switchRoot(db, FieldValue, {release: check.release, body: root, count: check.total});
   if (createMaterials) {
     for (const m of unregistered) {
       // create() fails if the document appeared meanwhile, so an existing material is never overwritten.
@@ -180,6 +180,7 @@ async function main() {
       console.log("Registered material " + m.id + " (unpublished). Tick 公開 in the teacher screen to show it to students.");
     }
   }
+  await switchRoot(db, FieldValue, {release: check.release, body: root, count: check.total});
   console.log("Published release " + check.release + " (" + check.total + " questions). Previous: " + (current?.release || "none"));
 }
 
