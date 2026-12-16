@@ -1228,22 +1228,42 @@
     const elapsedMs=Math.max(0,Math.min(run.progress.limit,Date.now()-run.progress.started));
     renderStudent();
     show("student-view");
-    showSetResult("Weekly Challenge終了");
-    const dialog=document.querySelector("dialog.set-result[open]");
+    const dialog=document.createElement("dialog");
+    dialog.className="editor-dialog set-result weekly-finish";
+    dialog.innerHTML='<header><p>WEEKLY CHALLENGE</p><h2>CHALLENGE COMPLETE!</h2></header><div class="weekly-finish-stats"><div><small>正答数</small><strong>'+score+' / '+run.progress.ids.length+'</strong></div><div><small>終了時点の順位</small><strong data-rank>—</strong><small data-participants></small></div></div><section data-ranking><h3>TOP 10 RANKING</h3><p>結果保存後に取得します。</p></section>';
+    const home=document.createElement("button");home.type="button";home.className="primary-button";home.textContent="ホームに戻る";home.onclick=()=>dialog.close();
+    dialog.addEventListener("close",()=>dialog.remove());
+    document.body.append(dialog);dialog.showModal();
+    const review=document.createElement("details"),reviewTitle=document.createElement("summary");reviewTitle.textContent="問題・解説を確認する";review.append(reviewTitle);
     for(const [i,q] of activeQuestions.entries()){
       const details=document.createElement("details"), summary=document.createElement("summary"), explanation=document.createElement("div");
       summary.textContent=(i+1)+"問目の模範解答";
       explanation.innerHTML=richHTML(q,q.text)+figureHTML(q)+"<p>正答　"+richHTML(q,q.choices[q.answer])+"</p>"+
         window.MathPracticeMath.explanation(q.explanation,q.mathFormat);
       details.append(summary,explanation);
-      dialog.append(details);
+      review.append(details);
     }
     const feedback=document.createElement("p");
     feedback.setAttribute("role","status");
     const retry=document.createElement("button");
     retry.type="button";retry.textContent="結果を再送";retry.hidden=true;
-    dialog.append(feedback,retry);
-    weeklyRankingButton(dialog,run.classId,run.day,()=>run.session===session && dialog.open);
+    dialog.append(feedback,retry,review,home);
+    const loadRank=async()=>{
+      if(run.session!==session||!dialog.open)return;
+      const area=dialog.querySelector("[data-ranking]");
+      try{
+        const snap=await weeklyBoard(run.classId).where("day","==",run.day).limit(100).get({source:"server"});
+        if(run.session!==session||!dialog.open)return;
+        const rows=snap.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>b.score-a.score||a.elapsedMs-b.elapsedMs||a.seat-b.seat);
+        let rank=0;rows.forEach((row,i)=>{if(!i||rows[i-1].score!==row.score||rows[i-1].elapsedMs!==row.elapsedMs)rank=i+1;row.rank=rank;});
+        const mine=rows.find(row=>row.id===run.progress.rankId);
+        dialog.querySelector("[data-rank]").textContent=mine?mine.rank+"位":"—";
+        dialog.querySelector("[data-participants]").textContent=rows.length+"人終了";
+        area.replaceChildren();const title=document.createElement("h3");title.textContent="TOP 10 RANKING";area.append(title);
+        const table=document.createElement("table");table.innerHTML="<thead><tr><th>順位</th><th>出席番号</th><th>正答数</th><th>タイム</th></tr></thead>";const tbody=document.createElement("tbody");
+        for(const row of rows.slice(0,10)){const tr=document.createElement("tr");if(row.id===run.progress.rankId)tr.className="weekly-rank-self";const sec=Math.floor(row.elapsedMs/1000);for(const value of [row.rank+"位",row.seat+"番"+(row.id===run.progress.rankId?"（あなた）":""),row.score+"問",Math.floor(sec/60)+":"+String(sec%60).padStart(2,"0")]){const td=document.createElement("td");td.textContent=value;tr.append(td);}tbody.append(tr);}table.append(tbody);area.append(table);
+      }catch{if(dialog.open){area.textContent="順位を取得できませんでした。";const again=document.createElement("button");again.type="button";again.textContent="順位を再取得";again.onclick=loadRank;area.append(again);}}
+    };
     const save=async()=>{
       if(run.session!==session){run.release();return;}
       retry.hidden=true;feedback.textContent="結果を保存中…";
@@ -1254,9 +1274,10 @@
         await batch.commit();
         feedback.textContent="結果を保存しました。";
         weeklyStatusFor(true);
+        await loadRank();
       } catch {
         const stored=(await run.ref.get({source:"server"}).catch(()=>null))?.data();
-        if(stored?.finishedAt && stored.score===score && stored.answered===n) feedback.textContent="結果を保存しました。";
+        if(stored?.finishedAt && stored.score===score && stored.answered===n) {feedback.textContent="結果を保存しました。";await loadRank();}
         else {feedback.textContent="結果を保存できませんでした。通信を確認してください。";retry.hidden=false;}
       } finally {run.release();}
     };
@@ -1286,24 +1307,30 @@
   }
 
   function configureWeekly(body,pool,classes,live) {
-    body.innerHTML='<div class="weekly-fields"><label>科目 <select data-subject></select></label><label>章 <select data-chapter></select></label>'+
-      '<label>節・単元 <select data-unit></select></label><label>授業集団（状況確認） <select data-class></select></label><fieldset data-destinations style="grid-column:1/-1"><legend>配信先の授業集団（複数選択可）</legend></fieldset><fieldset data-units style="grid-column:1/-1"><legend>出題範囲（複数選択可）</legend></fieldset>'+
+    body.innerHTML='<div class="weekly-builder"><section class="weekly-section"><h3>01　配信先の授業集団</h3><div data-destinations class="weekly-options"></div></section><section class="weekly-section"><h3>02　出題範囲</h3><p class="weekly-hint">科目・章を切り替えても選択は保持されます。</p><div class="weekly-fields"><label>科目 <select data-subject></select></label><label>章 <select data-chapter></select></label></div><div data-units class="weekly-options"></div><ul data-ranges aria-label="選択した出題範囲"></ul></section><section class="weekly-section"><h3>03　出題設定</h3><div class="weekly-fields">'+
       '<label>出題数 <select data-count><option>10</option><option>30</option><option>50</option></select></label>'+
       '<label>制限時間（分） <input type="number" min="1" max="180" value="10" data-min></label>'+
       '<label>回答ロック（秒） <select data-lock><option>5</option><option>10</option></select></label>'+
-      '<label>開始日 <input type="date" data-start></label><label>終了日 <input type="date" data-end></label></div>'+
-      '<div class="weekly-actions"><button type="button" class="secondary-button" data-add>範囲に追加</button>'+
-      '<button type="button" class="primary-button" data-preview>出題を確認する</button>'+
-      '<button type="button" class="secondary-button" data-attendance>本日の参加状況</button></div>'+
-      '<ul data-ranges aria-label="選択した出題範囲"></ul><p role="status"></p><ol data-results aria-label="終了した生徒の結果"></ol><div data-preview-output></div>';
+      '<label>開始日 <input type="date" data-start></label><label>終了日 <input type="date" data-end></label></div></section>'+
+      '<p role="status" class="weekly-summary"></p><button type="button" class="primary-button weekly-preview-button" data-preview>出題を確認する</button><div data-preview-output></div>'+
+      '<details class="weekly-section weekly-monitor"><summary>配信・参加状況を確認</summary><label>授業集団 <select data-class></select></label><div data-current></div><button type="button" class="secondary-button" data-attendance>本日の参加状況</button><ol data-results aria-label="終了した生徒の結果"></ol></details></div>';
     const find=name=>body.querySelector("[data-"+name+"]");
     const status=body.querySelector("[role=status]"), ranges=new Set();
     const options=(select,items)=>select.replaceChildren(...items.map(([value,label])=>new Option(label,value)));
     const keys=[...new Set(pool.map(weekly.scope))].map(value=>({value,parts:JSON.parse(value)}));
-    const subject=find("subject"), chapter=find("chapter"), unit=find("unit");
-    const updateUnits=()=>{options(unit,keys.filter(k=>k.parts[0]===subject.value&&k.parts[2]===chapter.value)
-      .sort((a,b)=>lessonRank(a.parts[4])-lessonRank(b.parts[4]))
-      .map(k=>[k.value,[data.materials.find(m=>m.id===k.parts[1])?.title,k.parts[3],k.parts[4]].filter(Boolean).join(" / ")])); const box=find("units");box.querySelectorAll("label").forEach(e=>e.remove());for(const o of unit.options){const label=document.createElement("label"),cb=document.createElement("input");cb.type="checkbox";cb.checked=ranges.has(o.value);cb.onchange=()=>{if(cb.checked)ranges.add(o.value);else ranges.delete(o.value);showRanges();};label.style.display="block";label.append(cb," "+o.textContent);box.append(label);}};
+    const subject=find("subject"), chapter=find("chapter");
+    const updateUnits=()=>{
+      const box=find("units");box.replaceChildren();
+      const rows=keys.filter(k=>k.parts[0]===subject.value&&k.parts[2]===chapter.value).sort((a,b)=>lessonRank(a.parts[4])-lessonRank(b.parts[4]));
+      for(const section of [...new Set(rows.map(k=>k.parts[3]))]){
+        const group=rows.filter(k=>k.parts[3]===section), heading=document.createElement("div");
+        heading.className="weekly-unit-heading";const title=document.createElement("strong");title.textContent=section||"単元";
+        const all=document.createElement("button");all.type="button";all.className="weekly-select-all";all.textContent=group.every(k=>ranges.has(k.value))?"選択解除":"すべて選択";
+        all.onclick=()=>{const clear=group.every(k=>ranges.has(k.value));for(const k of group){if(clear)ranges.delete(k.value);else ranges.add(k.value);}updateUnits();showRanges();};
+        heading.append(title,all);box.append(heading);
+        for(const k of group){const label=document.createElement("label"),cb=document.createElement("input");label.className="weekly-option";cb.type="checkbox";cb.value=k.value;cb.checked=ranges.has(k.value);cb.onchange=()=>{if(cb.checked)ranges.add(k.value);else ranges.delete(k.value);all.textContent=group.every(k=>ranges.has(k.value))?"選択解除":"すべて選択";showRanges();};label.append(cb,k.parts[4]||section);box.append(label);}
+      }
+    };
     const updateChapters=()=>{
       options(chapter,[...new Set(keys.filter(k=>k.parts[0]===subject.value).map(k=>k.parts[2]))].map(v=>[v,v]));
       updateUnits();
@@ -1312,9 +1339,9 @@
     if([...subject.options].some(o=>o.value==="数学Ⅱ")) subject.value="数学Ⅱ";
     options(find("class"),classes.map(c=>[c.id,c.name]));
     const preferredClass=window.MathPracticeStaff?.classId?.();
-    if(classes.some(c=>c.id===preferredClass)) find("class").value=preferredClass; const destinations=find("destinations");for(const c of classes){const label=document.createElement("label"),cb=document.createElement("input");cb.type="checkbox";cb.value=c.id;cb.checked=c.id===find("class").value;label.style.display="block";label.append(cb," "+c.name);destinations.append(label);}if(!classes.length)destinations.append("配信可能な授業集団がありません。担当設定と利用状態を確認してください。");const chosen=()=>classes.filter(c=>[...destinations.querySelectorAll("input:checked")].some(e=>e.value===c.id));
+    if(classes.some(c=>c.id===preferredClass)) find("class").value=preferredClass; const destinations=find("destinations");for(const c of classes){const label=document.createElement("label"),cb=document.createElement("input");cb.type="checkbox";cb.value=c.id;cb.checked=c.id===find("class").value;label.className="weekly-option";label.append(cb,c.name);destinations.append(label);}if(!classes.length)destinations.append("配信可能な授業集団がありません。担当設定と利用状態を確認してください。");const chosen=()=>classes.filter(c=>[...destinations.querySelectorAll("input:checked")].some(e=>e.value===c.id));
     // The delivery now running for the selected group, with a button to end it (results are kept).
-    const current=document.createElement("div");current.className="weekly-current";find("ranges").before(current);
+    const current=find("current");current.className="weekly-current";
     let currentToken=0;
     async function showCurrent(){
       const token=++currentToken, classId=find("class").value;
@@ -1349,12 +1376,12 @@
         const row=document.createElement("li"),remove=document.createElement("button");
         remove.type="button";remove.textContent="解除";
         remove.onclick=()=>{ranges.delete(key);updateUnits();showRanges();};
-        row.append(JSON.parse(key).filter((_,i)=>i!==1).join(" / ")+" ",remove);
+        const parts=JSON.parse(key);row.append(parts[0]+" / "+parts[4]+" ",remove);
         return row;
       }));
-      status.textContent="選択範囲の公開問題 "+selected().length+"問";
+      status.textContent=chosen().length+"集団 ・ "+ranges.size+"単元 ・ 公開問題 "+selected().length+"問";
     }
-    find("add").onclick=()=>{if(unit.value) ranges.add(unit.value);updateUnits();showRanges();};
+
     find("attendance").onclick=async()=>{
       const classId=find("class").value;
       if(!classId) return;

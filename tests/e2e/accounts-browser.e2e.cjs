@@ -350,16 +350,16 @@ async function run(browser, name, viewport, classId) {
   await t.page.waitForSelector("#teacher-home-view:not(.hidden)");
   await t.page.locator("#teacher-home-view .material-card:has(h3:text-is('ウィークリーチャレンジ')) button").click();
   const weeklyPreview = t.page.locator("dialog.weekly-setup");
-  await weeklyPreview.locator("[data-unit] option").first().waitFor({state:"attached"});
+  await weeklyPreview.locator("[data-units] input").first().waitFor({state:"attached"});
   await weeklyPreview.locator("[data-subject]").selectOption("数学A");
+  await weeklyPreview.locator(".weekly-monitor summary").click();
   await weeklyPreview.locator("[data-class]").selectOption(classId);
   await weeklyPreview.locator("[data-destinations] input").evaluateAll((inputs,id)=>inputs.forEach(input=>{input.checked=input.value===id;input.dispatchEvent(new Event("change",{bubbles:true}));}),classId);
-  await weeklyPreview.locator("[data-add]").click();
+  await weeklyPreview.locator("[data-units] input").first().check();
   await weeklyPreview.locator("[data-preview]").click();
   check(`${name}: Weekly flags a selected range with too few questions`,
     /範囲内は 6問/.test(await weeklyPreview.locator("[role=status]").textContent()));
-  await weeklyPreview.locator("[data-unit]").selectOption({index:1});
-  await weeklyPreview.locator("[data-add]").click();
+  await weeklyPreview.locator("[data-units] input").nth(1).check();
   await weeklyPreview.locator("[data-preview]").click();
   await weeklyPreview.locator("[data-preview-output] li").first().waitFor();
   check(`${name}: Weekly preview shows ten approved questions`, await weeklyPreview.locator("[data-preview-output] li").count() === 10);
@@ -592,9 +592,14 @@ async function run(browser, name, viewport, classId) {
     window.restoreWeeklyClock=()=>{Date.now=original;}; });
   await s.page.getByText("結果を保存しました。").waitFor();
   await s.page.evaluate(()=>window.restoreWeeklyClock());
-  await s.page.getByRole("button",{name:"クラス順位を見る"}).click();
-  await s.page.locator('ol[aria-label="クラス順位"] li').first().waitFor();
-  await s.page.locator("dialog.set-result").getByRole("button",{name:"閉じる"}).click();
+  const finish=s.page.locator("dialog.weekly-finish");
+  await finish.locator("[data-ranking] tbody tr").first().waitFor();
+  check(`${name}: Weekly completion automatically shows score, own rank and at most ten rows`,
+    /0 \/ 10/.test(await finish.locator(".weekly-finish-stats").textContent()) &&
+    /\d+位/.test(await finish.locator("[data-rank]").textContent()) &&
+    await finish.locator("[data-ranking] tbody tr").count()<=10 &&
+    await finish.locator(".weekly-rank-self").count()===1);
+  await finish.getByRole("button",{name:"ホームに戻る"}).click();
   if (await learnerWeekly().isHidden()) await s.page.locator("details.student-extra > summary").click();
   await learnerWeekly().click();
   await s.page.getByText("本日は受験済みです。").waitFor();
@@ -615,7 +620,9 @@ async function run(browser, name, viewport, classId) {
   await t.page.waitForSelector("#account-panel .account-row");
 
   // Teacher reads class learning status.
-  await t.page.click("#account-panel .learning-range > summary");
+  const learningRange=t.page.locator("#account-panel .learning-range");
+  await learningRange.waitFor();
+  if (!(await learningRange.evaluate(el=>el.open))) await learningRange.locator("summary").click();
   await t.page.click("#account-panel >> button:text-is(\"学習状況を読み込む\")");
   await t.page.waitForFunction(() => /取組 \d+人/.test(document.querySelector("#account-panel .account-learning")?.textContent || ""));
   const learning = await t.page.locator("#account-panel .account-learning").textContent();
