@@ -1,5 +1,5 @@
 {
- "date": "2026-12-16T00:17:46.321Z",
+ "date": "2026-12-16T00:55:11.809Z",
  "environment": "Firebase Auth/Firestore emulator (demo project), Chromium",
  "package": {
   "questions": 1368,
@@ -12,7 +12,7 @@
    "label": "teacher: package registered (1368 questions)",
    "ok": true,
    "detail": {
-    "seconds": 8.745
+    "seconds": 9.018
    }
   },
   {
@@ -72,7 +72,7 @@
    "ok": true,
    "detail": {
     "largest": 233963,
-    "total": 1567571
+    "total": 1567582
    }
   },
   {
@@ -96,7 +96,7 @@
    }
   },
   {
-   "label": "phone: figure shown with its question (CVA-01(3))",
+   "label": "phone: figure shown with its question (CVA-01(1))",
    "ok": true,
    "detail": {
     "shown": true,
@@ -110,12 +110,12 @@
   {
    "label": "phone: wrong answer graded, explanation shown",
    "ok": true,
-   "detail": "mcva-01-3-03"
+   "detail": "mcva-01-1-03"
   },
   {
    "label": "phone: correct answer graded",
    "ok": true,
-   "detail": "mcva-01-3-07"
+   "detail": "mcva-01-3-03"
   },
   {
    "label": "phone: questions with figures met (ベクトルの意味)",
@@ -169,13 +169,13 @@
    }
   },
   {
-   "label": "tablet: figure shown with its question (CVA-30(4))",
+   "label": "tablet: figure shown with its question (CVA-29(1))",
    "ok": true,
    "detail": {
     "shown": true,
     "loaded": true,
     "width": 340,
-    "height": 227,
+    "height": 206,
     "inView": true,
     "dataUrl": true
    }
@@ -183,12 +183,12 @@
   {
    "label": "tablet: wrong answer graded, explanation shown",
    "ok": true,
-   "detail": "mcva-30-4-10"
+   "detail": "mcva-29-1-10"
   },
   {
    "label": "tablet: correct answer graded",
    "ok": true,
-   "detail": "mcva-29-2-01"
+   "detail": "mcva-29-3-07"
   },
   {
    "label": "tablet: questions with figures met (空間のベクトル)",
@@ -242,32 +242,32 @@
    }
   },
   {
-   "label": "pc: figure shown with its question (CVA-17(5))",
+   "label": "pc: wrong answer graded, explanation shown",
+   "ok": true,
+   "detail": "mcva-22-1-07"
+  },
+  {
+   "label": "pc: correct answer graded",
+   "ok": true,
+   "detail": "mcva-22-1-10"
+  },
+  {
+   "label": "pc: figure shown with its question (CVA-19(1))",
    "ok": true,
    "detail": {
     "shown": true,
     "loaded": true,
     "width": 340,
-    "height": 84,
+    "height": 258,
     "inView": true,
     "dataUrl": true
    }
   },
   {
-   "label": "pc: wrong answer graded, explanation shown",
-   "ok": true,
-   "detail": "mcva-17-5-04"
-  },
-  {
-   "label": "pc: correct answer graded",
-   "ok": true,
-   "detail": "mcva-17-1-07"
-  },
-  {
    "label": "pc: questions with figures met (位置ベクトル)",
    "ok": true,
    "detail": {
-    "figures": 5,
+    "figures": 3,
     "answered": 5
    }
   },
@@ -298,7 +298,7 @@
    "label": "数学A: practice and grading unchanged, no figure area",
    "ok": true,
    "detail": {
-    "id": "e2e-a-0",
+    "id": "e2e-a-1",
     "fig": {
      "shown": false,
      "hidden": true
@@ -319,5 +319,5 @@
    "ok": true
   }
  ],
- "note": "Synthetic accounts on the Firebase emulator. The release was approved with a synthetic ledger for the emulator only. Screenshots were reviewed but are not stored here (they show question bodies)."
+ "note": "Synthetic accounts on the Firebase emulator. The release was approved with a synthetic ledger for the emulator only. Final package (2026-12-16, parallelepiped labels revised). Screenshots were reviewed but are not stored here (they show question bodies)."
 }

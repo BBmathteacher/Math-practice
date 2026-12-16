@@ -75,4 +75,7 @@ test("release keeps the figure, the app loader accepts it, and snapshots without
     plain.mathFormat].map(v => v ?? null))).digest("hex");
   assert.equal(snapshotHash(plain), legacy);
   assert.notEqual(snapshotHash(row), legacy);
+  // an export may list the figure's keys in another order: same hash; a changed figure: another hash
+  assert.equal(snapshotHash({...row, figure: {alt: figure.alt, svg: figure.svg}}), snapshotHash(row));
+  assert.notEqual(snapshotHash({...row, figure: {...figure, alt: "別の図"}}), snapshotHash(row));
 });
