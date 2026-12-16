@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "app": "Math Practice",
   "repository": "BBmathteacher/Math-practice",
-  "version": "2.1.0-rc（授業運用版・専用Firebase）",
+  "version": "2.2.0-rc（通信安定化・Weekly 複数配信）",
   "stage": "検証待ち",
   "publicUrl": "https://bbmathteacher.github.io/Math-practice/",
   "updatedAt": "2026-12-16",
@@ -333,7 +333,7 @@
       "implemented": true,
       "verified": true,
       "released": false,
-      "evidence": "2026-12-15 エミュレータで差し替え・公開・教材切替・ロールバックを確認、ブラウザー15/15、node --test 69/69。本番は管理者承認待ち。docs/subject-replacement-2026-12-16.md 2026-12-15 数学Ⅱ追加（--append）と旧教材削除（prune-old-materials.cjs）をエミュレータで確認、ブラウザー15/15。本番は未実施。"
+      "evidence": "2026-12-15 エミュレータで差し替え・公開・教材切替・ロールバックを確認、ブラウザー15/15、node --test 69/69。本番は管理者承認待ち。docs/subject-replacement-2026…"
     },
     {
       "id": "classroom-ui-1216",
@@ -349,7 +349,7 @@
       "implemented": true,
       "verified": true,
       "released": true,
-      "evidence": "Rules 182/182（account-access.py）、役割行列（final-access.py）、40人試験（weekly-emulator.cjs）、ブラウザE2E 199/199。本番は Rules 適用・管理者の有効化待ち。GitHub Pages「pages build and deployment」成功（2026-12-16, dfdecf2、PR #26）。Rules 適用と管理者の有効化までは本番で利用不可"
+      "evidence": "Rules 182/182（account-access.py）、役割行列（final-access.py）、40人試験（weekly-emulator.cjs）、ブラウザE2E 199/199。本番は Rules 適用…"
     },
     {
       "id": "attendance-4digit",
@@ -373,7 +373,7 @@
       "implemented": true,
       "verified": true,
       "released": true,
-      "evidence": "tests/math-figure.test.cjs 4件、エミュレータ E2E 44/44（確定版パッケージ、2026-12-16、docs/e2e-mathC-vector/results.json）、管理スクリプト45/45。CI（PR #25）成功。docs/mathC-vector-integration.md。2026-12-16 管理者承認により main にマージ（GitHub Pages に反映。Rules・索引の変更なし）"
+      "evidence": "tests/math-figure.test.cjs 4件、エミュレータ E2E 44/44（確定版パッケージ、2026-12-16、docs/e2e-mathC-vector/results.json）、管理スクリプト…"
     },
     {
       "id": "publish-keeps-live-materials",
@@ -382,9 +382,97 @@
       "verified": true,
       "released": true,
       "evidence": "tests/admin-scripts.e2e.cjs 45/45（2026-12-16、エミュレータ）。2026-12-16 管理者承認により main にマージ（GitHub Pages に反映。Rules・索引の変更なし）"
+    },
+    {
+      "id": "net-stability",
+      "title": "通信の安定化：一時的な失敗の再試行・読み込み表示・読み取り上限（本人履歴・管理者集計・旧問題一覧）",
+      "implemented": true,
+      "verified": true,
+      "released": false,
+      "evidence": "エミュレータ（#36統合後）：ブラウザ240・Rules182・複数Weekly23・管理61・単体95。本番 Rules は 25e8f93 版、アプリ未反映"
+    },
+    {
+      "id": "publish-resume",
+      "title": "公開処理の中断・再開（工程別チェックポイント、ロック、公開後の自動照合）",
+      "implemented": true,
+      "verified": true,
+      "released": false,
+      "evidence": "admin-scripts.e2e.cjs 61/61（中断・再開・同時実行の9件を追加、PR #33 の非公開登録と統合）。Cloud Shell 実機は未試験"
+    },
+    {
+      "id": "weekly-multi",
+      "title": "Weekly 1クラス複数配信（タイトル・コメント・個別終了・チャレンジ別の受験制限とランキング）",
+      "implemented": true,
+      "verified": true,
+      "released": false,
+      "evidence": "net-stability と同じ"
+    },
+    {
+      "id": "weekly-ranking-v2",
+      "title": "Weekly ランキング刷新（表彰台・TOP10・自分の順位、更新時刻・手動更新・表示中のみ自動更新）と教員ランキング",
+      "implemented": true,
+      "verified": true,
+      "released": false,
+      "evidence": "net-stability と同じ"
+    },
+    {
+      "id": "weekly-wrong-retry",
+      "title": "Weekly 誤答一覧（展開時に解説描画）・解き直し（成績不変）・苦手克服との連携",
+      "implemented": true,
+      "verified": true,
+      "released": false,
+      "evidence": "net-stability と同じ"
+    },
+    {
+      "id": "review-studio-authoring",
+      "title": "5min Review 教材作成：問題文・数式・空欄・正答（数字／選択）・解説の直接入力、自動検査、下書き→承認（内容変更で承認解除）、教材の一覧・複製・保管",
+      "implemented": true,
+      "verified": true,
+      "released": false,
+      "evidence": "ブランチ claude/5min-review-studio。単体11・Rules 83（tests/e2e/review-access.py）・ブラウザ52（docs/e2e-review-studio/results.json、PC・タブレット・スマホ）。すべてエミュレータ。本番未反映"
+    },
+    {
+      "id": "review-studio-delivery",
+      "title": "5min Review クラス配信：承認済み問題のみ（初期値2問・5分）、生徒の解答・1回提出・時間切れ自動提出・〇×と解説、教員の空欄別正答率・生徒別結果、生徒画面プレビュー",
+      "implemented": true,
+      "verified": true,
+      "released": false,
+      "evidence": "同上。正答は提出後か受付終了2分後まで生徒に非公開（Rules）。設計：docs/5min-review-studio.md。Rules 適用と本番確認は管理者承認待ち"
+    },
+    {
+      "id": "review-photo-pdf",
+      "title": "5min Review 写真・PDFからの登録と誘導付き問題への自動変換（SPECTRA・QUANTUM 連携）",
+      "implemented": false,
+      "verified": false,
+      "released": false,
+      "evidence": "未着手。手入力の教材形式（content）に下書きとして取り込む想定（docs/5min-review-studio.md）"
     }
   ],
   "tasks": [
+    {
+      "id": "urgent-1216",
+      "title": "緊急一斉改修の本番反映：CI 合格 → 管理者確認 → Rules 適用 → PR マージ（docs/urgent-stability-weekly-2026-12-16.md）。数学Ⅱ公開完了までスクリプト更新しない",
+      "status": "検証待ち",
+      "priority": "高"
+    },
+    {
+      "id": "review-studio-release",
+      "title": "5min Review 教材作成の本番反映：Rules 適用 → PR マージ → テストクラスで1問配信を確認（docs/5min-review-studio.md）",
+      "status": "検証待ち",
+      "priority": "高"
+    },
+    {
+      "id": "scale-300",
+      "title": "300人規模の読み取り（推定5.8万〜10万回/日）を5万回以内にする（ランキング集計方式の検討）",
+      "status": "未着手",
+      "priority": "中"
+    },
+    {
+      "id": "review-real-problems",
+      "title": "5min Review：実際の持ち込み問題2〜3問で入力・誘導の所要時間と品質を確認（教員）",
+      "status": "未着手",
+      "priority": "中"
+    },
     {
       "id": "classroom-1216",
       "title": "授業運用向け改修の本番反映：Rules 適用 → PR マージ → Weekly 有効化（docs/classroom-release-2026-12-16.md）",
@@ -518,11 +606,11 @@
     }
   ],
   "tests": {
-    "lastRunAt": "2026-12-16T11:00:00+09:00",
-    "passed": 481,
+    "lastRunAt": "2026-12-16T21:00:00+09:00",
+    "passed": 762,
     "failed": 0,
     "skipped": 0,
-    "source": "単体72（node --test）＋learning-migration、Rules 182（account-access.py）＋役割行列26（final-access.py）、ブラウザ199（accounts-browser.e2e.cjs）、Weekly 40人（weekly-emulator.cjs）。すべてエミュレータ（2026-12-16）"
+    "source": "#31＋#36統合後（エミュレータ）：単体95＋migration、Rules 182＋役割26＋5min 83、ブラウザ240＋5min 52、管理61、複数Weekly23"
   },
   "deploy": {
     "status": "success",

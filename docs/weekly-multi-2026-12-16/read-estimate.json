@@ -1,0 +1,114 @@
+{
+  "kind": "estimate",
+  "budgetPerDay": 50000,
+  "scenario": {
+    "classSize": 40,
+    "challengesPerClass": 2,
+    "signInsPerStudent": 2,
+    "answersPerStudent": 30,
+    "weeklyOpensPerChallenge": 1.5,
+    "manualRankUpdates": 1,
+    "autoRankUpdates": 2,
+    "averageRankAhead": 20,
+    "teacherRankingOpens": 3,
+    "teacherAutoUpdates": 10,
+    "listReuse": 0.5
+  },
+  "rows": [
+    {
+      "students": 100,
+      "classes": 3,
+      "version": "before",
+      "challengesPerClass": 1,
+      "perStudent": {
+        "signIn": 40,
+        "weekly": 123
+      },
+      "teacher": 828,
+      "total": 17128
+    },
+    {
+      "students": 100,
+      "classes": 3,
+      "version": "after",
+      "challengesPerClass": 2,
+      "perStudent": {
+        "signIn": 40,
+        "weekly": 264
+      },
+      "teacher": 3858,
+      "total": 34208
+    },
+    {
+      "students": 300,
+      "classes": 8,
+      "version": "before",
+      "challengesPerClass": 1,
+      "perStudent": {
+        "signIn": 40,
+        "weekly": 123
+      },
+      "teacher": 2208,
+      "total": 51108
+    },
+    {
+      "students": 300,
+      "classes": 8,
+      "version": "after",
+      "challengesPerClass": 2,
+      "perStudent": {
+        "signIn": 40,
+        "weekly": 264
+      },
+      "teacher": 10288,
+      "total": 101338
+    },
+    {
+      "students": 100,
+      "classes": 3,
+      "version": "after (1 challenge/day)",
+      "challengesPerClass": 1,
+      "perStudent": {
+        "signIn": 40,
+        "weekly": 135
+      },
+      "teacher": 2220,
+      "total": 19745
+    },
+    {
+      "students": 300,
+      "classes": 8,
+      "version": "after (1 challenge/day)",
+      "challengesPerClass": 1,
+      "perStudent": {
+        "signIn": 40,
+        "weekly": 135
+      },
+      "teacher": 5920,
+      "total": 58495
+    }
+  ],
+  "bounds": {
+    "studentFirstSignIn": {
+      "before": "all records (no limit)",
+      "after": "≤ 1,800 records per sign-in (400 days, 300 × 6)",
+      "oneYearStudent": {
+        "before": 1200,
+        "after": 1200
+      }
+    },
+    "adminOverview": {
+      "before": "120000 (all records after one year)",
+      "after": "≤ 2,000 (last 14 days)"
+    },
+    "legacyInventory": {
+      "before": "all",
+      "after": "≤ 3,000"
+    },
+    "materials": {
+      "before": "all",
+      "after": "≤ 200"
+    }
+  },
+  "note": "Weekly day with every student taking every running challenge. 'before' has one challenge per class; 'after' two. Not a measurement."
+}

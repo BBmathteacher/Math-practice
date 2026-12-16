@@ -1,0 +1,245 @@
+{
+  "date": "2026-12-16",
+  "passed": 52,
+  "total": 52,
+  "checks": [
+    {
+      "label": "teacher: studio opens from the 5min Review card",
+      "ok": true
+    },
+    {
+      "label": "teacher: empty item list explained",
+      "ok": true
+    },
+    {
+      "label": "teacher: blanks follow the placeholders in the stem",
+      "ok": true
+    },
+    {
+      "label": "teacher: live student view renders formulas",
+      "ok": true
+    },
+    {
+      "label": "teacher: automatic checks pass",
+      "ok": true
+    },
+    {
+      "label": "teacher: saved as draft",
+      "ok": true
+    },
+    {
+      "label": "teacher: approve button disabled once approved",
+      "ok": true
+    },
+    {
+      "label": "teacher: approved item listed",
+      "ok": true
+    },
+    {
+      "label": "teacher: structural problems are reported",
+      "ok": true
+    },
+    {
+      "label": "teacher: approved item warns before editing",
+      "ok": true
+    },
+    {
+      "label": "teacher: content change drops the approval",
+      "ok": true
+    },
+    {
+      "label": "teacher: two approved items, one draft",
+      "ok": true
+    },
+    {
+      "label": "preview: marked as a teacher preview",
+      "ok": true
+    },
+    {
+      "label": "preview: both blanks marked correct",
+      "ok": true
+    },
+    {
+      "label": "preview: solution shown after submitting",
+      "ok": true
+    },
+    {
+      "label": "preview: no Firestore write",
+      "ok": true,
+      "detail": {
+        "docsRead": 0,
+        "writes": 0,
+        "submissions": 0
+      }
+    },
+    {
+      "label": "deliver: default 2 questions",
+      "ok": true
+    },
+    {
+      "label": "deliver: default 5 minutes",
+      "ok": true
+    },
+    {
+      "label": "deliver: only approved items offered",
+      "ok": true,
+      "detail": [
+        "E2E 小数数学Ⅱ・E2E 合成範囲・最終解答のみ・解答欄 1",
+        "E2E 二次方程式数学Ⅱ・E2E 合成範囲・誘導付き（複数の空欄）・解答欄 2"
+      ]
+    },
+    {
+      "label": "deliver: one batch write",
+      "ok": true,
+      "detail": {
+        "docsRead": 1,
+        "writes": 1,
+        "submissions": 0
+      }
+    },
+    {
+      "label": "deliver: listed as open",
+      "ok": true
+    },
+    {
+      "label": "deliver: stored questions carry no answers or solutions",
+      "ok": true
+    },
+    {
+      "label": "student: delivery shown on the menu",
+      "ok": true
+    },
+    {
+      "label": "student: task list shows the delivery",
+      "ok": true
+    },
+    {
+      "label": "student: timer shows about 5 minutes",
+      "ok": true
+    },
+    {
+      "label": "student: phone layout has no horizontal overflow",
+      "ok": true
+    },
+    {
+      "label": "student: marks after submitting (2 of 3)",
+      "ok": true
+    },
+    {
+      "label": "student: wrong choice marked ×",
+      "ok": true
+    },
+    {
+      "label": "student: solutions shown",
+      "ok": true
+    },
+    {
+      "label": "student: no stray placeholder text",
+      "ok": true
+    },
+    {
+      "label": "student: one submission write, key read once",
+      "ok": true,
+      "detail": {
+        "docsRead": 1,
+        "writes": 1,
+        "submissions": 1
+      }
+    },
+    {
+      "label": "student: card shows the submitted state",
+      "ok": true
+    },
+    {
+      "label": "student: submission holds raw answers only",
+      "ok": true
+    },
+    {
+      "label": "student: result restored after reload",
+      "ok": true
+    },
+    {
+      "label": "student: history lists the submission",
+      "ok": true
+    },
+    {
+      "label": "tablet: answers kept on the device are submitted when time runs out",
+      "ok": true
+    },
+    {
+      "label": "other class: no delivery shown",
+      "ok": true
+    },
+    {
+      "label": "results: two submissions",
+      "ok": true,
+      "detail": "E2E 二次方程式・E2E 小数提出 2人・未提出 0人（名簿の登録数から）空欄別の正答率問1 ア100%正2・誤0・未0問1 イ0%正0・誤1・未1　多い誤答"
+    },
+    {
+      "label": "results: per-student rows by seat",
+      "ok": true
+    },
+    {
+      "label": "results: per-blank rates",
+      "ok": true
+    },
+    {
+      "label": "results: common wrong answer shown",
+      "ok": true
+    },
+    {
+      "label": "results: one query and one key read",
+      "ok": true,
+      "detail": {
+        "docsRead": 3,
+        "writes": 0,
+        "submissions": 0
+      }
+    },
+    {
+      "label": "results: delivery ended early",
+      "ok": true
+    },
+    {
+      "label": "phone: another teacher sees shared items (copy, not edit)",
+      "ok": true
+    },
+    {
+      "label": "phone: studio list has no horizontal overflow",
+      "ok": true
+    },
+    {
+      "label": "phone: editor has no horizontal overflow",
+      "ok": true
+    },
+    {
+      "label": "phone: editor has no stray placeholder text",
+      "ok": true
+    },
+    {
+      "label": "teacher: no page errors",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "label": "student-phone: no page errors",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "label": "student-tablet: no page errors",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "label": "student-other: no page errors",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "label": "teacher-phone: no page errors",
+      "ok": true,
+      "detail": []
+    }
+  ]
+}

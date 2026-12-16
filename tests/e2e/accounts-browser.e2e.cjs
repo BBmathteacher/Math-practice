@@ -350,23 +350,39 @@ async function run(browser, name, viewport, classId) {
   await t.page.waitForSelector("#teacher-home-view:not(.hidden)");
   await t.page.locator("#teacher-home-view .material-card:has(h3:text-is('ウィークリーチャレンジ')) button").click();
   const weeklyPreview = t.page.locator("dialog.weekly-setup");
-  await weeklyPreview.locator("[data-units] input").first().waitFor({state:"attached"});
-  await weeklyPreview.locator("[data-subject]").selectOption("数学A");
-  await weeklyPreview.locator(".weekly-monitor summary").click();
-  await weeklyPreview.locator("[data-class]").selectOption(classId);
-  await weeklyPreview.locator("[data-destinations] input").evaluateAll((inputs,id)=>inputs.forEach(input=>{input.checked=input.value===id;input.dispatchEvent(new Event("change",{bubbles:true}));}),classId);
-  await weeklyPreview.locator("[data-units] input").first().check();
-  await weeklyPreview.locator("[data-preview]").click();
-  check(`${name}: Weekly flags a selected range with too few questions`,
-    /範囲内は 6問/.test(await weeklyPreview.locator("[role=status]").textContent()));
-  await weeklyPreview.locator("[data-units] input").nth(1).check();
-  await weeklyPreview.locator("[data-preview]").click();
-  await weeklyPreview.locator("[data-preview-output] li").first().waitFor();
-  check(`${name}: Weekly preview shows ten approved questions`, await weeklyPreview.locator("[data-preview-output] li").count() === 10);
-  await weeklyPreview.getByRole("button",{name:"選択した授業集団へ配信"}).click();
-  await weeklyPreview.getByText("1授業集団に配信しました。").waitFor();
+  // Two challenges for the same class: titles, a teacher's comment, separate attempt rules (P1).
+  const deliverWeekly = async (title, comment, attempts, secondUnit) => {
+    await weeklyPreview.getByRole("button",{name:"新しく配信する"}).click();
+    await weeklyPreview.locator("[data-units] input").first().waitFor({state:"attached"});
+    await weeklyPreview.locator("[data-title]").fill(title);
+    await weeklyPreview.locator("[data-comment]").fill(comment);
+    await weeklyPreview.locator("[data-attempts]").selectOption(attempts);
+    await weeklyPreview.locator("[data-subject]").selectOption("数学A");
+    await weeklyPreview.locator("[data-destinations] input").evaluateAll((inputs,id)=>inputs.forEach(input=>{input.checked=input.value===id;input.dispatchEvent(new Event("change",{bubbles:true}));}),classId);
+    await weeklyPreview.locator("[data-units] input").first().check();
+    if (secondUnit) {
+      await weeklyPreview.locator("[data-preview]").click();
+      check(`${name}: Weekly flags a selected range with too few questions`,
+        /範囲内は 6問/.test(await weeklyPreview.locator(".weekly-summary").textContent()));
+    }
+    await weeklyPreview.locator("[data-units] input").nth(1).check();
+    await weeklyPreview.locator("[data-preview]").click();
+    await weeklyPreview.locator("[data-preview-output] li").first().waitFor();
+    if (secondUnit) check(`${name}: Weekly preview shows ten approved questions`, await weeklyPreview.locator("[data-preview-output] li").count() === 10);
+    await weeklyPreview.getByRole("button",{name:"選択した授業集団へ配信"}).click();
+    await weeklyPreview.getByText("「"+title+"」を1授業集団に配信しました。").waitFor();
+  };
+  await weeklyPreview.locator(".weekly-tabs").waitFor();
+  await deliverWeekly("第1週 確率チャレンジ", "条件をよく読もう。終わったら間違えた問題を解き直そう！", "daily", true);
+  await deliverWeekly("期間中1回 復習", "", "once", false);
+  await weeklyPreview.locator(".weekly-card h3:text-is('期間中1回 復習')").waitFor();
+  check(`${name}: two Weekly challenges run in one class at the same time`,
+    await weeklyPreview.locator(".weekly-card .state-配信中").count() === 2);
   await weeklyPreview.locator("[data-close]").click();
+  // The 5min Review card opens the studio; range delivery from the approved bank is one step further.
   await t.page.locator("#teacher-home-view .material-card:has(h3:text-is('5min Review')) button").click();
+  await t.page.click(".rv-tabs button:text-is('クラス配信')");
+  await t.page.click(".rv-pane button:text-is('範囲指定の配信設定')");
   await t.page.selectOption('[data-d="material"]', MATERIAL);
   await t.page.waitForSelector('[data-d="units"] input');
   const offered = await t.page.locator('[data-d="units"] label').allTextContents();
@@ -568,9 +584,15 @@ async function run(browser, name, viewport, classId) {
   await s.page.waitForSelector("#student-view:not(.hidden)");
 
   // A real browser uses the same released bank and the server-enforced daily claim.
+  const weeklyCard = title => s.page.locator(".weekly-setup .weekly-card:has(h3:text-is('"+title+"'))");
+  const W1 = "第1週 確率チャレンジ", W2 = "期間中1回 復習";
   if (await learnerWeekly().isHidden()) await s.page.locator("details.student-extra > summary").click();
   await learnerWeekly().click();
-  await s.page.getByRole("button",{name:"受験を始める"}).click();
+  await weeklyCard(W1).waitFor();
+  check(`${name}: student sees both challenges with the title and the teacher's comment`,
+    await weeklyCard(W2).count() === 1 && /条件をよく読もう/.test(await weeklyCard(W1).locator(".weekly-comment").textContent()));
+  await s.page.screenshot({path: path.join(OUT, `${name}-weekly-list.png`)});
+  await weeklyCard(W1).getByRole("button",{name:"受験を始める"}).click();
   await s.page.waitForSelector("#practice-view:not(.hidden)");
   await s.page.locator("#question-choices button").first().click();
   check(`${name}: Weekly uses free-practice rendering and applies its response lock`,
@@ -581,30 +603,90 @@ async function run(browser, name, viewport, classId) {
   await s.page.waitForFunction(()=>window.mathPracticeFirebase?.auth?.currentUser);
   await s.page.click("[data-role=student]");
   await s.page.waitForSelector("#student-view:not(.hidden)");
+  check(`${name}: student home lists every running challenge`,
+    await s.page.waitForFunction(()=>document.querySelectorAll("#student-tasks .task-kind.weekly").length>=2,null,{timeout:15000}).then(()=>true,()=>false));
   if (await learnerWeekly().isHidden()) await s.page.locator("details.student-extra > summary").click();
   await learnerWeekly().click();
-  await s.page.getByRole("button",{name:"受験を再開する"}).click();
+  await weeklyCard(W1).getByRole("button",{name:"受験を再開する"}).click();
   await s.page.waitForSelector("#practice-view:not(.hidden)");
   check(`${name}: Weekly reload retains the same question and choice order`,
     weeklyText===await s.page.locator("#question-text").textContent() &&
       JSON.stringify(weeklyChoices)===JSON.stringify(await s.page.locator("#question-choices button").allTextContents()));
+  // Answer until one answer is wrong (the response lock is 5 seconds).
+  let weeklyWrong = 0, weeklyAnswered = 0;
+  for (let i = 0; i < 6 && !weeklyWrong; i++) {
+    await s.page.locator("#question-choices button").first().click();
+    await s.page.waitForFunction(()=>!document.querySelector("#check-answer").disabled, null, {timeout: 15000});
+    await s.page.click("#check-answer");
+    await s.page.locator("#answer-feedback:not(.hidden)").waitFor();
+    weeklyAnswered++;
+    if (await s.page.locator("#answer-feedback.incorrect").count()) weeklyWrong++;
+    await s.page.click("#next-question");
+  }
+  const weeklyScore = weeklyAnswered - weeklyWrong;
+  // The connection drops just as time runs out: the result is kept on the device, shown as not saved, and sent
+  // automatically when the connection returns (exactly once).
+  if (name === "phone") await s.page.context().setOffline(true);
   await s.page.evaluate(()=>{ const original=Date.now; Date.now=()=>original()+11*60000;
     window.restoreWeeklyClock=()=>{Date.now=original;}; });
-  await s.page.getByText("結果を保存しました。").waitFor();
+  if (name === "phone") {
+    await s.page.getByText(/結果を保存できませんでした/).waitFor({timeout: 40000});
+    check(`${name}: Weekly result is kept on the device when the connection drops`,
+      await s.page.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith("math-practice-weekly2:")&&JSON.parse(localStorage.getItem(k)).result)));
+    await s.page.context().setOffline(false);
+    await s.page.getByText("結果を保存しました。").waitFor({timeout: 40000});
+    check(`${name}: Weekly result is sent automatically when the connection returns`, true);
+  } else await s.page.getByText("結果を保存しました。").waitFor();
   await s.page.evaluate(()=>window.restoreWeeklyClock());
   const finish=s.page.locator("dialog.weekly-finish");
-  await finish.locator("[data-ranking] tbody tr").first().waitFor();
-  check(`${name}: Weekly completion automatically shows score, own rank and at most ten rows`,
-    /0 \/ 10/.test(await finish.locator(".weekly-finish-stats").textContent()) &&
-    /\d+位/.test(await finish.locator("[data-rank]").textContent()) &&
-    await finish.locator("[data-ranking] tbody tr").count()<=10 &&
-    await finish.locator(".weekly-rank-self").count()===1);
-  await finish.getByRole("button",{name:"ホームに戻る"}).click();
+  await finish.locator(".weekly-rank-table tbody tr").first().waitFor();
+  check(`${name}: Weekly completion shows score, accuracy, time, own rank, podium and at most ten rows`,
+    new RegExp("^正答数"+weeklyScore+" / 10").test((await finish.locator(".weekly-finish-stats > div").first().textContent()).trim()) &&
+    /正答率/.test(await finish.locator(".weekly-finish-stats").textContent()) &&
+    /\d+位/.test(await finish.locator(".weekly-finish-stats > div").nth(3).textContent()) &&
+    await finish.locator(".weekly-podium li").count()>=1 &&
+    await finish.locator(".weekly-rank-table tbody tr").count()<=10 &&
+    await finish.locator(".weekly-rank-self").count()===1 &&
+    /\d{2}:\d{2}:\d{2} 更新/.test(await finish.locator(".weekly-updated").textContent()));
+  await s.page.screenshot({path: path.join(OUT, `${name}-weekly-finish.png`)});
+  await finish.locator(".weekly-ranking-head button").click();
+  await finish.locator(".weekly-updated").filter({hasText:"更新"}).waitFor();
+  check(`${name}: the ranking has a manual update button`, true);
+  if (weeklyWrong) {
+    check(`${name}: wrong answers are listed after the challenge`, /間違えた問題 1問/.test(await finish.locator(".weekly-wrong h3").textContent()));
+    const item = finish.locator(".weekly-wrong-list details").first();
+    check(`${name}: explanations are not drawn until opened`, !/解説/.test(await item.locator(".weekly-wrong-body").textContent()));
+    await item.locator("summary").click();
+    await item.locator(".weekly-explanation").waitFor();
+    await item.scrollIntoViewIfNeeded();
+    await s.page.screenshot({path: path.join(OUT, `${name}-weekly-wrong.png`)});
+    check(`${name}: an opened wrong answer shows the question, own answer, correct answer and explanation`,
+      await item.locator(".weekly-answer-mine").count()===1 && await item.locator(".weekly-answer-correct").count()===1 &&
+      (await item.locator(".weekly-wrong-text").textContent()).length>0);
+    await finish.getByRole("button",{name:/間違えた問題を解き直す/}).click();
+    await s.page.waitForSelector("#practice-view:not(.hidden)");
+    check(`${name}: retry starts with only the wrong questions`, /QUESTION 1 \/ 1/.test(await s.page.locator("#practice-progress").textContent()));
+    await s.page.locator("#question-choices button").nth(1).click();
+    await s.page.click("#check-answer");
+    await s.page.locator("#answer-feedback:not(.hidden)").waitFor();
+    await s.page.click("#next-question");
+    await s.page.locator("dialog[open]").getByRole("button").last().click().catch(()=>{});
+    await s.page.waitForSelector("#student-view:not(.hidden)");
+  } else {
+    check(`${name}: wrong answers are listed after the challenge (none: all correct)`, /間違えた問題 0問/.test(await finish.locator(".weekly-wrong h3").textContent()));
+    await finish.getByRole("button",{name:"ホームに戻る"}).click();
+  }
+  await s.page.evaluate(()=>document.querySelectorAll("dialog[open]").forEach(d=>d.close()));
   if (await learnerWeekly().isHidden()) await s.page.locator("details.student-extra > summary").click();
   await learnerWeekly().click();
-  await s.page.getByText("本日は受験済みです。").waitFor();
+  await weeklyCard(W1).locator(".weekly-done").waitFor();
+  check(`${name}: retry does not change the challenge result`,
+    new RegExp("受験済み："+weeklyScore+" / "+weeklyAnswered+"問正解").test(await weeklyCard(W1).locator(".weekly-done").textContent()));
+  check(`${name}: Weekly refuses another start of the same challenge on the same day`,
+    await weeklyCard(W1).getByRole("button",{name:"受験を始める"}).count()===0);
+  check(`${name}: the other challenge of the class is still open to start`,
+    await weeklyCard(W2).getByRole("button",{name:"受験を始める"}).count()===1);
   await s.page.locator(".weekly-setup [data-close]").click();
-  check(`${name}: Weekly refuses another start on the same day`,true);
 
   // Teacher dashboard: Weekly Challenge settings dialog still opens.
   const back = t.page.locator("#teacher-view:not(.hidden) [data-back]");
@@ -613,6 +695,22 @@ async function run(browser, name, viewport, classId) {
   await t.page.locator("#teacher-home-view .material-card:has(h3:text-is('ウィークリーチャレンジ')) button").click();
   const weekly = await t.page.locator("dialog[open]").filter({hasText: "Weekly Challenge"}).waitFor({timeout: 10000}).then(() => true, () => false);
   check(`${name}: teacher weekly settings open`, weekly);
+  // Ranking straight from the delivered challenge: participants, finished, accuracy, rank, correct answers, time.
+  const tCard = t.page.locator(".weekly-setup .weekly-card:has(h3:text-is('第1週 確率チャレンジ'))");
+  await tCard.getByRole("button",{name:"ランキング・参加状況"}).click();
+  await tCard.locator(".weekly-rank-table tbody tr").first().waitFor();
+  check(`${name}: teacher ranking shows participants, finished, average accuracy and the ranked table`,
+    /参加1人/.test((await tCard.locator(".weekly-kpis").textContent()).replace(/\s/g,"")) &&
+    /終了1人/.test((await tCard.locator(".weekly-kpis").textContent()).replace(/\s/g,"")) &&
+    /平均正答率\d/.test((await tCard.locator(".weekly-kpis").textContent()).replace(/\s/g,"")) &&
+    await tCard.locator(".weekly-rank-table tbody tr").count()===1 &&
+    /1位/.test(await tCard.locator(".weekly-rank-table tbody tr").first().textContent()));
+  await t.page.screenshot({path: path.join(OUT, `${name}-weekly-teacher-ranking.png`)});
+  // Ending one challenge leaves the other running.
+  await t.page.locator(".weekly-setup .weekly-card:has(h3:text-is('期間中1回 復習'))").getByRole("button",{name:"配信を終了する"}).click();
+  await t.page.locator(".weekly-setup .weekly-card:has(h3:text-is('期間中1回 復習')) .state-終了").waitFor();
+  check(`${name}: ending one challenge keeps the other running`,
+    await t.page.locator(".weekly-setup .weekly-card:has(h3:text-is('第1週 確率チャレンジ')) .state-配信中").count()===1);
   await t.page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close()));
   await t.page.click("#teacher-accounts");
   await t.page.selectOption("#account-panel select[name=classId]", classId);

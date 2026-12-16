@@ -12,14 +12,14 @@
   const jstToday = () => new Date().toLocaleDateString("sv-SE", {timeZone:"Asia/Tokyo"});
 
   // ---- Teacher home: one work area below the action cards ------------------------------------------
-  const TITLES = {delivery:"問題配信（5min Review・単元確認テスト）", analysis:"学習状況・分析", roster:"生徒管理（名簿・承認）"};
+  const TITLES = {review:"5min Review（教材作成・承認・配信・結果）", delivery:"範囲指定の配信（授業前5分チャレンジ・単元確認テスト）", analysis:"学習状況・分析", roster:"生徒管理（名簿・承認）"};
   let openName = "", analysisDays = 7;
   function open(name) {
     const work = $("teacher-work");
     if (!work || !TITLES[name]) return;
     openName = name;
     work.hidden = false;
-    $("teacher-work-title").textContent = TITLES[name] + (name === "delivery" ? "" : "　" + (window.MathPracticeStaff?.className?.() || ""));
+    $("teacher-work-title").textContent = TITLES[name] + (name === "delivery" || name === "review" ? "" : "　" + (window.MathPracticeStaff?.className?.() || ""));
     work.querySelectorAll("[data-work]").forEach(part => { part.hidden = part.dataset.work !== name; });
     document.querySelectorAll("#teacher-home-view .action-card").forEach(card => card.classList.toggle("is-open", card.dataset.action === name));
     if (name === "analysis") refreshAnalysis();
@@ -104,12 +104,14 @@
     }
     const weekly = window.MathPracticeWeeklyStatus?.get();
     if (!weekly) window.MathPracticeWeeklyStatus?.refresh();
-    else if (weekly.state !== "配信なし" && weekly.state !== "準備中") {
-      const detail = weekly.state === "受験済み" ? weekly.score + "/" + weekly.n + "問正解"
-        : weekly.state === "未受験" ? weekly.n + "問・" + weekly.min + "分・今日1回" : weekly.state === "受験中" ? "この端末で再開できます" : "";
-      items.push(el("div", {className:"task" + (weekly.state === "受験済み" ? " is-done" : "")},
+    // One entry per running challenge of the class (several can run at once).
+    for (const w of weekly?.list || []) {
+      const detail = w.state === "受験済み" ? w.score + "/" + w.n + "問正解"
+        : w.state === "未受験" ? w.n + "問・" + w.min + "分・" + (w.attempts === "once" ? "期間中1回" : "今日1回")
+        : w.state === "受験中" ? "この端末で再開できます" : "";
+      items.push(el("div", {className:"task" + (w.state === "受験済み" ? " is-done" : "")},
         el("span", {className:"task-kind weekly", textContent:"Weekly"}),
-        el("strong", {textContent:"Weekly Challenge　" + weekly.state}),
+        el("strong", {textContent:(w.title || "Weekly Challenge") + "　" + w.state}),
         el("small", {textContent:detail})));
     }
     host.replaceChildren(...(items.length ? items : [el("p", {className:"auth-note", textContent:"現在配信中の課題はありません。フリー演習で学習を進めましょう。"})]));

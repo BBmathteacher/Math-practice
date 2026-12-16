@@ -140,6 +140,48 @@ const ok = (label, cond, detail) => { results.push(label); assert.ok(cond, label
   ok("nothing was deleted by publish or rollback", (await db.collection("mpUnits").get()).size ===
     Object.keys(r2.built.files).filter(n => /^[a-f0-9]{64}\.json$/.test(n)).length);
   ok("unknown rollback target refused", run("publish-bank.cjs", "--project", PROJECT, "--rollback", "r9", "--apply").code === 1);
+
+  // Cloud Shell interruption and resume (P0): checkpoints, lock, automatic reconciliation.
+  const runEnv = (env, ...a) => {
+    try { return {code: 0, out: execFileSync("node", [path.join(ROOT, "scripts", "publish-bank.cjs"), "--project", PROJECT, ...a],
+      {cwd: work, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], env: {...process.env, ...env}})}; }
+    catch (e) { return {code: e.status, out: String(e.stdout) + String(e.stderr)}; }
+  };
+  const state = r => JSON.parse(fs.readFileSync(r.dir + ".publish-state.json", "utf8"));
+  const BIG = [["数学A", "m1", "c", "s", "u1", 3], ["数学Ⅱ", "m2", "c", "s", "u2", 2], ["数学A", "m1", "c", "s", "u5", 2],
+    ["数学A", "m1", "c", "s", "u6", 2], ["数学A", "m1", "c", "s", "u7", 2], ["数学Ⅱ", "m2", "c", "s", "u8", 2]];
+  const r6 = release("r6", BIG);
+  const cut = runEnv({MP_TEST_BATCH: "2", MP_TEST_INTERRUPT_AT: "written-partial"}, "--dir", r6.dir, "--report", r6.report, "--apply");
+  ok("interrupted while writing files: the live release is unchanged", cut.code === 75 && (await live()).release === "r1" && state(r6).stages.written.count === 2);
+  const locked = runEnv({}, "--dir", r6.dir, "--report", r6.report, "--apply");
+  ok("a second run is refused while the interrupted run's lock is valid", locked.code === 1 && /Another publish is running/.test(locked.out) && (await live()).release === "r1", locked.out);
+  const resumed = runEnv({}, "--dir", r6.dir, "--report", r6.report, "--apply", "--takeover-lock");
+  ok("resume reuses the verification, writes only the rest and switches", resumed.code === 0 && /Verification reused/.test(resumed.out)
+    && /Resuming from/.test(resumed.out) && (await live()).release === "r6", resumed.out);
+  ok("resume is reconciled automatically", /"reconciled"/.test(resumed.out) && state(r6).stages.reconciled.questions === 13);
+  const r7 = release("r7", [...BIG, ["数学A", "m1", "c", "s", "u9", 1]]);
+  const cut2 = runEnv({MP_TEST_INTERRUPT_AT: "switched", MP_LOCK_TTL_MS: "1500"}, "--dir", r7.dir, "--report", r7.report, "--apply");
+  ok("interrupted after the switch: live is the new release, not yet reconciled", cut2.code === 75 && (await live()).release === "r7" && !state(r7).stages.reconciled);
+  await new Promise(r => setTimeout(r, 2000));
+  const after = runEnv({}, "--dir", r7.dir, "--report", r7.report, "--apply");
+  ok("an expired lock is taken over and the run finishes without writing again", after.code === 0 && state(r7).stages.written.newlyWritten === 0
+    && state(r7).stages.reconciled && (await live()).release === "r7", after.out);
+  ok("a finished publish run again does nothing", /Nothing to do/.test(runEnv({}, "--dir", r7.dir, "--report", r7.report, "--apply").out));
+  ok("the lock is released after a run", !(await db.collection("mpOps").doc("publish").get()).exists);
+  // Two runs at the same time: exactly one publishes.
+  const {spawn} = require("node:child_process");
+  const r8 = release("r8", [...BIG, ["数学A", "m1", "c", "s", "u10", 1]]), r9 = release("r9", [...BIG, ["数学A", "m1", "c", "s", "u11", 1]]);
+  const start = (r, env) => new Promise(resolve => {
+    const child = spawn("node", [path.join(ROOT, "scripts", "publish-bank.cjs"), "--project", PROJECT, "--dir", r.dir, "--report", r.report, "--apply"],
+      {cwd: work, env: {...process.env, ...env}});
+    let out = ""; child.stdout.on("data", d => out += d); child.stderr.on("data", d => out += d);
+    child.on("close", code => resolve({code, out}));
+  });
+  const firstRun = start(r8, {MP_TEST_PAUSE_MS: "4000"});
+  await new Promise(r => setTimeout(r, 2500));
+  const [a8, a9] = await Promise.all([firstRun, start(r9, {})]);
+  ok("two publishes at the same time: the second is refused", a8.code === 0 && a9.code === 1 && /Another publish is running/.test(a9.out)
+    && (await live()).release === "r8", a8.out + a9.out);
   // Private package registration: synthetic data, no original bodies.
   const privatePayload = {schemaVersion: 2, materials: [{id:"private-c", title:"合成教材", subject:"数学C", chapter:"ベクトル"}], questions: [{id:"private-c-1", materialId:"private-c", kind:"演習", text:"合成問題", choices:["1","2","3","4"], answer:0, explanation:"合成解説", classification:{subject:"数学C",chapter:"ベクトル",section:"平面",subunit:"成分"}}]};
   const packagePath = path.join(work, "private.json");

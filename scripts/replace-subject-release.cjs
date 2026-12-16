@@ -27,7 +27,8 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const {fromUnitBank, hierarchy, writeRelease} = require("../question-bank-build.cjs");
-const {verify} = require("../question-bank-verify.cjs");
+const {verify, readDirectory} = require("../question-bank-verify.cjs");
+const {acquireLock} = require("./ops-checkpoint.cjs");
 
 const same = (a, b) => String(a ?? "").normalize("NFKC") === String(b ?? "").normalize("NFKC");
 
@@ -131,7 +132,9 @@ async function switchMaterials(db, FieldValue, {subject, report, apply, before})
     .filter(r => r.from !== r.to);
   console.log(JSON.stringify({subject, plan, apply}, null, 2));
   if (!apply) { console.log("Dry run only. Re-run with --apply to switch."); return; }
-  fs.writeFileSync(before, JSON.stringify(rows.filter(r => same(r.subject, subject)), null, 2));
+  // Kept from the first run: a rerun after an interruption must not overwrite the values from before the switch.
+  if (!fs.existsSync(before)) fs.writeFileSync(before, JSON.stringify(rows.filter(r => same(r.subject, subject)), null, 2));
+  if (!plan.length) { console.log("Already switched. Previous values are in " + before); return; }
   const batch = db.batch();
   for (const r of plan) batch.update(db.collection("mathPracticeMaterials").doc(r.id), {published: r.to, updatedAt: FieldValue.serverTimestamp()});
   await batch.commit();
@@ -156,8 +159,11 @@ async function main() {
     const report = JSON.parse(fs.readFileSync(opt.report, "utf8"));
     const live = (await db.collection("mpCatalog").doc("current").get()).data();
     if (live?.release !== report.release) throw Error("Publish the release first: live is " + (live?.release || "none") + ", report is " + report.release);
-    await switchMaterials(db, FieldValue, {subject: opt.subject, report, apply: Boolean(opt.apply),
-      before: opt.report.replace(/\.report\.json$/, "") + ".materials-before.json"});
+    const lock = opt.apply ? await acquireLock(db, {name: "publish", release: "materials:" + report.release, takeover: Boolean(opt["takeover-lock"])}) : null;
+    try {
+      await switchMaterials(db, FieldValue, {subject: opt.subject, report, apply: Boolean(opt.apply),
+        before: opt.report.replace(/\.report\.json$/, "") + ".materials-before.json"});
+    } finally { await lock?.release(); }
     return;
   }
   if (opt["dump-subject"]) {
@@ -174,6 +180,18 @@ async function main() {
     return;
   }
   for (const k of ["subject", "unit-bank", "expect", "release", "out"]) if (!opt[k]) throw Error("--" + k + " is required");
+  // Resume: a finished build (directory + report, written last) is reused when it still verifies; nothing is rebuilt.
+  const out = String(opt.out).replace(/\/+$/, ""), reportFile = out + ".report.json";
+  if (fs.existsSync(reportFile) && fs.existsSync(out)) {
+    const saved = JSON.parse(fs.readFileSync(reportFile, "utf8"));
+    const again = await verify(readDirectory(out), {expect: saved.released});
+    if (saved.release === opt.release && again.ok) {
+      console.log(JSON.stringify({reused: out, release: saved.release, released: saved.released, note: "already built and verified; continue with publish-bank.cjs"}, null, 2));
+      return;
+    }
+    throw Error(out + " exists but does not match --release " + opt.release + " or does not verify. Choose another --out.");
+  }
+  if (fs.existsSync(out)) throw Error(out + " exists without its report (an interrupted run of an older version?). Remove it or choose another --out.");
   const {loadRelease} = require("./publish-bank.cjs");
   const live = (await db.collection("mpCatalog").doc("current").get()).data();
   if (!live?.body) throw Error("No live release (mpCatalog/current). Use question-bank-build.cjs for a first release.");
@@ -184,8 +202,13 @@ async function main() {
   const result = build(current, readBank(opt["unit-bank"]), {subject: opt.subject, expect: Number(opt.expect), release: opt.release});
   const check = await verify(result.files, {expect: result.report.released});
   if (!check.ok) throw Error("New release failed verification: " + check.problems.join("; "));
-  writeRelease(result, opt.out);
-  fs.writeFileSync(opt.out + ".report.json", JSON.stringify(result.report, null, 2));
+  // Written to a temporary directory and renamed, then the report (the "finished" marker) is written atomically:
+  // an interruption leaves either nothing or a complete, verified build.
+  const partial = out + ".partial-" + process.pid;
+  writeRelease(result, partial);
+  fs.renameSync(partial, out);
+  fs.writeFileSync(reportFile + ".tmp", JSON.stringify(result.report, null, 2));
+  fs.renameSync(reportFile + ".tmp", reportFile);
   console.log(JSON.stringify({emulator, live: {release: live.release, subjects: liveCheck.subjects},
     next: {release: opt.release, subjects: check.subjects}, mode: opt.append ? "append" : "replace", added: result.report.added, removed: result.report.removed, kept: result.report.kept}, null, 2));
 }
