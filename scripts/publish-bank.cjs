@@ -37,7 +37,19 @@ async function getAll(db, refs) {
   for (let i = 0; i < refs.length; i += 5) {
     const chunk = refs.slice(i, i + 5);
     console.error(`[read] ${i + 1}-${i + chunk.length}/${refs.length}`);
-    out.push(...await db.getAll(...chunk));
+    let snapshots;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        snapshots = await db.getAll(...chunk);
+        break;
+      } catch (error) {
+        const code = String(error.code || "").toLowerCase();
+        if (attempt === 3 || !["4", "8", "10", "13", "14", "deadline-exceeded", "resource-exhausted", "aborted", "internal", "unavailable"].includes(code)) throw error;
+        console.error(`[read retry] attempt ${attempt + 1}/3: ${code}`);
+        await new Promise(resolve => setTimeout(resolve, 1000 * 2 ** (attempt - 1)));
+      }
+    }
+    out.push(...snapshots);
     console.error(`[read complete] ${out.length}/${refs.length}`);
   }
   return out;
@@ -157,14 +169,20 @@ async function main() {
   }
   if (!opt.apply) { console.log("Dry run only. Re-run with --apply to publish."); return; }
 
-  let batch = db.batch(), bytes = 0, pending = 0;
+  let batch = db.batch(), bytes = 0, pending = 0, written = 0;
+  // Content-addressed create-only files are durable checkpoints; reruns verify and skip existing files.
+  async function commitPending() {
+    await batch.commit();
+    written += pending;
+    console.error(`[write complete] ${written}/${missing.length}; rerun the same command to resume`);
+  }
   for (const name of missing) {
     const size = Buffer.byteLength(files[name]);
-    if (pending && (bytes + size > MAX_BATCH_BYTES || pending >= 400)) { await batch.commit(); batch = db.batch(); bytes = pending = 0; }
+    if (pending && (bytes + size > MAX_BATCH_BYTES || pending >= 400)) { await commitPending(); batch = db.batch(); bytes = pending = 0; }
     batch.create(docFor(db, name), {body: files[name], bytes: size});
     bytes += size; pending++;
   }
-  if (pending) await batch.commit();
+  if (pending) await commitPending();
   const stored = await getAll(db, names.map(n => docFor(db, n)));
   const bad = names.filter((n, i) => !stored[i].exists || sha(stored[i].get("body")) !== n.replace(/^index\//, "").replace(/\.json$/, ""));
   if (bad.length) throw new Error(bad.length + " files failed read-back; the live release was not changed.");
