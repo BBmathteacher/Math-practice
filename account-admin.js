@@ -493,7 +493,10 @@
     adminArea.hidden = false;
     adminArea.replaceChildren(...(ctx.viewRole === "teacher" ? [] : [el("h4", {textContent:"緊急停止（管理者）"}),
       el("p", {className:"auth-note", textContent:paused ? "現在、緊急停止中です。管理者以外は利用できません。" : "通常運用中です。"}), stop]),
-      el("h4", {textContent:"クラス設定（管理者）"}), form, ...rows);
+      el("h4", {textContent:"クラス設定"}), form, ...rows);
+    form.id = "account-create-class";
+    const createShortcut = document.getElementById("teacher-create-class");
+    if (createShortcut) { createShortcut.hidden = ctx.viewRole !== "teacher"; createShortcut.onclick = () => { form.scrollIntoView({behavior:"smooth",block:"center"}); label.focus({preventScroll:true}); }; }
   }
 
   function mount() {
