@@ -107,6 +107,56 @@ service cloud.firestore {
           && result().finishedAt == request.time && rank().seat == result().seat
           && rank().score == result().score && rank().elapsedMs == result().elapsedMs;
       }
+      // Several Weekly Challenges per class (P1). Each has its own title, teacher's comment, range, period,
+      // attempt limit and ranking. Unit selectors only: problem bodies stay in the approved catalog.
+      // Never deleted (the ranking stays readable); ending a challenge sets endedAt.
+      match /weeklyEvents/{eventId} {
+        function ev() { return request.resource.data; }
+        function member() { return student() && account().get('classId', '') == classId; }
+        function validEvent() {
+          return ev().keys().hasOnly(['title','comment','scopes','n','min','lock','attempts','from','until',
+                                      'createdAt','updatedAt','updatedBy','endedAt'])
+            && ev().keys().hasAll(['title','comment','scopes','n','min','lock','attempts','from','until',
+                                   'createdAt','updatedAt','updatedBy'])
+            && nonempty(ev().title, 40) && ev().comment is string && ev().comment.size() <= 300
+            && ev().scopes is list && ev().scopes.size() >= 1 && ev().scopes.size() <= 100
+            && ev().n in [10,30,50] && ev().min is int && ev().min >= 1 && ev().min <= 180
+            && ev().lock in [5,10] && ev().min * 60 > ev().lock * ev().n
+            && ev().attempts in ['daily','once']
+            && ev().from is timestamp && ev().until is timestamp && ev().until > ev().from
+            && ev().until <= ev().from + duration.value(32, 'd')
+            && ev().updatedBy == request.auth.uid && ev().updatedAt == request.time;
+        }
+        allow get: if weeklyEnabled() && activeClass(classId) && (manages(classId) || member());
+        allow list: if weeklyEnabled() && request.query.limit <= 20 && activeClass(classId) && (manages(classId) || member());
+        allow create: if weeklyEnabled() && manages(classId) && activeClass(classId)
+          && eventId.matches('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')
+          && validEvent() && !('endedAt' in ev()) && ev().createdAt == request.time && ev().until > request.time;
+        // While running: only the title, the comment and the end of the period change (the range, the number of
+        // questions and the attempt rule stay, so results of one challenge remain comparable). Or end it now.
+        allow update: if weeklyEnabled() && manages(classId) && !('endedAt' in resource.data) && validEvent()
+          && ((!('endedAt' in ev()) && ev().until > request.time
+               && ev().diff(resource.data).affectedKeys().hasOnly(['title','comment','until','updatedAt','updatedBy']))
+            || (ev().endedAt == request.time
+               && ev().diff(resource.data).affectedKeys().hasOnly(['endedAt','updatedAt','updatedBy'])));
+
+        // Ranking projection of one challenge period (period = JST day number, or 'all' for one attempt).
+        // Seat number only; derived from the student's own claim in the same batch.
+        match /boards/{period}/scores/{rankId} {
+          function rank() { return request.resource.data; }
+          function claim() {
+            return getAfter(/databases/$(database)/documents/mpWeeklyClaims/$(eventId + '_' + period + '_' + request.auth.uid)).data;
+          }
+          allow list: if weeklyEnabled() && request.query.limit <= 60 && activeClass(classId)
+            && (manages(classId) || (student() && account().get('classId', '') == classId));
+          allow create: if weeklyEnabled() && student() && account().get('classId', '') == classId && activeClass(classId)
+            && rank().keys().hasOnly(['seat','score','n','elapsedMs','sortKey'])
+            && claim().rankId == rankId && claim().classId == classId && claim().eventId == eventId
+            && claim().finishedAt == request.time && rank().seat == claim().seat && rank().n == claim().n
+            && rank().score == claim().score && rank().elapsedMs == claim().elapsedMs
+            && rank().sortKey == rank().score * 100000000 + (99999999 - rank().elapsedMs);
+        }
+      }
       // Weekly challenge settings of a formal class (replaces the abolished trial classes).
       // Students of the class may read them; the student-side challenge is not implemented yet.
       match /weekly/{id} {
@@ -245,6 +295,39 @@ service cloud.firestore {
         && id == string(row().day) + '_' + request.auth.uid && row().startedAt == request.time
         && row().seat is int && row().seat == account().get('number', 0) && row().rankId.matches('^[0-9a-f-]{36}$')
         && row().eventId == event().id && row().n == event().n
+        && request.time >= event().from && request.time < event().until;
+      allow update: if weeklyEnabled() && classMember() && resource.data.uid == request.auth.uid
+        && !('finishedAt' in resource.data)
+        && row().diff(resource.data).affectedKeys().hasOnly(['finishedAt','score','answered','elapsedMs'])
+        && row().finishedAt == request.time && row().elapsedMs is int && row().elapsedMs >= 0 && row().elapsedMs <= 10800000
+        && row().answered is int && row().score is int
+        && row().score >= 0 && row().score <= row().answered && row().answered <= resource.data.n;
+    }
+    // One create-only claim per challenge, attempt period and student (several challenges per class, P1).
+    // ID: {eventId}_{period}_{uid}; period is the JST day number ("daily") or 'all' ("once").
+    match /mpWeeklyClaims/{id} {
+      function row() { return request.resource.data; }
+      function event() {
+        return get(/databases/$(database)/documents/mpClasses/$(row().classId)/weeklyEvents/$(row().eventId)).data;
+      }
+      function validDay() {
+        let jst = request.time.toMillis() + 32400000;
+        return row().day is int && jst >= row().day * 86400000 && jst < (row().day + 1) * 86400000;
+      }
+      function classMember() {
+        return student() && row().uid == request.auth.uid && row().classId == account().get('classId', '')
+          && activeClass(row().classId);
+      }
+      allow get: if weeklyEnabled() && student() && (resource == null || resource.data.uid == request.auth.uid);
+      allow list: if weeklyEnabled() && request.query.limit <= 200 && manages(resource.data.classId);
+      allow create: if weeklyEnabled() && classMember() && validDay()
+        && row().keys().hasOnly(['uid','classId','eventId','period','day','n','seat','rankId','startedAt'])
+        && row().eventId is string && row().eventId.matches('^[0-9a-f-]{36}$')
+        && row().period == (event().attempts == 'once' ? 'all' : string(row().day))
+        && id == row().eventId + '_' + row().period + '_' + request.auth.uid
+        && row().startedAt == request.time && row().rankId.matches('^[0-9a-f-]{36}$')
+        && row().seat is int && row().seat == account().get('number', 0)
+        && row().n == event().n && !('endedAt' in event())
         && request.time >= event().from && request.time < event().until;
       allow update: if weeklyEnabled() && classMember() && resource.data.uid == request.auth.uid
         && !('finishedAt' in resource.data)

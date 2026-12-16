@@ -22,6 +22,7 @@
       return ((result^(result>>>14))>>>0)/4294967296;
     };
   }
+  // The random draw is unchanged from the single-delivery version: same seed (uid, JST day, delivery ID).
   function draw(rows,count,uid,dayNumber,eventId) {
     const unique=[...new Map(rows.map(q=>[q.id,q])).values()].sort((a,b)=>a.id<b.id?-1:Number(a.id>b.id));
     if(unique.length<count) throw new Error("指定範囲の公開問題が不足しています。");
@@ -31,7 +32,84 @@
     const order=shuffle(q.choices.map((_,i)=>i),seedRandom(uid,dayNumber,eventId,q.id));
     return {...q,choices:order.map(i=>q.choices[i]),answer:order.indexOf(Number(q.answer)),choiceOrder:order};
   }
-  const api={DAY,day,dateKey,startOf,scope,draw,permute};
+
+  // ---- Several challenges per class (mpClasses/{classId}/weeklyEvents/{eventId}) ----
+  const TITLE_MAX=40, COMMENT_MAX=300, MAX_SCOPES=100, MAX_DAYS=32;
+  const COUNTS=[10,30,50], LOCKS=[5,10], ATTEMPTS=["daily","once"];
+  // Attempt period of a challenge: one attempt per JST day ("daily", as before) or one for the whole period.
+  const period=(event,dayNumber=day())=>event.attempts==="once"?"all":String(dayNumber);
+  // One claim per challenge, period and student (create-only in the Rules).
+  const claimId=(eventId,periodKey,uid)=>eventId+"_"+periodKey+"_"+uid;
+  // A single descending sort key: more correct answers first, then the shorter time. Equal keys share a rank.
+  // elapsedMs is at most 3 h (10,800,000 ms < 1e8), so the key stays an exact integer.
+  const sortKey=(score,elapsedMs)=>score*100000000+(99999999-elapsedMs);
+  const clean=(text,max)=>String(text??"").replace(/[\u0000-\u001f\u007f]/g," ").trim().slice(0,max);
+  const cleanComment=text=>String(text??"").replace(/\r\n?/g,"\n").replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g," ").trim().slice(0,COMMENT_MAX);
+
+  // Client-side mirror of the Rules (firestore.math-practice.rules, weeklyEvents). Returns the problems found.
+  function validateEvent(e,now=Date.now()) {
+    const problems=[];
+    if(typeof e.title!=="string"||!e.title.trim()||e.title.length>TITLE_MAX) problems.push("タイトル（1〜"+TITLE_MAX+"文字）");
+    if(typeof e.comment!=="string"||e.comment.length>COMMENT_MAX) problems.push("先生からのコメント（"+COMMENT_MAX+"文字以内）");
+    if(!Array.isArray(e.scopes)||!e.scopes.length||e.scopes.length>MAX_SCOPES) problems.push("出題範囲（1〜"+MAX_SCOPES+"単元）");
+    if(!COUNTS.includes(e.n)) problems.push("出題数");
+    if(!Number.isInteger(e.min)||e.min<1||e.min>180) problems.push("制限時間（1〜180分）");
+    if(!LOCKS.includes(e.lock)||e.min*60<=e.lock*e.n) problems.push("回答ロック");
+    if(!ATTEMPTS.includes(e.attempts)) problems.push("受験回数");
+    const from=+e.from, until=+e.until;
+    if(!Number.isFinite(from)||!Number.isFinite(until)||until<=from||until<=now||until-from>MAX_DAYS*DAY) problems.push("開催期間（最長"+MAX_DAYS+"日）");
+    return problems;
+  }
+  function state(event,now=Date.now()) {
+    const from=millis(event.from), until=millis(event.until);
+    if(event.endedAt) return "終了";
+    return now<from?"開始前":now<until?"配信中":"終了";
+  }
+  const millis=t=>typeof t?.toMillis==="function"?t.toMillis():t instanceof Date?t.getTime():Number(t);
+
+  // Ranking rows: {score, elapsedMs, ...} → sorted with shared ranks (same score and time = same rank).
+  function rank(rows) {
+    const sorted=[...rows].sort((a,b)=>b.score-a.score||a.elapsedMs-b.elapsedMs||(a.seat??0)-(b.seat??0));
+    let r=0;
+    return sorted.map((row,i)=>{
+      if(!i||sorted[i-1].score!==row.score||sorted[i-1].elapsedMs!==row.elapsedMs) r=i+1;
+      return {...row,rank:r};
+    });
+  }
+  // Teacher summary from the claims of one challenge period (participants, finished, average accuracy).
+  function summary(claims) {
+    const done=claims.filter(c=>c.finishedAt);
+    const answered=done.reduce((n,c)=>n+(c.n||0),0), correct=done.reduce((n,c)=>n+(c.score||0),0);
+    return {participants:claims.length,finished:done.length,inProgress:claims.length-done.length,
+      averageRate:answered?Math.round(correct/answered*1000)/10:null,
+      averageScore:done.length?Math.round(correct/done.length*10)/10:null,ranking:rank(done)};
+  }
+  // Wrong answers after a challenge: [{index, question (original order), selected (original index)}].
+  function wrongItems(questions,results) {
+    const byId=new Map(questions.map(q=>[q.id,q]));
+    return results.map((r,index)=>({...r,index})).filter(r=>r.id&&r.correct===false&&byId.has(r.id))
+      .map(r=>({index:r.index,question:byId.get(r.id),selected:Number.isInteger(r.selected)?r.selected:null}));
+  }
+  const time=ms=>{const s=Math.max(0,Math.floor((ms||0)/1000));return Math.floor(s/60)+":"+String(s%60).padStart(2,"0");};
+
+  // Auto-refresh that runs only while the ranking is on screen and the page is visible, a limited number of
+  // times, never two requests at once. No listener: each run is one bounded query.
+  function autoRefresh(run,{interval=60000,maxRuns=10,visible=()=>true,shown=()=>true,timers=root}={}) {
+    let timer=null, runs=0, busy=false, stopped=false;
+    const tick=async()=>{
+      timer=null;
+      if(stopped||!shown()) {stop();return;}
+      if(visible()&&!busy&&runs<maxRuns) {busy=true;runs++;try{await run("auto");}catch{}finally{busy=false;}}
+      if(runs>=maxRuns) {stop();return;}
+      if(!stopped) timer=timers.setTimeout(tick,interval);
+    };
+    function stop(){stopped=true;if(timer!==null)timers.clearTimeout(timer);timer=null;}
+    timer=timers.setTimeout(tick,interval);
+    return {stop,get runs(){return runs;},get active(){return !stopped;}};
+  }
+
+  const api={DAY,day,dateKey,startOf,scope,draw,permute,period,claimId,sortKey,clean,cleanComment,validateEvent,state,millis,
+    rank,summary,wrongItems,time,autoRefresh,TITLE_MAX,COMMENT_MAX,COUNTS,LOCKS,ATTEMPTS};
   if(typeof module!=="undefined") module.exports=api;
   else root.MathPracticeWeekly=api;
 })(typeof window==="undefined"?globalThis:window);

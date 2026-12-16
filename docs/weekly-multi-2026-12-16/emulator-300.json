@@ -1,0 +1,39 @@
+{
+  "students": 300,
+  "classes": 8,
+  "challenges": 9,
+  "attempts": 340,
+  "concurrentFlowMs": 6407,
+  "checks": 23,
+  "readsPerStudentPerChallenge": {
+    "list": "running challenges of the class (1 query, ≥1 read)",
+    "claim": 1,
+    "rankingTop10": 10,
+    "rankingAheadMax": 60
+  },
+  "results": [
+    "two challenges can run in one class at the same time",
+    "invalid challenges are refused (9 cases)",
+    "only the class's teacher creates a challenge",
+    "title and comment can be edited; range, count and deletion cannot",
+    "a student lists the class's challenges with title and comment",
+    "other classes, pending students and unbounded lists are refused",
+    "every student finished every challenge of the class",
+    "claims are separate per challenge",
+    "attempt limits apply per challenge (daily / once / no future day)",
+    "finished results and ranking entries cannot be changed or forged",
+    "a resend after a lost acknowledgement is recognised by reading the claim",
+    "top 10 order matches the ranking rule",
+    "own rank from the entries ahead matches",
+    "ranking entries carry the seat number only",
+    "ranking reads are bounded (≤60) and limited to the class",
+    "each challenge has its own ranking",
+    "teacher summary counts participants and finishers",
+    "only the class's teacher reads the claims; students read only their own",
+    "an ended challenge keeps its ranking",
+    "the other challenge is still running",
+    "ending one challenge refuses new starts there only",
+    "the earlier single delivery per class keeps working",
+    "emergency stop and the Weekly switch refuse student access"
+  ]
+}

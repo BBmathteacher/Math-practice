@@ -462,3 +462,62 @@ footer{font-size:12px;color:#8090a6;text-align:center;padding:18px 0}
 .weekly-rank-self{background:#eaf1ff;color:var(--blue);font-weight:700}
 .weekly-finish>details{margin:12px 0;font-size:13px}
 .weekly-finish>button.primary-button{width:100%;min-height:44px;margin-top:12px}
+/* Weekly Challenge: several challenges per class, ranking, wrong answers (2026-12-16 P1) */
+.weekly-tabs{display:flex;gap:6px;margin:4px 0 14px;border-bottom:1px solid var(--line)}
+.weekly-tabs button{flex:1 1 0;font:inherit;font-size:13px;font-weight:700;border:0;background:transparent;color:var(--muted);padding:10px 6px;border-bottom:3px solid transparent;cursor:pointer}
+.weekly-tabs button.is-active{color:var(--blue);border-color:var(--blue)}
+.weekly-class-pick{display:grid;gap:4px;font-size:12px;font-weight:700;color:var(--muted);max-width:320px}
+.weekly-list{display:grid;gap:12px;margin-top:10px}
+.weekly-card{border:1px solid var(--line);border-left:6px solid #7952b3;border-radius:12px;padding:12px 14px;background:#fff;min-width:0;overflow-wrap:anywhere}
+.weekly-card h3{margin:4px 0;font-size:17px}
+.weekly-meta{font-size:12px;color:var(--muted);margin:0}
+.weekly-state{display:inline-block;font-size:11px;font-weight:800;border-radius:999px;padding:3px 10px;background:#eef2f8;color:var(--muted)}
+.weekly-state.state-配信中{background:#e6f6ee;color:#1f8a5b}.weekly-state.state-開始前{background:#fff5e5;color:#c27c0e}
+.weekly-comment{white-space:pre-wrap;background:#fff9e8;border:1px solid #f3dfa8;border-radius:10px;padding:10px 12px;margin:10px 0;font-size:14px;line-height:1.7}
+.weekly-comment::before{content:"先生から";display:block;font-size:11px;font-weight:800;color:#a06a00;margin-bottom:2px}
+.weekly-done{font-weight:700;color:#1f8a5b;margin:8px 0 0}
+.weekly-edit{display:grid;gap:8px;margin-top:10px}.weekly-edit label{display:grid;gap:4px;font-size:12px;font-weight:700;color:var(--muted)}
+.weekly-edit :is(input,textarea){font:inherit;font-size:14px;padding:8px;border:1px solid var(--line);border-radius:8px;width:100%}
+.weekly-text-fields{grid-template-columns:1fr!important}
+.weekly-builder textarea{width:100%;font:inherit;font-size:14px;padding:9px 10px;border:1px solid var(--line);border-radius:9px;background:#f8faff}
+.weekly-ranking{margin-top:16px}
+.weekly-ranking-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0 8px}
+.weekly-ranking-head h3{margin:0!important;flex:1 1 auto}
+.weekly-updated{font-size:12px;color:var(--muted)}
+.weekly-podium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;gap:8px;list-style:none;padding:0;margin:8px 0 14px}
+.weekly-podium li{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px;border-radius:12px 12px 4px 4px;padding:10px 4px;text-align:center;background:#eef2f8;min-width:0}
+.weekly-podium .podium-1{order:2;min-height:132px;background:linear-gradient(180deg,#fff3c4,#f6d365)}
+.weekly-podium .podium-2{order:1;min-height:108px;background:linear-gradient(180deg,#f1f4f8,#cfd8e3)}
+.weekly-podium .podium-3{order:3;min-height:92px;background:linear-gradient(180deg,#fde8d7,#e9b48a)}
+.weekly-podium .podium-medal{font-size:20px;font-weight:900;color:#5b4300}
+.weekly-podium strong{font-size:16px}.weekly-podium small{font-size:11px;color:#3d4a5c}
+.weekly-podium .is-self{outline:3px solid var(--blue)}
+.weekly-rank-table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.weekly-rank-table caption{text-align:left;font-weight:800;font-size:13px;color:var(--muted);padding-bottom:4px}
+.weekly-rank-table :is(th,td){text-align:center;padding:9px 4px;border-bottom:1px solid var(--line)}
+.weekly-rank-table th{font-size:11px;color:var(--muted)}
+.weekly-rank-table tr.rank-top td:first-child{font-weight:800;color:#a06a00}
+.weekly-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:8px 0}
+.weekly-kpis>div{background:#f2f6fc;border-radius:10px;padding:8px;text-align:center;min-width:0}
+.weekly-kpis small{display:block;font-size:11px;color:var(--muted)}.weekly-kpis strong{font-size:18px;color:var(--navy)}
+.weekly-teacher-board{overflow-x:auto}
+.weekly-finish-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+.weekly-wrong{margin-top:16px}
+.weekly-wrong-list{list-style:none;padding:0;margin:0;display:grid;gap:6px}
+.weekly-wrong-list details{border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:#fff}
+.weekly-wrong-list summary{cursor:pointer;font-weight:700;min-height:32px;display:flex;align-items:center}
+.weekly-wrong-body{margin-top:8px;line-height:1.75;font-size:14px;overflow-wrap:anywhere}
+.weekly-wrong-body img{max-width:100%;height:auto}
+.weekly-answer-mine,.weekly-answer-correct{display:flex;gap:8px;align-items:baseline;margin:6px 0;padding:6px 8px;border-radius:8px}
+.weekly-answer-mine{background:#fff2f1}.weekly-answer-correct{background:#edf9f4}
+.weekly-answer-mine span,.weekly-answer-correct span{flex:none;font-size:11px;font-weight:800}
+.weekly-explanation{background:#f5f8fc;border-radius:8px;padding:8px 10px;margin-top:6px}
+.weekly-finish .weekly-actions button{flex:1 1 220px;min-height:44px}
+.kpi-link{cursor:pointer}.kpi-link:hover{box-shadow:0 0 0 2px var(--blue) inset}
+@media(max-width:480px){
+  .weekly-setup,.weekly-finish{width:100vw;max-width:100vw;max-height:100dvh;border-radius:0;padding:14px}
+  .weekly-podium .podium-1{min-height:112px}.weekly-podium .podium-2{min-height:92px}.weekly-podium .podium-3{min-height:80px}
+  .weekly-podium strong{font-size:14px}.weekly-rank-table{font-size:13px}
+  .weekly-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .weekly-card h3{font-size:16px}
+}

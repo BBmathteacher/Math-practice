@@ -32,14 +32,19 @@
   }
 
   function create(db, {cache = localCache(), subtle = root.crypto.subtle, stats = {reads: 0, cacheHits: 0},
-    purge = () => clear()} = {}) {
+    purge = () => clear(), net = root.MathPracticeNet, onRetry = null} = {}) {
+    // Transient network failures are retried (slow classroom Wi-Fi); refusals by the Rules are not.
+    const read = ref => net ? net.retry(() => ref.get({source: "server"}), {onRetry: (attempt, error) => {
+      stats.retries = (stats.retries || 0) + 1;
+      if (onRetry) onRetry(attempt, error);
+    }}) : ref.get({source: "server"});
     async function fetcher(url, options = {}) {
       const path = url.pathname || String(url);
       try {
         if (/manifest\.json$/.test(path)) {
           stats.reads++;
           stats.mpCatalog = (stats.mpCatalog || 0) + 1;
-          const snap = await db.collection("mpCatalog").doc("current").get({source: "server"});
+          const snap = await read(db.collection("mpCatalog").doc("current"));
           stats.lastStatus = snap.exists ? 200 : 404;
           if (!snap.exists) return new Response("no release", {status: 404});
           return new Response(snap.data().body);
@@ -55,7 +60,7 @@
         }
         stats.reads++;
         stats[collection] = (stats[collection] || 0) + 1;
-        const snap = await db.collection(collection).doc(hash).get({source: "server"});
+        const snap = await read(db.collection(collection).doc(hash));
         stats.lastStatus = snap.exists ? 200 : 404;
         if (!snap.exists) return new Response("missing", {status: 404});
         const body = snap.data().body;

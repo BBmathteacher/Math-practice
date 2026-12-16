@@ -1,0 +1,100 @@
+// Weekly Challenge (several per class): validation, claim IDs, ranking, summary, wrong answers, auto-refresh.
+// Also the network retry used for slow classroom Wi-Fi. Synthetic data only.
+const assert = require("node:assert/strict");
+const test = require("node:test");
+const w = require("../weekly-challenge.js");
+const net = require("../net-retry.js");
+
+const NOW = Date.parse("2026-12-16T10:00:00+09:00");
+const base = {title: "第3週 確率", comment: "", scopes: ["[]"], n: 10, min: 10, lock: 5, attempts: "daily",
+  from: w.startOf("2026-12-16"), until: w.startOf("2026-12-17") + w.DAY};
+
+test("event validation mirrors the Rules", () => {
+  assert.deepEqual(w.validateEvent(base, NOW), []);
+  assert.ok(w.validateEvent({...base, title: ""}, NOW).length);
+  assert.ok(w.validateEvent({...base, title: "x".repeat(41)}, NOW).length);
+  assert.ok(w.validateEvent({...base, comment: "x".repeat(301)}, NOW).length);
+  assert.ok(w.validateEvent({...base, n: 20}, NOW).length);
+  assert.ok(w.validateEvent({...base, min: 1, n: 50, lock: 10}, NOW).length, "time shorter than the lock total");
+  assert.ok(w.validateEvent({...base, attempts: "twice"}, NOW).length);
+  assert.ok(w.validateEvent({...base, until: base.from + 33 * w.DAY}, NOW).length, "longer than 32 days");
+  assert.ok(w.validateEvent({...base, until: NOW - 1}, NOW).length, "already ended");
+  assert.equal(w.clean(" a\u0007b ", 40), "a b");
+  assert.equal(w.cleanComment("一行目\r\n二行目"), "一行目\n二行目");
+});
+
+test("attempt period and claim ID are per challenge", () => {
+  const day = w.day(NOW);
+  assert.equal(w.period({attempts: "daily"}, day), String(day));
+  assert.equal(w.period({attempts: "once"}, day), "all");
+  assert.notEqual(w.claimId("e1", String(day), "u"), w.claimId("e2", String(day), "u"), "two challenges, two claims");
+  assert.equal(w.claimId("e1", "all", "u"), "e1_all_u");
+});
+
+test("the random draw is unchanged and independent per challenge", () => {
+  const rows = Array.from({length: 40}, (_, i) => ({id: "q" + String(i).padStart(2, "0")}));
+  const a = w.draw(rows, 10, "uid", 20000, "event-a").map(q => q.id);
+  assert.deepEqual(w.draw(rows, 10, "uid", 20000, "event-a").map(q => q.id), a, "deterministic for one student/day/challenge");
+  assert.notDeepEqual(w.draw(rows, 10, "uid", 20000, "event-b").map(q => q.id), a);
+  assert.equal(new Set(a).size, 10);
+  assert.throws(() => w.draw(rows.slice(0, 5), 10, "u", 1, "e"));
+});
+
+test("sort key orders by correct answers, then time; equal results share a rank", () => {
+  assert.ok(w.sortKey(9, 300000) > w.sortKey(8, 1000));
+  assert.ok(w.sortKey(9, 1000) > w.sortKey(9, 2000));
+  assert.ok(Number.isSafeInteger(w.sortKey(50, 0)) && w.sortKey(0, 10800000) > 0);
+  const ranked = w.rank([{seat: 3, score: 8, elapsedMs: 100}, {seat: 1, score: 9, elapsedMs: 500},
+    {seat: 2, score: 8, elapsedMs: 100}, {seat: 4, score: 7, elapsedMs: 50}]);
+  assert.deepEqual(ranked.map(r => [r.seat, r.rank]), [[1, 1], [2, 2], [3, 2], [4, 4]]);
+});
+
+test("teacher summary: participants, finished, average accuracy", () => {
+  const s = w.summary([{n: 10, score: 8, elapsedMs: 1, seat: 1, finishedAt: 1}, {n: 10, score: 6, elapsedMs: 2, seat: 2, finishedAt: 1},
+    {n: 10, seat: 3}]);
+  assert.equal(s.participants, 3); assert.equal(s.finished, 2); assert.equal(s.inProgress, 1);
+  assert.equal(s.averageRate, 70); assert.equal(s.averageScore, 7);
+  assert.equal(s.ranking[0].seat, 1);
+  assert.equal(w.summary([]).averageRate, null, "no data is null, not 0");
+});
+
+test("wrong answers keep the original question and the chosen original choice", () => {
+  const qs = [{id: "a", choices: ["0", "1"], answer: 1}, {id: "b", choices: ["x", "y"], answer: 0}];
+  const items = w.wrongItems(qs, [{id: "a", correct: true, selected: 1}, {id: "b", correct: false, selected: 1}, {id: "gone", correct: false}]);
+  assert.equal(items.length, 1);
+  assert.equal(items[0].question.id, "b"); assert.equal(items[0].selected, 1); assert.equal(items[0].index, 1);
+  // A permuted question maps back: the recorded "selected" is the original index (choiceOrder).
+  const p = w.permute({id: "q", choices: ["A", "B", "C", "D"], answer: 2}, "u", 1, "e");
+  assert.equal(p.choices[p.answer], "C");
+  assert.equal(p.choiceOrder[p.answer], 2);
+});
+
+test("auto-refresh runs only while shown and visible, at most maxRuns, never overlapping", async () => {
+  const queue = [];
+  const timers = {setTimeout: fn => { queue.push(fn); return queue.length; }, clearTimeout: () => {}};
+  let visible = false, shown = true, runs = 0;
+  const auto = w.autoRefresh(async () => { runs++; }, {interval: 1, maxRuns: 2, visible: () => visible, shown: () => shown, timers});
+  await queue.shift()(); assert.equal(runs, 0, "hidden page: no request");
+  visible = true;
+  await queue.shift()(); await queue.shift()(); assert.equal(runs, 2);
+  assert.equal(auto.active, false, "stops after maxRuns");
+  assert.equal(queue.length, 0);
+  const second = w.autoRefresh(async () => { runs++; }, {interval: 1, maxRuns: 5, visible: () => true, shown: () => false, timers});
+  await queue.shift()(); assert.equal(second.active, false, "closed screen stops the timer");
+});
+
+test("network retry: transient errors are retried, refusals are not", async () => {
+  const sleep = async () => {};
+  let n = 0;
+  const value = await net.retry(async () => { if (++n < 3) throw Object.assign(new Error("x"), {code: "unavailable"}); return "ok"; }, {sleep});
+  assert.equal(value, "ok"); assert.equal(n, 3);
+  n = 0;
+  await assert.rejects(net.retry(async () => { n++; throw Object.assign(new Error("x"), {code: "permission-denied"}); }, {sleep}));
+  assert.equal(n, 1, "permission-denied is not retried");
+  n = 0;
+  const seen = [];
+  await assert.rejects(net.retry(async () => { n++; throw new TypeError("Failed to fetch"); }, {sleep, tries: 4, onRetry: a => seen.push(a)}));
+  assert.equal(n, 4); assert.deepEqual(seen, [1, 2, 3]);
+  await assert.rejects(net.timeout(new Promise(() => {}), 5), e => e.code === "deadline-exceeded");
+  assert.equal(await net.timeout(Promise.resolve(1), 50), 1);
+});

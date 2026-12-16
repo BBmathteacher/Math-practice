@@ -269,8 +269,9 @@
     else if (recordsState === "error") note = "取得できません";
     const daily = window.MathPracticeApp?.dailyCount?.() ?? null;
     const weeklyText = deliveryNote?.weekly;
-    const tasks = daily === null && !weeklyText ? "—" : String((daily || 0) + (weeklyText === "配信中" ? 1 : 0)) + "件";
-    const taskNote = [daily ? "5min Review " + daily : "", weeklyText === "配信中" ? "Weekly 配信中" : weeklyText === "未有効" ? "Weekly 未有効" : ""]
+    const weeklyRunning = Number(/^配信中 (\d+)件/.exec(weeklyText || "")?.[1] || 0);
+    const tasks = daily === null && !weeklyText ? "—" : String((daily || 0) + weeklyRunning) + "件";
+    const taskNote = [daily ? "5min Review " + daily : "", weeklyRunning || /予約/.test(weeklyText || "") ? "Weekly " + weeklyText : weeklyText === "未有効" ? "Weekly 未有効" : ""]
       .filter(Boolean).join("・") || (daily === null ? "未取得" : "配信なし");
     target.replaceChildren(
       el("p", {className:"kpi-caption", textContent:className(classId) + " の状況"}),
@@ -282,14 +283,30 @@
       kpi("配信中の課題", tasks, taskNote));
     const tile = target.querySelector(".kpi-alert");
     if (tile) { tile.tabIndex = 0; tile.onclick = () => window.MathPracticeDashboard?.open("roster"); }
+    // Running challenges: open the Weekly screen, which lists them with their ranking first.
+    const tasksTile = [...target.querySelectorAll(".kpi")].find(k => k.querySelector(".kpi-label")?.textContent === "配信中の課題");
+    const weeklyButton = document.querySelector('#teacher-home-view [data-action="weekly"] button');
+    if (tasksTile && weeklyButton && weeklyRunning) {
+      tasksTile.tabIndex = 0; tasksTile.classList.add("kpi-link"); tasksTile.title = "ランキング・参加状況を開く";
+      tasksTile.onclick = () => weeklyButton.click();
+      tasksTile.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); weeklyButton.click(); } };
+    }
   }
   async function loadDeliveryNote(classId, current) {
     deliveryNote = {weekly:null};
     try {
-      const snap = await ctx.db.collection("mpClasses").doc(classId).collection("weekly").doc("event").get({source:"server"});
-      const event = snap.data(), now = Date.now();
-      deliveryNote.weekly = event && event.from.toMillis() <= now && now < event.until.toMillis() ? "配信中"
-        : event && now < event.from.toMillis() ? "予約" : "なし";
+      // Running challenges of the class (several per class): one bounded query, plus a delivery made before
+      // several challenges were possible (mpClasses/{classId}/weekly/event) until it ends.
+      const now = Date.now(), cls = ctx.db.collection("mpClasses").doc(classId);
+      const [list, legacy] = await Promise.all([
+        cls.collection("weeklyEvents").where("until", ">", window.firebase.firestore.Timestamp.fromMillis(now)).limit(20).get({source:"server"}),
+        cls.collection("weekly").doc("event").get({source:"server"}).catch(() => null)]);
+      const events = list.docs.map(d => d.data()).filter(e => !e.endedAt);
+      const old = legacy?.data();
+      if (old && now < old.until.toMillis()) events.push(old);
+      const running = events.filter(e => e.from.toMillis() <= now).length, planned = events.length - running;
+      deliveryNote.weekly = running ? "配信中 " + running + "件" + (planned ? "・予約 " + planned + "件" : "")
+        : planned ? "予約 " + planned + "件" : "なし";
     } catch (error) { deliveryNote.weekly = error?.code === "permission-denied" ? "未有効" : null; }
     if (current === version) renderKpis();
   }

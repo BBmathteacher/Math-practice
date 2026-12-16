@@ -104,12 +104,14 @@
     }
     const weekly = window.MathPracticeWeeklyStatus?.get();
     if (!weekly) window.MathPracticeWeeklyStatus?.refresh();
-    else if (weekly.state !== "配信なし" && weekly.state !== "準備中") {
-      const detail = weekly.state === "受験済み" ? weekly.score + "/" + weekly.n + "問正解"
-        : weekly.state === "未受験" ? weekly.n + "問・" + weekly.min + "分・今日1回" : weekly.state === "受験中" ? "この端末で再開できます" : "";
-      items.push(el("div", {className:"task" + (weekly.state === "受験済み" ? " is-done" : "")},
+    // One entry per running challenge of the class (several can run at once).
+    for (const w of weekly?.list || []) {
+      const detail = w.state === "受験済み" ? w.score + "/" + w.n + "問正解"
+        : w.state === "未受験" ? w.n + "問・" + w.min + "分・" + (w.attempts === "once" ? "期間中1回" : "今日1回")
+        : w.state === "受験中" ? "この端末で再開できます" : "";
+      items.push(el("div", {className:"task" + (w.state === "受験済み" ? " is-done" : "")},
         el("span", {className:"task-kind weekly", textContent:"Weekly"}),
-        el("strong", {textContent:"Weekly Challenge　" + weekly.state}),
+        el("strong", {textContent:(w.title || "Weekly Challenge") + "　" + w.state}),
         el("small", {textContent:detail})));
     }
     host.replaceChildren(...(items.length ? items : [el("p", {className:"auth-note", textContent:"現在配信中の課題はありません。フリー演習で学習を進めましょう。"})]));
