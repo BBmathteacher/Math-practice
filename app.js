@@ -1286,24 +1286,30 @@
   }
 
   function configureWeekly(body,pool,classes,live) {
-    body.innerHTML='<div class="weekly-fields"><label>科目 <select data-subject></select></label><label>章 <select data-chapter></select></label>'+
-      '<label>節・単元 <select data-unit></select></label><label>授業集団（状況確認） <select data-class></select></label><fieldset data-destinations style="grid-column:1/-1"><legend>配信先の授業集団（複数選択可）</legend></fieldset><fieldset data-units style="grid-column:1/-1"><legend>出題範囲（複数選択可）</legend></fieldset>'+
+    body.innerHTML='<div class="weekly-builder"><section class="weekly-section"><h3>01　配信先の授業集団</h3><div data-destinations class="weekly-options"></div></section><section class="weekly-section"><h3>02　出題範囲</h3><p class="weekly-hint">科目・章を切り替えても選択は保持されます。</p><div class="weekly-fields"><label>科目 <select data-subject></select></label><label>章 <select data-chapter></select></label></div><div data-units class="weekly-options"></div><ul data-ranges aria-label="選択した出題範囲"></ul></section><section class="weekly-section"><h3>03　出題設定</h3><div class="weekly-fields">'+
       '<label>出題数 <select data-count><option>10</option><option>30</option><option>50</option></select></label>'+
       '<label>制限時間（分） <input type="number" min="1" max="180" value="10" data-min></label>'+
       '<label>回答ロック（秒） <select data-lock><option>5</option><option>10</option></select></label>'+
-      '<label>開始日 <input type="date" data-start></label><label>終了日 <input type="date" data-end></label></div>'+
-      '<div class="weekly-actions"><button type="button" class="secondary-button" data-add>範囲に追加</button>'+
-      '<button type="button" class="primary-button" data-preview>出題を確認する</button>'+
-      '<button type="button" class="secondary-button" data-attendance>本日の参加状況</button></div>'+
-      '<ul data-ranges aria-label="選択した出題範囲"></ul><p role="status"></p><ol data-results aria-label="終了した生徒の結果"></ol><div data-preview-output></div>';
+      '<label>開始日 <input type="date" data-start></label><label>終了日 <input type="date" data-end></label></div></section>'+
+      '<p role="status" class="weekly-summary"></p><button type="button" class="primary-button weekly-preview-button" data-preview>出題を確認する</button><div data-preview-output></div>'+
+      '<details class="weekly-section weekly-monitor"><summary>配信・参加状況を確認</summary><label>授業集団 <select data-class></select></label><div data-current></div><button type="button" class="secondary-button" data-attendance>本日の参加状況</button><ol data-results aria-label="終了した生徒の結果"></ol></details></div>';
     const find=name=>body.querySelector("[data-"+name+"]");
     const status=body.querySelector("[role=status]"), ranges=new Set();
     const options=(select,items)=>select.replaceChildren(...items.map(([value,label])=>new Option(label,value)));
     const keys=[...new Set(pool.map(weekly.scope))].map(value=>({value,parts:JSON.parse(value)}));
-    const subject=find("subject"), chapter=find("chapter"), unit=find("unit");
-    const updateUnits=()=>{options(unit,keys.filter(k=>k.parts[0]===subject.value&&k.parts[2]===chapter.value)
-      .sort((a,b)=>lessonRank(a.parts[4])-lessonRank(b.parts[4]))
-      .map(k=>[k.value,[data.materials.find(m=>m.id===k.parts[1])?.title,k.parts[3],k.parts[4]].filter(Boolean).join(" / ")])); const box=find("units");box.querySelectorAll("label").forEach(e=>e.remove());for(const o of unit.options){const label=document.createElement("label"),cb=document.createElement("input");cb.type="checkbox";cb.checked=ranges.has(o.value);cb.onchange=()=>{if(cb.checked)ranges.add(o.value);else ranges.delete(o.value);showRanges();};label.style.display="block";label.append(cb," "+o.textContent);box.append(label);}};
+    const subject=find("subject"), chapter=find("chapter");
+    const updateUnits=()=>{
+      const box=find("units");box.replaceChildren();
+      const rows=keys.filter(k=>k.parts[0]===subject.value&&k.parts[2]===chapter.value).sort((a,b)=>lessonRank(a.parts[4])-lessonRank(b.parts[4]));
+      for(const section of [...new Set(rows.map(k=>k.parts[3]))]){
+        const group=rows.filter(k=>k.parts[3]===section), heading=document.createElement("div");
+        heading.className="weekly-unit-heading";const title=document.createElement("strong");title.textContent=section||"単元";
+        const all=document.createElement("button");all.type="button";all.className="weekly-select-all";all.textContent=group.every(k=>ranges.has(k.value))?"選択解除":"すべて選択";
+        all.onclick=()=>{const clear=group.every(k=>ranges.has(k.value));for(const k of group){if(clear)ranges.delete(k.value);else ranges.add(k.value);}updateUnits();showRanges();};
+        heading.append(title,all);box.append(heading);
+        for(const k of group){const label=document.createElement("label"),cb=document.createElement("input");label.className="weekly-option";cb.type="checkbox";cb.value=k.value;cb.checked=ranges.has(k.value);cb.onchange=()=>{if(cb.checked)ranges.add(k.value);else ranges.delete(k.value);all.textContent=group.every(k=>ranges.has(k.value))?"選択解除":"すべて選択";showRanges();};label.append(cb,k.parts[4]||section);box.append(label);}
+      }
+    };
     const updateChapters=()=>{
       options(chapter,[...new Set(keys.filter(k=>k.parts[0]===subject.value).map(k=>k.parts[2]))].map(v=>[v,v]));
       updateUnits();
@@ -1312,9 +1318,9 @@
     if([...subject.options].some(o=>o.value==="数学Ⅱ")) subject.value="数学Ⅱ";
     options(find("class"),classes.map(c=>[c.id,c.name]));
     const preferredClass=window.MathPracticeStaff?.classId?.();
-    if(classes.some(c=>c.id===preferredClass)) find("class").value=preferredClass; const destinations=find("destinations");for(const c of classes){const label=document.createElement("label"),cb=document.createElement("input");cb.type="checkbox";cb.value=c.id;cb.checked=c.id===find("class").value;label.style.display="block";label.append(cb," "+c.name);destinations.append(label);}if(!classes.length)destinations.append("配信可能な授業集団がありません。担当設定と利用状態を確認してください。");const chosen=()=>classes.filter(c=>[...destinations.querySelectorAll("input:checked")].some(e=>e.value===c.id));
+    if(classes.some(c=>c.id===preferredClass)) find("class").value=preferredClass; const destinations=find("destinations");for(const c of classes){const label=document.createElement("label"),cb=document.createElement("input");cb.type="checkbox";cb.value=c.id;cb.checked=c.id===find("class").value;label.className="weekly-option";label.append(cb,c.name);destinations.append(label);}if(!classes.length)destinations.append("配信可能な授業集団がありません。担当設定と利用状態を確認してください。");const chosen=()=>classes.filter(c=>[...destinations.querySelectorAll("input:checked")].some(e=>e.value===c.id));
     // The delivery now running for the selected group, with a button to end it (results are kept).
-    const current=document.createElement("div");current.className="weekly-current";find("ranges").before(current);
+    const current=find("current");current.className="weekly-current";
     let currentToken=0;
     async function showCurrent(){
       const token=++currentToken, classId=find("class").value;
@@ -1349,12 +1355,12 @@
         const row=document.createElement("li"),remove=document.createElement("button");
         remove.type="button";remove.textContent="解除";
         remove.onclick=()=>{ranges.delete(key);updateUnits();showRanges();};
-        row.append(JSON.parse(key).filter((_,i)=>i!==1).join(" / ")+" ",remove);
+        const parts=JSON.parse(key);row.append(parts[0]+" / "+parts[4]+" ",remove);
         return row;
       }));
-      status.textContent="選択範囲の公開問題 "+selected().length+"問";
+      status.textContent=chosen().length+"集団 ・ "+ranges.size+"単元 ・ 公開問題 "+selected().length+"問";
     }
-    find("add").onclick=()=>{if(unit.value) ranges.add(unit.value);updateUnits();showRanges();};
+
     find("attendance").onclick=async()=>{
       const classId=find("class").value;
       if(!classId) return;
