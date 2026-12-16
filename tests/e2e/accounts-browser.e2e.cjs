@@ -592,9 +592,14 @@ async function run(browser, name, viewport, classId) {
     window.restoreWeeklyClock=()=>{Date.now=original;}; });
   await s.page.getByText("結果を保存しました。").waitFor();
   await s.page.evaluate(()=>window.restoreWeeklyClock());
-  await s.page.getByRole("button",{name:"クラス順位を見る"}).click();
-  await s.page.locator('ol[aria-label="クラス順位"] li').first().waitFor();
-  await s.page.locator("dialog.set-result").getByRole("button",{name:"閉じる"}).click();
+  const finish=s.page.locator("dialog.weekly-finish");
+  await finish.locator("[data-ranking] tbody tr").first().waitFor();
+  check(`${name}: Weekly completion automatically shows score, own rank and at most ten rows`,
+    /0 \/ 10/.test(await finish.locator(".weekly-finish-stats").textContent()) &&
+    /\d+位/.test(await finish.locator("[data-rank]").textContent()) &&
+    await finish.locator("[data-ranking] tbody tr").count()<=10 &&
+    await finish.locator(".weekly-rank-self").count()===1);
+  await finish.getByRole("button",{name:"ホームに戻る"}).click();
   if (await learnerWeekly().isHidden()) await s.page.locator("details.student-extra > summary").click();
   await learnerWeekly().click();
   await s.page.getByText("本日は受験済みです。").waitFor();
