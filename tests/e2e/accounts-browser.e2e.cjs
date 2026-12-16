@@ -366,7 +366,10 @@ async function run(browser, name, viewport, classId) {
   await weeklyPreview.getByRole("button",{name:"選択した授業集団へ配信"}).click();
   await weeklyPreview.getByText("1授業集団に配信しました。").waitFor();
   await weeklyPreview.locator("[data-close]").click();
+  // The 5min Review card opens the studio; range delivery from the approved bank is one step further.
   await t.page.locator("#teacher-home-view .material-card:has(h3:text-is('5min Review')) button").click();
+  await t.page.click(".rv-tabs button:text-is('クラス配信')");
+  await t.page.click(".rv-pane button:text-is('範囲指定の配信設定')");
   await t.page.selectOption('[data-d="material"]', MATERIAL);
   await t.page.waitForSelector('[data-d="units"] input');
   const offered = await t.page.locator('[data-d="units"] label').allTextContents();

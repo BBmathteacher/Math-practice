@@ -143,7 +143,7 @@
         <section class="dash-section">
           <div class="section-heading"><h2>授業の操作</h2></div>
           <div class="action-grid">
-            <article class="material-card action-card" data-action="delivery"><span class="action-no">1</span><h3>5min Review</h3><p>授業で使う問題の配信（範囲・問題数）</p><button type="button" class="primary-button">配信を設定</button></article>
+            <article class="material-card action-card" data-action="review"><span class="action-no">1</span><h3>5min Review</h3><p>教材作成・承認・クラス配信・結果</p><button id="teacher-review-studio" type="button" class="primary-button">教材・配信</button></article>
             <article class="material-card action-card" data-action="weekly"><span class="action-no">2</span><h3>ウィークリーチャレンジ</h3><p>配信・参加状況・ランキング</p><button type="button" class="primary-button">配信・結果</button></article>
             <article class="material-card action-card" data-action="analysis"><span class="action-no">3</span><h3>学習状況・分析</h3><p>演習数・正答率・苦手単元・推移</p><button id="teacher-analysis" type="button" class="primary-button">分析を開く</button></article>
             <article class="material-card action-card" data-action="roster"><span class="action-no">4</span><h3>生徒管理</h3><p>名簿・承認・クラスコード</p><button id="teacher-accounts" type="button" class="primary-button">名簿を開く</button></article>
@@ -151,6 +151,7 @@
         </section>
         <section id="teacher-work" class="dash-work panel" hidden>
           <div class="work-head"><h2 id="teacher-work-title"></h2><button type="button" class="secondary-button compact" id="teacher-work-close">閉じる</button></div>
+          <div data-work="review" hidden><div id="teacher-review-host"></div></div>
           <div data-work="delivery" hidden><div id="teacher-delivery-host"></div></div>
           <div data-work="analysis" hidden><div id="teacher-analysis-host"></div></div>
           <div data-work="roster" hidden><div id="teacher-roster-host"></div></div>
@@ -273,6 +274,8 @@
 <script src="review-preview.js?v=1"></script>
 <script src="weekly-challenge.js?v=classroom-1216"></script>
 <script src="app.js?v=classroom-1216b"></script>
-<script src="dashboard.js?v=classroom-1216"></script>
+<script src="dashboard.js?v=review-studio-1"></script>
+<script src="review-studio-core.js?v=1"></script>
+<script src="review-studio.js?v=1"></script>
 </body>
 </html>

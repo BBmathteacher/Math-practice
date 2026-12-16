@@ -382,9 +382,45 @@
       "verified": true,
       "released": true,
       "evidence": "tests/admin-scripts.e2e.cjs 45/45（2026-12-16、エミュレータ）。2026-12-16 管理者承認により main にマージ（GitHub Pages に反映。Rules・索引の変更なし）"
+    },
+    {
+      "id": "review-studio-authoring",
+      "title": "5min Review 教材作成：問題文・数式・空欄・正答（数字／選択）・解説の直接入力、自動検査、下書き→承認（内容変更で承認解除）、教材の一覧・複製・保管",
+      "implemented": true,
+      "verified": true,
+      "released": false,
+      "evidence": "ブランチ claude/5min-review-studio。単体11・Rules 83（tests/e2e/review-access.py）・ブラウザ52（docs/e2e-review-studio/results.json、PC・タブレット・スマホ）。すべてエミュレータ。本番未反映"
+    },
+    {
+      "id": "review-studio-delivery",
+      "title": "5min Review クラス配信：承認済み問題のみ（初期値2問・5分）、生徒の解答・1回提出・時間切れ自動提出・〇×と解説、教員の空欄別正答率・生徒別結果、生徒画面プレビュー",
+      "implemented": true,
+      "verified": true,
+      "released": false,
+      "evidence": "同上。正答は提出後か受付終了2分後まで生徒に非公開（Rules）。設計：docs/5min-review-studio.md。Rules 適用と本番確認は管理者承認待ち"
+    },
+    {
+      "id": "review-photo-pdf",
+      "title": "5min Review 写真・PDFからの登録と誘導付き問題への自動変換（SPECTRA・QUANTUM 連携）",
+      "implemented": false,
+      "verified": false,
+      "released": false,
+      "evidence": "未着手。手入力の教材形式（content）に下書きとして取り込む想定（docs/5min-review-studio.md）"
     }
   ],
   "tasks": [
+    {
+      "id": "review-studio-release",
+      "title": "5min Review 教材作成の本番反映：Rules 適用 → PR マージ → テストクラスで1問配信を確認（docs/5min-review-studio.md）",
+      "status": "検証待ち",
+      "priority": "高"
+    },
+    {
+      "id": "review-real-problems",
+      "title": "5min Review：実際の持ち込み問題2〜3問で入力・誘導の所要時間と品質を確認（教員）",
+      "status": "未着手",
+      "priority": "中"
+    },
     {
       "id": "classroom-1216",
       "title": "授業運用向け改修の本番反映：Rules 適用 → PR マージ → Weekly 有効化（docs/classroom-release-2026-12-16.md）",
@@ -518,11 +554,11 @@
     }
   ],
   "tests": {
-    "lastRunAt": "2026-12-16T11:00:00+09:00",
-    "passed": 481,
+    "lastRunAt": "2026-12-16T18:30:00+09:00",
+    "passed": 680,
     "failed": 0,
     "skipped": 0,
-    "source": "単体72（node --test）＋learning-migration、Rules 182（account-access.py）＋役割行列26（final-access.py）、ブラウザ199（accounts-browser.e2e.cjs）、Weekly 40人（weekly-emulator.cjs）。すべてエミュレータ（2026-12-16）"
+    "source": "単体83（node --test、5min Review 11を含む）＋learning-migration、Rules 182（account-access）＋役割行列26（final-access）＋5min Review 83（review-access）、ブラウザ202（accounts-browser）＋5min Review 52（review-studio）、管理スクリプト52。すべてエミュレータ（2026-12-16）"
   },
   "deploy": {
     "status": "success",

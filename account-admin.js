@@ -856,6 +856,9 @@
   window.MathPracticeStaff = {
     renderAnalysis, selectGroup, renderKpis,
     classId: () => classSelect.value, className: () => className(classSelect.value),
-    nameOf: uid => roster.find(row => row.uid === uid)?.name || ""
+    nameOf: uid => roster.find(row => row.uid === uid)?.name || "",
+    // Classes this staff member manages (already loaded; no extra read) and the cached roster size.
+    classes: () => classes.map(({id, name, active, schoolYear}) => ({id, name, active, schoolYear})),
+    rosterCount: id => groupInfo.get(id)?.count ?? null
   };
 })();

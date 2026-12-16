@@ -32,6 +32,7 @@ service cloud.firestore {
     // A teacher manages only the classes listed on the teacher's own access document.
     function teaches(classId) { return approved(['teacher']) && classId in account().get('classIds', []); }
     function manages(classId) { return admin() || teaches(classId); }
+    function inClass(classId) { return student() && account().get('classId', '') == classId; }
     function visible() { return student() && resource.data.published == true; }
     function fresh() { return request.resource.data.createdAt == request.time; }
     function nonempty(s, limit) { return s is string && s.size() > 0 && s.size() <= limit; }
@@ -106,6 +107,50 @@ service cloud.firestore {
           && result().rankId == rankId && result().classId == classId
           && result().finishedAt == request.time && rank().seat == result().seat
           && rank().score == result().score && rank().elapsedMs == result().elapsedMs;
+      }
+      // 5min Review class delivery: the questions without answers. Every delivered item must be an
+      // approved teacher item whose approved content hash is the one delivered (checked item by item).
+      match /reviews/{deliveryId} {
+        function d() { return request.resource.data; }
+        function itemOk(k) {
+          let it = get(/databases/$(database)/documents/mpReviewItems/$(d().itemIds[k])).data;
+          return it.status == 'approved' && it.approvedHash == d().hashes[k] && it.hash == d().hashes[k];
+        }
+        function itemsOk() {
+          let n = d().n;
+          return itemOk(0) && (n < 2 || itemOk(1)) && (n < 3 || itemOk(2)) && (n < 4 || itemOk(3)) && (n < 5 || itemOk(4))
+            && (n < 6 || itemOk(5)) && (n < 7 || itemOk(6)) && (n < 8 || itemOk(7)) && (n < 9 || itemOk(8)) && (n < 10 || itemOk(9));
+        }
+        allow get: if activeClass(classId) && (manages(classId) || inClass(classId));
+        allow list: if request.query.limit <= 20 && activeClass(classId) && (manages(classId) || inClass(classId));
+        allow create: if manages(classId) && activeClass(classId) && deliveryId.matches('^[0-9a-f-]{36}$')
+          && d().keys().hasOnly(['title','minutes','n','questions','itemIds','hashes','from','until','createdBy','createdAt'])
+          && nonempty(d().title, 80) && d().minutes is int && d().minutes >= 1 && d().minutes <= 60
+          && d().n is int && d().n >= 1 && d().n <= 10
+          && d().questions is list && d().questions.size() == d().n
+          && d().itemIds is list && d().itemIds.size() == d().n && d().itemIds.toSet().size() == d().n
+          && d().hashes is list && d().hashes.size() == d().n
+          && d().createdBy == request.auth.uid && d().createdAt == request.time && d().from == request.time
+          && d().until is timestamp && d().until > request.time && d().until <= request.time + duration.value(14, 'd')
+          && existsAfter(/databases/$(database)/documents/mpClasses/$(classId)/reviewKeys/$(deliveryId))
+          && itemsOk();
+        // Ending early: only the end time moves, to now.
+        allow update: if manages(classId) && d().diff(resource.data).affectedKeys().hasOnly(['until'])
+          && d().until == request.time && resource.data.until > request.time;
+        allow delete: if manages(classId);
+      }
+      // The answers and solutions of a delivery. A student reads them only after the student's own submission
+      // exists, or once the delivery has closed (its end plus the 2-minute submission grace), so they cannot be
+      // fetched before answering.
+      match /reviewKeys/{deliveryId} {
+        function review() { return get(/databases/$(database)/documents/mpClasses/$(classId)/reviews/$(deliveryId)).data; }
+        allow get: if manages(classId) || (inClass(classId) && activeClass(classId)
+          && (exists(/databases/$(database)/documents/mpReviewSubmissions/$(deliveryId + '_' + request.auth.uid))
+            || request.time > review().until + duration.value(2, 'm')));
+        allow create: if manages(classId) && request.resource.data.keys().hasOnly(['key','createdBy'])
+          && nonempty(request.resource.data.key, 60000) && request.resource.data.createdBy == request.auth.uid
+          && getAfter(/databases/$(database)/documents/mpClasses/$(classId)/reviews/$(deliveryId)).data.createdAt == request.time;
+        allow delete: if manages(classId);
       }
       // Weekly challenge settings of a formal class (replaces the abolished trial classes).
       // Students of the class may read them; the student-side challenge is not implemented yet.
@@ -221,6 +266,66 @@ service cloud.firestore {
       allow get, list: if admin();
     }
 
+    // 5min Review items written by teachers (problem, blanks, answers, solution). Staff only: students never
+    // read items, only the answer-free delivery of an approved item. Approval belongs to the saved content:
+    // changing the content, format or source in the same write is refused, and any later content change
+    // must drop the approval (status draft / archived with an empty approvedHash).
+    match /mpReviewItems/{itemId} {
+      function item() { return request.resource.data; }
+      function itemShape() {
+        return item().keys().hasOnly(['title','subject','scope','format','origin','rightsConfirmed','content','hash','status',
+            'approvedHash','approvedBy','createdBy','createdAt','updatedBy','updatedAt'])
+          && nonempty(item().title, 80) && item().subject is string && item().subject.size() <= 40
+          && item().scope is string && item().scope.size() <= 120
+          && item().format in ['final','guided'] && item().origin in ['own','variant','original']
+          && item().rightsConfirmed is bool && (item().origin != 'original' || item().rightsConfirmed == true)
+          && nonempty(item().content, 20000) && item().hash is string && item().hash.matches('^[a-f0-9]{64}$')
+          && item().status in ['draft','approved','archived']
+          && item().updatedBy == request.auth.uid && item().updatedAt == request.time;
+      }
+      function approvalOk() {
+        let prev = resource.data;
+        return item().status != 'approved'
+          ? (item().approvedHash == '' && item().approvedBy == '')
+          : (!item().diff(prev).affectedKeys().hasAny(['content','hash','format','origin','rightsConfirmed'])
+            && item().approvedHash == item().hash
+            && (prev.status == 'approved'
+              ? (item().approvedBy == prev.approvedBy && item().approvedHash == prev.approvedHash)
+              : item().approvedBy == request.auth.uid));
+      }
+      allow get: if staff();
+      allow list: if staff() && request.query.limit <= 100;
+      allow create: if staff() && itemId.matches('^[A-Za-z0-9_-]{8,40}$') && itemShape()
+        && item().status == 'draft' && item().approvedHash == '' && item().approvedBy == ''
+        && item().createdBy == request.auth.uid && item().createdAt == request.time;
+      allow update: if staff() && (resource.data.createdBy == request.auth.uid || admin())
+        && itemShape() && item().createdBy == resource.data.createdBy && item().createdAt == resource.data.createdAt
+        && approvalOk();
+      allow delete: if staff() && (resource.data.createdBy == request.auth.uid || admin()) && resource.data.status != 'approved';
+    }
+    // One submission per (delivery, student): raw responses only. Marks are computed from the key by the
+    // student's screen and by the teacher's summary, never stored as a trusted score. Create only.
+    match /mpReviewSubmissions/{id} {
+      function s() { return request.resource.data; }
+      function delivery() { return get(/databases/$(database)/documents/mpClasses/$(s().classId)/reviews/$(s().deliveryId)).data; }
+      // A student may check whether the student's own submission exists (the ID ends with the student's uid).
+      allow get: if (student() && id.matches('^[0-9a-f-]{36}_' + request.auth.uid + '$')
+          && (resource == null || resource.data.uid == request.auth.uid))
+        || manages(resource.data.classId);
+      allow list: if request.query.limit <= 100
+        && ((student() && resource.data.uid == request.auth.uid) || manages(resource.data.classId));
+      allow create: if student() && s().uid == request.auth.uid
+        && s().keys().hasOnly(['uid','classId','deliveryId','title','seat','answers','elapsedMs','submittedAt'])
+        && s().title is string && s().title.size() <= 80
+        && s().classId is string && s().classId == account().get('classId', '') && activeClass(s().classId)
+        && s().deliveryId is string && s().deliveryId.matches('^[0-9a-f-]{36}$')
+        && id == s().deliveryId + '_' + request.auth.uid
+        && s().seat == account().get('number', 0)
+        && s().answers is string && s().answers.size() <= 4000
+        && s().elapsedMs is int && s().elapsedMs >= 0 && s().elapsedMs <= 3660000
+        && s().submittedAt == request.time
+        && request.time >= delivery().from && request.time <= delivery().until + duration.value(2, 'm');
+    }
     match /mathPracticeMaterials/{id} {
       allow read: if staff() || visible();
       allow create, update, delete: if staff();

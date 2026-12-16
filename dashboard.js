@@ -12,14 +12,14 @@
   const jstToday = () => new Date().toLocaleDateString("sv-SE", {timeZone:"Asia/Tokyo"});
 
   // ---- Teacher home: one work area below the action cards ------------------------------------------
-  const TITLES = {delivery:"問題配信（5min Review・単元確認テスト）", analysis:"学習状況・分析", roster:"生徒管理（名簿・承認）"};
+  const TITLES = {review:"5min Review（教材作成・承認・配信・結果）", delivery:"範囲指定の配信（授業前5分チャレンジ・単元確認テスト）", analysis:"学習状況・分析", roster:"生徒管理（名簿・承認）"};
   let openName = "", analysisDays = 7;
   function open(name) {
     const work = $("teacher-work");
     if (!work || !TITLES[name]) return;
     openName = name;
     work.hidden = false;
-    $("teacher-work-title").textContent = TITLES[name] + (name === "delivery" ? "" : "　" + (window.MathPracticeStaff?.className?.() || ""));
+    $("teacher-work-title").textContent = TITLES[name] + (name === "delivery" || name === "review" ? "" : "　" + (window.MathPracticeStaff?.className?.() || ""));
     work.querySelectorAll("[data-work]").forEach(part => { part.hidden = part.dataset.work !== name; });
     document.querySelectorAll("#teacher-home-view .action-card").forEach(card => card.classList.toggle("is-open", card.dataset.action === name));
     if (name === "analysis") refreshAnalysis();
