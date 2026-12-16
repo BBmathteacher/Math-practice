@@ -102,7 +102,11 @@ const ok = (label, cond, detail) => { results.push(label); assert.ok(cond, label
   const live = async () => (await db.collection("mpCatalog").doc("current").get()).data();
   ok("publish refuses shared project", run("publish-bank.cjs", "--project", "bb-education-cf310", "--dir", r1.dir, "--report", r1.report, "--apply").code === 1);
   ok("publish dry run writes nothing", publish(r1).code === 0 && !(await live()) && (await db.collection("mpUnits").get()).empty);
-  ok("publish r1", publish(r1, "--apply").code === 0 && (await live()).release === "r1" && (await live()).count === 5);
+  const blocked = publish(r1, "--apply");
+  ok("unregistered material blocks apply", blocked.code === 1 && /Register new materials/.test(blocked.out) && !(await live()), blocked.out);
+  const first = publish(r1, "--apply", "--create-materials");
+  ok("publish r1", first.code === 0 && (await live()).release === "r1" && (await live()).count === 5, first.out);
+  ok("first release creates unpublished materials", (await db.collection("mathPracticeMaterials").doc("m2").get()).data().published === false);
   ok("re-publishing the same release writes nothing new", /"toWrite": 0/.test(publish(r1).out));
   const tampered = release("r3", UNITS);
   const unit = fs.readdirSync(tampered.dir).find(n => /^[a-f0-9]{64}\.json$/.test(n));
@@ -114,7 +118,7 @@ const ok = (label, cond, detail) => { results.push(label); assert.ok(cond, label
   const wrongCount = {...r2, report: path.join(work, "wrong.json")};
   fs.writeFileSync(wrongCount.report, JSON.stringify({...r2.built.report, released: 99}));
   ok("count mismatch with the approval ledger refused", publish(wrongCount, "--apply").code === 1);
-  ok("publish reports materials students cannot see yet", /"materialsNotRegistered": \[\s*"m1",\s*"m2"\s*\]/.test(publish(r2).out));
+  ok("publish reports materials students cannot see yet", /"materialsNotPublished": \[\s*"m1",\s*"m2"\s*\]/.test(publish(r2).out));
   await db.collection("mathPracticeMaterials").doc("m1").set({title: "既存の教材", subject: "数学A", published: true, dailyChallenge: {enabled: true}});
   ok("publish r2", publish(r2, "--apply", "--create-materials").code === 0 && (await live()).release === "r2" && (await live()).count === 7);
   const m1 = (await db.collection("mathPracticeMaterials").doc("m1").get()).data(), m2 = (await db.collection("mathPracticeMaterials").doc("m2").get()).data();
