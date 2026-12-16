@@ -3,7 +3,7 @@
   "app": "Math Practice",
   "repository": "BBmathteacher/Math-practice",
   "version": "2.1.0-rc（授業運用版・専用Firebase）",
-  "stage": "本番反映（Rules 適用待ち）",
+  "stage": "検証待ち",
   "publicUrl": "https://bbmathteacher.github.io/Math-practice/",
   "updatedAt": "2026-12-16",
   "features": [
