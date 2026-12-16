@@ -27,7 +27,7 @@
     const manifest = await response.json();
     if (manifest?.schemaVersion === 2) {
       const bank = bankApi.create(base, {subtle, fetcher: (url, options) =>
-        url.href === rootURL.href ? Promise.resolve(Response.json(manifest)) : fetcher(url, options)});
+        url.href === rootURL.href ? Promise.resolve(new Response(JSON.stringify(manifest), {headers:{"Content-Type":"application/json"}})) : fetcher(url, options)});
       return {version:2, questions:await bank.open(), bank};
     }
     if (manifest?.schemaVersion !== 3) throw new Error("Invalid catalog format");
@@ -85,7 +85,7 @@
       const bank = bankApi.create(base, {
         subtle, decodedUnits, cacheScope:entry.sha256,
         fetcher: (url, options) => url.href === rootURL.href
-          ? Promise.resolve(Response.json(page)) : fetcher(url, options)
+          ? Promise.resolve(new Response(JSON.stringify(page), {headers:{"Content-Type":"application/json"}})) : fetcher(url, options)
       });
       return {questions:await bank.open(), bank};
     }

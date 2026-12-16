@@ -449,11 +449,11 @@
     },
     {
       "id": "weekly-catalog-recovery",
-      "title": "Weekly教材取得の切り分け・再試行",
+      "title": "Weekly教材取得・Safari互換性",
       "implemented": true,
       "verified": true,
-      "released": true,
-      "evidence": "CI合格・Pages 49932889172。本番操作未確認。"
+      "released": false,
+      "evidence": "Safari再現試験・単体22/22。本番実機未確認。"
     }
   ],
   "tasks": [
