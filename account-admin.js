@@ -315,7 +315,7 @@
       return el("div", {className:"admin-row account-row" + (row.status === "pending" ? " is-pending" : "")},
         el("label", {className:"account-who"}, pick, el("strong", {textContent:row.number+"番 "+(row.name || "（氏名未登録）")}),
           el("small", {textContent:STATUS[row.status] || row.status})),
-        actions);
+        row.status === "pending" ? actions : el("details", {className:"account-row-menu"}, el("summary", {"aria-label":row.number+"番の操作", textContent:"操作 …"}), actions));
     }));
     if (!rows.length) list.append(el("p", {className:"empty-state", textContent:roster.length ? "条件に合う生徒はいません。" : "このクラスの申請はまだありません。"}));
     renderApprovalBar();
