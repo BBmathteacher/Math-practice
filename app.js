@@ -1228,22 +1228,42 @@
     const elapsedMs=Math.max(0,Math.min(run.progress.limit,Date.now()-run.progress.started));
     renderStudent();
     show("student-view");
-    showSetResult("Weekly Challenge終了");
-    const dialog=document.querySelector("dialog.set-result[open]");
+    const dialog=document.createElement("dialog");
+    dialog.className="editor-dialog set-result weekly-finish";
+    dialog.innerHTML='<header><p>WEEKLY CHALLENGE</p><h2>CHALLENGE COMPLETE!</h2></header><div class="weekly-finish-stats"><div><small>正答数</small><strong>'+score+' / '+run.progress.ids.length+'</strong></div><div><small>終了時点の順位</small><strong data-rank>—</strong><small data-participants></small></div></div><section data-ranking><h3>TOP 10 RANKING</h3><p>結果保存後に取得します。</p></section>';
+    const home=document.createElement("button");home.type="button";home.className="primary-button";home.textContent="ホームに戻る";home.onclick=()=>dialog.close();
+    dialog.addEventListener("close",()=>dialog.remove());
+    document.body.append(dialog);dialog.showModal();
+    const review=document.createElement("details"),reviewTitle=document.createElement("summary");reviewTitle.textContent="問題・解説を確認する";review.append(reviewTitle);
     for(const [i,q] of activeQuestions.entries()){
       const details=document.createElement("details"), summary=document.createElement("summary"), explanation=document.createElement("div");
       summary.textContent=(i+1)+"問目の模範解答";
       explanation.innerHTML=richHTML(q,q.text)+figureHTML(q)+"<p>正答　"+richHTML(q,q.choices[q.answer])+"</p>"+
         window.MathPracticeMath.explanation(q.explanation,q.mathFormat);
       details.append(summary,explanation);
-      dialog.append(details);
+      review.append(details);
     }
     const feedback=document.createElement("p");
     feedback.setAttribute("role","status");
     const retry=document.createElement("button");
     retry.type="button";retry.textContent="結果を再送";retry.hidden=true;
-    dialog.append(feedback,retry);
-    weeklyRankingButton(dialog,run.classId,run.day,()=>run.session===session && dialog.open);
+    dialog.append(feedback,retry,review,home);
+    const loadRank=async()=>{
+      if(run.session!==session||!dialog.open)return;
+      const area=dialog.querySelector("[data-ranking]");
+      try{
+        const snap=await weeklyBoard(run.classId).where("day","==",run.day).limit(100).get({source:"server"});
+        if(run.session!==session||!dialog.open)return;
+        const rows=snap.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>b.score-a.score||a.elapsedMs-b.elapsedMs||a.seat-b.seat);
+        let rank=0;rows.forEach((row,i)=>{if(!i||rows[i-1].score!==row.score||rows[i-1].elapsedMs!==row.elapsedMs)rank=i+1;row.rank=rank;});
+        const mine=rows.find(row=>row.id===run.progress.rankId);
+        dialog.querySelector("[data-rank]").textContent=mine?mine.rank+"位":"—";
+        dialog.querySelector("[data-participants]").textContent=rows.length+"人終了";
+        area.replaceChildren();const title=document.createElement("h3");title.textContent="TOP 10 RANKING";area.append(title);
+        const table=document.createElement("table");table.innerHTML="<thead><tr><th>順位</th><th>出席番号</th><th>正答数</th><th>タイム</th></tr></thead>";const tbody=document.createElement("tbody");
+        for(const row of rows.slice(0,10)){const tr=document.createElement("tr");if(row.id===run.progress.rankId)tr.className="weekly-rank-self";const sec=Math.floor(row.elapsedMs/1000);for(const value of [row.rank+"位",row.seat+"番"+(row.id===run.progress.rankId?"（あなた）":""),row.score+"問",Math.floor(sec/60)+":"+String(sec%60).padStart(2,"0")]){const td=document.createElement("td");td.textContent=value;tr.append(td);}tbody.append(tr);}table.append(tbody);area.append(table);
+      }catch{if(dialog.open){area.textContent="順位を取得できませんでした。";const again=document.createElement("button");again.type="button";again.textContent="順位を再取得";again.onclick=loadRank;area.append(again);}}
+    };
     const save=async()=>{
       if(run.session!==session){run.release();return;}
       retry.hidden=true;feedback.textContent="結果を保存中…";
@@ -1254,9 +1274,10 @@
         await batch.commit();
         feedback.textContent="結果を保存しました。";
         weeklyStatusFor(true);
+        await loadRank();
       } catch {
         const stored=(await run.ref.get({source:"server"}).catch(()=>null))?.data();
-        if(stored?.finishedAt && stored.score===score && stored.answered===n) feedback.textContent="結果を保存しました。";
+        if(stored?.finishedAt && stored.score===score && stored.answered===n) {feedback.textContent="結果を保存しました。";await loadRank();}
         else {feedback.textContent="結果を保存できませんでした。通信を確認してください。";retry.hidden=false;}
       } finally {run.release();}
     };
