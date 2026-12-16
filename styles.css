@@ -446,3 +446,19 @@ footer{font-size:12px;color:#8090a6;text-align:center;padding:18px 0}
 .weekly-monitor summary{font-weight:700;cursor:pointer}
 .weekly-monitor[open] summary{margin-bottom:12px}
 @media(max-width:480px){.weekly-builder .weekly-section{padding:12px}.weekly-builder .weekly-fields{grid-template-columns:minmax(0,1fr)}.weekly-builder .weekly-option{font-size:13px}}
+
+.weekly-finish{width:min(540px,94vw);max-height:90vh;overflow:auto;font-size:14px}
+.weekly-finish header{text-align:center;margin-bottom:18px}
+.weekly-finish header p{font-size:11px;font-weight:800;letter-spacing:.15em;color:var(--blue)}
+.weekly-finish header h2{font-size:clamp(19px,5vw,26px);font-weight:800}
+.weekly-finish-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.weekly-finish-stats>div{background:#f2f6fc;border-radius:12px;padding:14px 8px;text-align:center}
+.weekly-finish-stats small{display:block;color:var(--muted);font-size:12px}
+.weekly-finish-stats strong{display:block;color:var(--blue);font-size:clamp(24px,6vw,34px);font-weight:800}
+.weekly-finish h3{font-size:16px;margin:20px 0 10px}
+.weekly-finish table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.weekly-finish th,.weekly-finish td{text-align:center;padding:9px 4px;border-bottom:1px solid var(--line)}
+.weekly-finish th{font-size:11px;color:var(--muted)}
+.weekly-rank-self{background:#eaf1ff;color:var(--blue);font-weight:700}
+.weekly-finish>details{margin:12px 0;font-size:13px}
+.weekly-finish>button.primary-button{width:100%;min-height:44px;margin-top:12px}
