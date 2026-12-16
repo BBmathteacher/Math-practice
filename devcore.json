@@ -5,7 +5,7 @@
   "version": "2.2.0-rc（通信安定化・Weekly 複数配信）",
   "stage": "検証待ち",
   "publicUrl": "https://bbmathteacher.github.io/Math-practice/",
-  "updatedAt": "2026-12-16",
+  "updatedAt": "2026-12-17",
   "features": [
     {
       "id": "auth-roles",
@@ -446,6 +446,14 @@
       "verified": false,
       "released": false,
       "evidence": "未着手。手入力の教材形式（content）に下書きとして取り込む想定（docs/5min-review-studio.md）"
+    },
+    {
+      "id": "firebase-keyless-connection",
+      "title": "Firebase 鍵なし接続（データベースメタデータの読み取り）",
+      "implemented": true,
+      "verified": false,
+      "released": false,
+      "evidence": "手動起動専用 GitHub Actions。クラウド IAM 設定・実行前。文書アクセスなし。"
     }
   ],
   "tasks": [
@@ -586,6 +594,12 @@
       "title": "数学C ベクトル 1,368問（公開候補として確定）：非公開登録（BB QUANTUM releases/mathC-vector-A の手順1）→ 教員確認（50形式・159問）→ 管理者承認後に配信版（数学A・Ⅱを含む）の公開",
       "status": "検証待ち",
       "priority": "中"
+    },
+    {
+      "id": "firebase-keyless-live-check",
+      "title": "鍵なし接続の初回設定と接続確認",
+      "status": "検証待ち",
+      "priority": "高"
     }
   ],
   "bugs": [
