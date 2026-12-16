@@ -333,7 +333,7 @@
       "implemented": true,
       "verified": true,
       "released": false,
-      "evidence": "2026-12-15 エミュレータで差し替え・公開・教材切替・ロールバックを確認、ブラウザー15/15、node --test 69/69。本番は管理者承認待ち。docs/subject-replacement-2026-12-16.md 2026-12-15 数学Ⅱ追加（--append）と旧教材削除（prune-old-materials.cjs）をエミュレータで確認、ブラウザー15/15。本番は未実施。"
+      "evidence": "2026-12-15 エミュレータで差し替え・公開・教材切替・ロールバックを確認、ブラウザー15/15、node --test 69/69。本番は管理者承認待ち。docs/subject-replacement-2026…"
     },
     {
       "id": "classroom-ui-1216",
@@ -349,7 +349,7 @@
       "implemented": true,
       "verified": true,
       "released": true,
-      "evidence": "Rules 182/182（account-access.py）、役割行列（final-access.py）、40人試験（weekly-emulator.cjs）、ブラウザE2E 199/199。本番は Rules 適用・管理者の有効化待ち。GitHub Pages「pages build and deployment」成功（2026-12-16, dfdecf2、PR #26）。Rules 適用と管理者の有効化までは本番で利用不可"
+      "evidence": "Rules 182/182（account-access.py）、役割行列（final-access.py）、40人試験（weekly-emulator.cjs）、ブラウザE2E 199/199。本番は Rules 適用…"
     },
     {
       "id": "attendance-4digit",
@@ -373,7 +373,7 @@
       "implemented": true,
       "verified": true,
       "released": true,
-      "evidence": "tests/math-figure.test.cjs 4件、エミュレータ E2E 44/44（確定版パッケージ、2026-12-16、docs/e2e-mathC-vector/results.json）、管理スクリプト45/45。CI（PR #25）成功。docs/mathC-vector-integration.md。2026-12-16 管理者承認により main にマージ（GitHub Pages に反映。Rules・索引の変更なし）"
+      "evidence": "tests/math-figure.test.cjs 4件、エミュレータ E2E 44/44（確定版パッケージ、2026-12-16、docs/e2e-mathC-vector/results.json）、管理スクリプト…"
     },
     {
       "id": "publish-keeps-live-materials",
@@ -389,7 +389,7 @@
       "implemented": true,
       "verified": true,
       "released": false,
-      "evidence": "エミュレータ（PR #36 統合後）：ブラウザ 240/240、Rules 182/182、複数Weekly 23/23、管理スクリプト 61/61、単体95。Rules は本番に 25e8f93 版を公開済み、アプリ未反映（統合版 Rules の1回公開とマージ待ち）"
+      "evidence": "エミュレータ（#36統合後）：ブラウザ240・Rules182・複数Weekly23・管理61・単体95。本番 Rules は 25e8f93 版、アプリ未反映"
     },
     {
       "id": "publish-resume",
@@ -405,7 +405,7 @@
       "implemented": true,
       "verified": true,
       "released": false,
-      "evidence": "エミュレータ（PR #36 統合後）：ブラウザ 240/240、Rules 182/182、複数Weekly 23/23、管理スクリプト 61/61、単体95。Rules は本番に 25e8f93 版を公開済み、アプリ未反映（統合版 Rules の1回公開とマージ待ち）"
+      "evidence": "net-stability と同じ"
     },
     {
       "id": "weekly-ranking-v2",
@@ -413,7 +413,7 @@
       "implemented": true,
       "verified": true,
       "released": false,
-      "evidence": "エミュレータ（PR #36 統合後）：ブラウザ 240/240、Rules 182/182、複数Weekly 23/23、管理スクリプト 61/61、単体95。Rules は本番に 25e8f93 版を公開済み、アプリ未反映（統合版 Rules の1回公開とマージ待ち）"
+      "evidence": "net-stability と同じ"
     },
     {
       "id": "weekly-wrong-retry",
@@ -421,7 +421,7 @@
       "implemented": true,
       "verified": true,
       "released": false,
-      "evidence": "エミュレータ（PR #36 統合後）：ブラウザ 240/240、Rules 182/182、複数Weekly 23/23、管理スクリプト 61/61、単体95。Rules は本番に 25e8f93 版を公開済み、アプリ未反映（統合版 Rules の1回公開とマージ待ち）"
+      "evidence": "net-stability と同じ"
     },
     {
       "id": "review-studio-authoring",
@@ -610,7 +610,7 @@
     "passed": 762,
     "failed": 0,
     "skipped": 0,
-    "source": "PR #31＋#36 統合後（エミュレータ）：単体95（node --test）＋learning-migration、Rules 182（account-access）＋役割行列26（final-access）＋5min Review 83（review-access）、ブラウザ240（accounts-browser）＋5min Review 52、管理スクリプト61、複数Weekly 23"
+    "source": "#31＋#36統合後（エミュレータ）：単体95＋migration、Rules 182＋役割26＋5min 83、ブラウザ240＋5min 52、管理61、複数Weekly23"
   },
   "deploy": {
     "status": "success",
