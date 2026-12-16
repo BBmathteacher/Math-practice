@@ -91,3 +91,24 @@ test("device copies are per teacher and class, hold counts only, and are cleared
   records.clearAll(store);
   assert.equal(records.load("t1", "c1", store), null);
 });
+
+test("analysis groups answers by day and unit without question text", () => {
+  const docs = {
+    a: records.compact({uid: "s1", date: "2026-12-15", v: 2, createdAt: ts(1), answers: [
+      {subject: "数学Ⅱ", subunit: "整式の除法", correct: true}, {subject: "数学Ⅱ", subunit: "整式の除法", correct: false},
+      {subject: "数学A", subunit: "順列", correct: false}]}),
+    b: records.compact({uid: "s2", date: "2026-12-16", subject: "数学A", subunit: "順列", correct: false, createdAt: ts(2)}),
+    c: records.compact({uid: "s2", date: "2026-12-10", subject: "数学A", subunit: "順列", correct: true, createdAt: ts(3)})
+  };
+  const cache = {docs, from: "2026-12-01"};
+  const a = records.analyze(cache, "2026-12-14", "2026-12-16");
+  assert.equal(a.people, 2);
+  assert.deepEqual([...a.days.keys()].sort(), ["2026-12-15", "2026-12-16"]);
+  assert.equal(a.units.get("数学A｜順列").n, 2);
+  assert.equal(a.units.get("数学A｜順列").ok, 0);
+  assert.equal(a.units.get("数学Ⅱ｜整式の除法").byUid.get("s1").ok, 1);
+  const weak = records.weakUnits(a.units, 1);
+  assert.equal(weak[0].label, "数学A｜順列");
+  assert.equal(records.analyze(cache, "2026-12-01", "2026-12-31", "s2").units.get("数学A｜順列").n, 2);
+  assert.ok(!JSON.stringify(docs).includes("text"));
+});

@@ -553,13 +553,6 @@
       button.disabled = false;
     }
   };
-  $("teacher-accounts")?.addEventListener("click", () => {
-    if (!["teacher","admin"].includes(cloudRole) || !cloudReady) return;
-    document.getElementById("account-panel")?.scrollIntoView({block:"start"});
-  });
-  $("teacher-management-legacy")?.addEventListener("click", () => {
-    if (["teacher","admin"].includes(cloudRole) && cloudReady) show("teacher-view");
-  });
   $("load-staff-questions")?.addEventListener("click", async event => {
     const button = event.currentTarget;
     button.disabled = true;
@@ -716,7 +709,7 @@
     }catch(e){alert("登録中断: "+e.message+"（今回登録済み "+saved+"問）");await loadStaffQuestions();}
     finally{picker.value="";importButton.disabled=false;importButton.textContent="問題データ一括登録（JSON）";}
   };
-  const curriculum={"数学Ⅰ":["数と式","集合と命題","二次関数","図形と計量","データの分析"],"数学Ⅱ":["式と証明","複素数と方程式","図形と方程式","三角関数","指数関数・対数関数","微分法と積分法"],"数学Ⅲ":["極限","微分法","積分法"],"数学A":["場合の数と確率","図形の性質","数学と人間の活動"],"数学B":["数列","統計的な推測","数学と社会生活"],"数学C":["ベクトル","平面上の曲線と複素数平面","数学的な表現の工夫"]};
+  const curriculum={"数学Ⅰ":["数と式","集合と命題","二次関数","図形と計量","データの分析"],"数学Ⅱ":["式と証明","複素数と方程式","図形と方程式","三角関数","指数関数・対数関数","微分法と積分法"],"数学Ⅲ":["極限","微分法","積分法"],"数学A":["場合の数","確率","図形の性質","数学と人間の活動"],"数学B":["数列","統計的な推測","数学と社会生活"],"数学C":["ベクトル","平面上の曲線と複素数平面","数学的な表現の工夫"]};
   // Units are listed in lesson (textbook) order, not in the catalog's character order. Unknown units follow.
   const lessonOrder=["集合の要素の個数","場合の数","順列","組合せ","事象と確率","確率の基本性質","独立な試行と確率","条件付き確率","期待値",
     "3次式の展開と因数分解","二項定理","整式の除法","分数式","恒等式","等式の証明","不等式の証明","相加平均と相乗平均",
@@ -989,12 +982,15 @@
   show=function(view){if(view!=="practice-view"&&dailyTimer)stopDaily();show06(view);};
   const testPanel=document.createElement("div");testPanel.className="panel";testPanel.style.padding="16px";dailyPanel.after(testPanel);
   const settingsGrid=document.createElement("div");settingsGrid.className="admin-settings-grid";bulk.before(settingsGrid);
-  for(const [panel,title,desc] of [[bulk,"単元の一括公開管理","公開範囲を選択"],[dailyPanel,"5min Review","授業前の復習を配信"],[testPanel,"単元確認テスト","出題範囲と問題数を設定"]]){
+  for(const [panel,title,desc] of [[bulk,"単元の一括公開・非公開","科目・章・単元を選んで公開範囲を変更"]]){
+  // Lesson delivery (5min Review, unit test) belongs to the teacher home, not to the material list.
+  dailyPanel.id="daily-panel";testPanel.id="unit-test-panel";
+  for(const [panel,title] of [[dailyPanel,"5min Review（授業前の復習）"],[testPanel,"単元確認テスト"]]){const wrap=document.createElement("details");wrap.className="admin-setting-card delivery-card";wrap.open=panel===dailyPanel;const head=document.createElement("summary");head.innerHTML="<strong>"+title+"</strong>";wrap.append(head,panel);panel.classList.add("admin-setting-body");$("teacher-delivery-host")?.append(wrap);}
     const wrap=document.createElement("details");wrap.className="admin-setting-card";const head=document.createElement("summary");head.innerHTML="<strong>"+title+"</strong><small>"+desc+"</small>";wrap.append(head,panel);settingsGrid.append(wrap);panel.classList.add("admin-setting-body");
   }
   // Teacher home: the 5min Review card opens the range settings (material, units, number of questions).
   const dailyCard=[...document.querySelectorAll("#teacher-home-view .material-card")].find(c=>c.querySelector("h3")?.textContent==="5min Review"),dailyOpen=dailyCard?.querySelector("button");
-  if(dailyOpen){dailyOpen.disabled=false;dailyOpen.textContent="出題範囲を設定";dailyOpen.className="primary-button";dailyOpen.onclick=()=>{if(!["teacher","admin"].includes(cloudRole)||!cloudReady)return;show("teacher-view");document.querySelector('[data-tab="materials"]')?.click();const wrap=dailyPanel.closest("details");if(wrap){wrap.open=true;wrap.scrollIntoView({block:"start"});}};}
+  if(dailyOpen){dailyOpen.disabled=false;dailyOpen.onclick=()=>{if(!["teacher","admin"].includes(cloudRole)||!cloudReady)return;window.MathPracticeDashboard?.open("delivery");};}
 
   const shuffle07=qs=>{const a=qs.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
   function testSettings(){
@@ -1257,6 +1253,7 @@
         batch.set(weeklyBoard(run.classId).doc(run.progress.rankId),{day:run.day,seat:run.seat,score,elapsedMs});
         await batch.commit();
         feedback.textContent="結果を保存しました。";
+        weeklyStatusFor(true);
       } catch {
         const stored=(await run.ref.get({source:"server"}).catch(()=>null))?.data();
         if(stored?.finishedAt && stored.score===score && stored.answered===n) feedback.textContent="結果を保存しました。";
@@ -1281,8 +1278,10 @@
       if(!teacher) {await openWeeklyStudent(body,live);return;}
       const [pool,classes]=await Promise.all([weeklyPool(),weeklyClasses()]);
       if(live()) configureWeekly(body,pool,classes,live);
-    } catch {
-      if(live()) body.textContent="Weeklyを読み込めません。接続と利用権限を確認してください。";
+    } catch(error) {
+      if(live()) body.textContent=error?.code==="permission-denied"
+        ? "Weekly Challenge は現在利用できません（管理者がシステム設定で有効にすると使えます）。"
+        : "Weeklyを読み込めません。接続と利用権限を確認してください。";
     }
   }
 
@@ -1312,6 +1311,35 @@
     options(subject,[...new Set(keys.map(k=>k.parts[0]))].map(v=>[v,v]));
     if([...subject.options].some(o=>o.value==="数学Ⅱ")) subject.value="数学Ⅱ";
     options(find("class"),classes.map(c=>[c.id,c.name]));
+    const preferredClass=window.MathPracticeStaff?.classId?.();
+    if(classes.some(c=>c.id===preferredClass)) find("class").value=preferredClass;
+    // The delivery now running for the selected group, with a button to end it (results are kept).
+    const current=document.createElement("div");current.className="weekly-current";find("ranges").before(current);
+    let currentToken=0;
+    async function showCurrent(){
+      const token=++currentToken, classId=find("class").value;
+      current.textContent="";
+      if(!classId) return;
+      try {
+        const snap=await weeklyEvent(classId).get({source:"server"});
+        if(!live()||token!==currentToken) return;
+        const ev=snap.data();
+        if(!ev){current.textContent="この授業集団への配信：なし";return;}
+        const fmt=t=>new Date(t.toMillis()).toLocaleString("ja-JP",{timeZone:"Asia/Tokyo",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"});
+        const now=Date.now(), state=now<ev.from.toMillis()?"開始前":now<ev.until.toMillis()?"配信中":"終了";
+        const info=document.createElement("p");
+        info.innerHTML="<strong>現在の配信（"+state+"）</strong> "+ev.n+"問・"+ev.min+"分・回答ロック"+ev.lock+"秒・"+escapeHTML(fmt(ev.from))+"〜"+escapeHTML(fmt(ev.until));
+        const end=document.createElement("button");end.type="button";end.className="secondary-button compact";end.textContent="配信を終了する";
+        end.onclick=async()=>{
+          if(!confirm("この授業集団への Weekly Challenge の配信を終了します（受験済みの結果は残ります）。よろしいですか？")) return;
+          end.disabled=true;
+          try {await weeklyEvent(classId).delete();if(live()) {status.textContent="配信を終了しました。";showCurrent();}}
+          catch {if(live()) {status.textContent="配信を終了できません（Rules 更新前の可能性があります）。";end.disabled=false;}}
+        };
+        current.append(info,end);
+      } catch {if(live()&&token===currentToken) current.textContent="現在の配信を確認できません。";}
+    }
+    find("class").addEventListener("change",showCurrent);showCurrent();
     find("start").value=find("end").value=weekly.dateKey();
     subject.onchange=updateChapters;chapter.onchange=updateUnits;updateChapters();
     const selected=()=>pool.filter(q=>ranges.has(weekly.scope(q)));
@@ -1340,10 +1368,11 @@
         find("results").replaceChildren(...completed.map((entry,i)=>{
           if(i===0 || completed[i-1].score!==entry.score || completed[i-1].elapsed!==entry.elapsed) rank=i+1;
           const row=document.createElement("li");
-          row.textContent=rank+"位 · "+entry.seat+"番 · "+entry.score+"問正解";
+          const who=window.MathPracticeStaff?.nameOf?.(entry.uid);
+          row.textContent=rank+"位 · "+entry.seat+"番"+(who?" "+who:"")+" · "+entry.score+"/"+entry.n+"問正解 · "+Math.round((entry.elapsedMs||0)/1000)+"秒";
           return row;
         }));
-        status.textContent=rows.length+"人が参加 · "+completed.length+"人が終了";
+        status.textContent=rows.length+"人が参加 · "+completed.length+"人が終了 · 受験中 "+(rows.length-completed.length)+"人";
       } catch {if(live()) status.textContent="参加状況を取得できません。";}
     };
     find("preview").onclick=async()=>{
@@ -1376,7 +1405,7 @@
         publish.onclick=async()=>{
           if(!live()) return;
           publish.disabled=true;
-          try {await weeklyEvent(cls.id).set(settings);if(live()) status.textContent="正式クラスに配信しました。";}
+          try {await weeklyEvent(cls.id).set(settings);if(live()) {status.textContent="正式クラスに配信しました。";showCurrent();}}
           catch {if(live()) {status.textContent="配信できません。クラスと権限を確認してください。";publish.disabled=false;}}
         };
         output.append(heading,list,publish);
@@ -1386,8 +1415,26 @@
     };
     showRanges();
   }
-  const weeklyAvailable=["localhost","127.0.0.1","[::1]"].includes(location.hostname) &&
-    new URLSearchParams(location.search).get("emulator")==="1";
+  // Weekly is offered everywhere; whether it may be used is decided by the Rules (mpSettings/weeklyRelease).
+  const weeklyAvailable=true;
+  let weeklyState=null, weeklyStateKey="";
+  // Student home: 未受験 / 受験中 / 受験済み / 配信なし for today's Weekly (two reads, once a day per session).
+  async function weeklyStatusFor(force){
+    const classId=window.mathPracticeProfile?.classId, uid=cloudUser?.uid;
+    if(preview||cloudRole!=="student"||!classId||!uid) return null;
+    const day=weekly.day(), key=uid+":"+classId+":"+day;
+    if(!force&&weeklyStateKey===key&&weeklyState) return weeklyState;
+    weeklyStateKey=key;weeklyState={state:"確認中"};
+    try {
+      const [ev,claim]=await Promise.all([weeklyEvent(classId).get(),cloud().collection("mpWeeklyDaily").doc(day+"_"+uid).get()]);
+      const e=ev.data(), c=claim.data(), now=Date.now();
+      weeklyState=c?.finishedAt?{state:"受験済み",score:c.score,n:c.answered}:c?{state:"受験中"}
+        :e&&now>=e.from.toMillis()&&now<e.until.toMillis()?{state:"未受験",n:e.n,min:e.min}:{state:"配信なし"};
+    } catch(error) {weeklyState={state:error?.code==="permission-denied"?"準備中":"未確認"};}
+    window.dispatchEvent(new Event("mathpractice-weekly-status"));
+    return weeklyState;
+  }
+  window.MathPracticeWeeklyStatus={get:()=>weeklyState,refresh:weeklyStatusFor};
   document.querySelectorAll(".material-card").forEach(card=>{
     if(card.querySelector("h3")?.textContent!=="ウィークリーチャレンジ") return;
     if(!weeklyAvailable) return;
@@ -1396,7 +1443,7 @@
     const button=card.querySelector("button");
     if(!button) return;
     button.disabled=false;
-    button.textContent=card.closest("#student-view")?"参加する":"作成・配信・参加状況";
+    button.textContent=card.closest("#student-view")?"参加する":"配信・結果";
     button.onclick=weeklyOpen;
   });
   save();
@@ -1415,10 +1462,18 @@ function renderWeakOverview(){
  if(!seen.size){const p=document.createElement("p");p.textContent="現在、苦手演習の対象はありません。";weakOverview.append(p);}
 }
 const rsWeakOverview=renderStudent;
+// Read-only view for the dashboards (dashboard.js): figures only, no writes.
+window.MathPracticeApp={
+  dailyCount:()=>cloudReady&&["teacher","admin"].includes(cloudRole)?data.materials.filter(m=>m.published&&m.dailyChallenge?.enabled).length:null,
+  ownHistory:()=>data.history.filter(h=>h.uid===cloudUser?.uid),
+  dailyOptions:()=>cloudRole==="student"?dailyOptions().map(x=>({title:x.m.title,count:Math.min(x.qs.length,x.m.dailyChallenge?.count||5),done:data.history.some(h=>h.uid===cloudUser?.uid&&h.date===today()&&h.practiceMode==="daily5"&&h.materialId===x.m.id)})):[],
+  today
+};
 renderStudent=function(){
   rsWeakOverview();
   if (cloudRole !== "student") return;
   renderWeakOverview();
+  window.MathPracticeDashboard?.renderStudentHome();
   const visible = data.materials.filter(m=>m.published);
   const historyMaterials = new Set(data.history.filter(h=>h.uid===cloudUser?.uid).map(h=>h.materialId || null));
   const historyScope = visible.filter(m=>historyMaterials.has(m.id) || historyMaterials.has(null));

@@ -1,6 +1,21 @@
 # HANDOVER — Math Practice
 
-最終更新：2026-12-16　担当：Claude（数学C ベクトル開発。アプリの版は 2.0.0-rc のまま）
+最終更新：2026-12-16　担当：Claude（授業運用向け改修。版 2.1.0-rc）
+
+## 12月16日 授業運用向け改修（ブランチ claude/classroom-ready-2026-12-16、基点 chatgpt/weekly-teacher-vnext ⊃ claude/release-2026-12-16）
+- 詳細・管理者手順：docs/classroom-release-2026-12-16.md
+- 教員ホーム（主要指標・授業集団カード・操作4区分・作業エリア）、名簿の表形式、学習状況・分析、管理者タブ整理、生徒ホーム、Weekly 本番対応（管理者の有効化スイッチ・配信終了）、出席番号4桁、Googleログイン案内。
+- 新ファイル dashboard.js（画面配置のみ、Firestore を読まない）。staff の処理は account-admin.js に集約（MathPracticeStaff）。class-records.js は端末保存を v2（単元別の件数を追加）に更新し、初回だけ全件を読み直す。
+- 本番反映に必要な管理者操作：① Rules 適用（firestore:rules のみ、索引追加なし）② PR マージ ③ システム設定で Weekly を有効化。数学Ⅱの公開処理とは競合しない。
+- 未確定：出席番号4桁の様式、一般教員による授業集団作成（権限拡大のため未実施）、missing initial state の根本対策（同一ドメイン認証が必要）。
+
+## 12月16日 授業向け：数学A新教材への差し替え
+- 現在地：差し替え手順（scripts/replace-subject-release.cjs）と数学Aの章分け（場合の数・確率）を実装。エミュレータで公開・切替・ロールバック、ブラウザー15/15を確認。本番は未反映。
+- 次の作業：管理者が Cloud Shell で予行 → 承認（--apply）→ 本番の表示確認。その後このブランチを main にマージ（アプリの章分け）。手順は docs/subject-replacement-2026-12-16.md。
+- 注意：数学Ⅱは公開中の版をそのまま引き継ぐ。旧数学Aの単元ファイル・学習記録は削除しない。
+- 追加（2026-12-15）：数学Ⅱへの類題追加（`--dump-subject`・`--append`）と旧教材の削除（scripts/prune-old-materials.cjs、予行・件数確認・バックアップ・復元つき）。
+  順序：数学A差し替え公開 → 数学Ⅱ追加公開 → 本番で出題・採点・解説表示を確認 → 旧教材削除（数学A、必要なら数学Ⅱ）。いずれも管理者の承認が必要。学習記録・利用者・クラスは削除対象外。
+（以下、数学C ベクトル開発の記録：2026-12-16）
 
 ## 12月16日 数学C「ベクトル」の受け入れ（claude/mathC-vector-figures）
 - texlite1 にベクトル記法、問題に検査済み SVG の図（math-figure.js）。取込・配信版作成・端末読込で検査し、`<img>` の data URL で表示。

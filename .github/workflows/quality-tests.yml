@@ -12,7 +12,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - run: for f in app.js firebase-auth.js firebase-target.js account-admin.js history-cache.js question-source.js attempt-outbox.js class-records.js learning-monthly.js question-bank-build.cjs question-bank-verify.cjs question-bank-audit.cjs scripts/publish-bank.cjs scripts/trial-bank-reconcile.cjs; do node --check "$f"; done
+      - run: for f in app.js dashboard.js firebase-auth.js firebase-target.js account-admin.js history-cache.js question-source.js attempt-outbox.js class-records.js learning-monthly.js question-bank-build.cjs question-bank-verify.cjs question-bank-audit.cjs scripts/publish-bank.cjs scripts/replace-subject-release.cjs scripts/prune-old-materials.cjs scripts/trial-bank-reconcile.cjs; do node --check "$f"; done
       - name: No question bodies in the public repository
         run: node tests/public-repo-guard.cjs
       - run: node --test tests/unit.test.js tests/question-bank.test.cjs tests/question-catalog.test.cjs tests/firebase-target.test.cjs tests/history-cache.test.cjs tests/question-release.test.cjs tests/question-source.test.cjs tests/attempt-outbox.test.cjs tests/class-records.test.cjs tests/learning-monthly.test.cjs tests/trial-bank-reconcile.test.cjs tests/import-transaction.test.cjs tests/review-preview.test.cjs tests/review-grading.test.cjs
@@ -49,6 +49,8 @@ jobs:
           java-version: "21"
       - name: Install test tools outside the repository
         run: |
+          # The runner's Microsoft apt source can fail to verify; it is not needed for the browser.
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
           npm install --prefix "$RUNNER_TEMP/tools" --no-audit --no-fund firebase-tools@15.39.0 firebase-admin@13 playwright@1.63.0 firebase@10.14.1
           "$RUNNER_TEMP/tools/node_modules/.bin/playwright" install --with-deps chromium
       - name: Administrator, legacy clean-up and question release scripts (emulator)

@@ -67,13 +67,51 @@
       "auth/weak-password": "パスワードは6文字以上にしてください。",
       "auth/invalid-email": "メールアドレスの形式を確認してください。",
       "auth/too-many-requests": "試行回数が多すぎます。少し時間をおいてください。",
-      "permission-denied": "Firestoreのアクセス権限がありません。管理者によるルール設定が必要です。"
+      "permission-denied": "Firestoreのアクセス権限がありません。管理者によるルール設定が必要です。",
+      "auth/popup-blocked": "ログイン用の小さな画面（ポップアップ）が開けませんでした。もう一度「Googleでログイン」を押してください。続く場合はブラウザのポップアップ許可を確認してください。",
+      "auth/popup-closed-by-user": "ログイン画面が閉じられました。ログイン画面に「missing initial state」と表示された場合は、下の案内に従って通常のブラウザで開き直してください。",
+      "auth/cancelled-popup-request": "ログインを処理中です。少し待ってからもう一度押してください。",
+      "auth/network-request-failed": "通信できませんでした。接続を確認してもう一度お試しください。",
+      "auth/web-storage-unsupported": "このブラウザの設定ではログイン情報を保存できません。通常のブラウザ（Chrome・Safari・Edge）で開いてください。",
+      "auth/operation-not-supported-in-this-environment": "このアプリ内ブラウザではGoogleログインを使えません。通常のブラウザで開いてください。",
+      "auth/unauthorized-domain": "このアドレスからはログインできません。管理者に連絡してください。"
     };
-    errorBox.textContent = messages[error.code] || ("認証エラー：" + (error.message || error.code || "不明なエラー"));
+    const text = messages[error.code] || ("認証エラー：" + (error.message || error.code || "不明なエラー"));
+    errorBox.textContent = text;
     errorBox.classList.remove("hidden", "is-waiting");
+    // Storage-partitioned or embedded browsers lose the sign-in state ("missing initial state").
+    if (/initial state|popup-closed|web-storage|not-supported|popup-blocked/i.test(String(error.code) + String(error.message))) showBrowserHelp();
+  }
+  // In-app browsers (LINE, Instagram, Facebook, Google app, Classroom/Teams webviews) keep the sign-in
+  // page and this app in separate storage, which ends Google sign-in with "missing initial state".
+  const ua = navigator.userAgent || "";
+  const embedded = /Line\/|FBAN|FBAV|Instagram|GSA\/|; wv\)|MicroMessenger|Teams\//i.test(ua);
+  const browserHelp = document.createElement("div");
+  browserHelp.className = "auth-help";
+  browserHelp.hidden = true;
+  function showBrowserHelp() {
+    const copy = document.createElement("button");
+    copy.type = "button"; copy.className = "secondary-button compact"; copy.textContent = "このページのアドレスをコピー";
+    copy.onclick = async () => {
+      const url = location.origin + location.pathname + location.search;
+      try { await navigator.clipboard.writeText(url); copy.textContent = "コピーしました"; } catch { prompt("このアドレスをブラウザに貼り付けてください", url); }
+    };
+    const tips = document.createElement("ul");
+    for (const line of [
+      "Chrome・Safari・Edge など通常のブラウザでこのページを開いてください（アプリ内ブラウザでは失敗することがあります）。",
+      "シークレット（プライベート）ウィンドウではなく通常のウィンドウで開いてください。",
+      "ログイン用の画面は閉じずに、Googleアカウントの選択まで同じ画面で進めてください。",
+      "学校の端末の設定を変更する必要はありません。続く場合は担当の先生に端末名を伝えてください。"]) {
+      const li = document.createElement("li"); li.textContent = line; tips.append(li);
+    }
+    const title = document.createElement("strong");
+    title.textContent = "ログインできないとき";
+    browserHelp.replaceChildren(title, tips, copy);
+    browserHelp.hidden = false;
   }
   const googleButton=document.createElement("button");
   googleButton.type="button";googleButton.textContent="Googleでログイン";googleButton.hidden=true;submit.after(googleButton);
+  googleButton.after(browserHelp);
   let passwordAllowed = false;
   function openAuth(role) {
     googleButton.hidden=false;
@@ -84,6 +122,8 @@
     form.reset();
     errorBox.textContent = "";
     errorBox.classList.add("hidden");
+    browserHelp.hidden = true;
+    if (embedded) showBrowserHelp();
     document.getElementById("auth-role").textContent = role === "admin" ? "管理者ログイン" : role === "teacher" ? "教員ログイン" : "生徒ログイン";
     document.getElementById("auth-signup").classList.toggle("hidden", role !== "student" || !passwordAllowed);
     for (const input of form.querySelectorAll("input")) input.required = passwordAllowed;
@@ -204,7 +244,12 @@
     if(!auth||!db)return;
     googleButton.disabled=submit.disabled=true;
     try{
-      const credential=await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());
+      // Popup sign-in (not redirect): the redirect flow keeps its state in sessionStorage of the sign-in
+      // domain, which partitioned or embedded browsers lose ("missing initial state").
+      await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(()=>{});
+      const provider=new firebase.auth.GoogleAuthProvider();
+      provider.setCustomParameters({prompt:"select_account"});
+      const credential=await auth.signInWithPopup(provider);
       currentUser=credential.user;
       await verifyRoleAndEnter(requestedRole);
     }catch(e){showError(e);}finally{googleButton.disabled=submit.disabled=false;}

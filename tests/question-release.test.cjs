@@ -141,3 +141,81 @@ test("the unit-bank path refuses count mismatches, damage, duplicates, originals
   assert.throws(() => fromUnitBank(original, { expect: 4, release: "r1" }), /Ineligible/);
   assert.throws(() => fromUnitBank({ manifest: { schemaVersion: 2, count: 0, units: [] }, files: {} }, { expect: 1, release: "r1" }), /differs/);
 });
+
+test("replacing one subject keeps the other subjects' unit files byte for byte and drops the old subject", async () => {
+  const { replaceSubject } = require("../scripts/replace-subject-release.cjs");
+  const { rows } = inventory([["数学Ⅱ", "m2-ch1", "式と証明", "式と計算", "整式の除法", 6],
+    ["数学A", "old-a", "場合の数と確率", "場合の数", "順列", 5]]);
+  const variants = rows.filter(q => q.kind === "類題");
+  const live = fromUnitBank(quantumUnitBank(variants), { expect: variants.length, release: "live-1" });
+  const m2Before = Object.entries(live.files).filter(([n, b]) => !n.startsWith("index/") && n !== "manifest.json" && b.includes("数学Ⅱ"));
+  const fresh = inventory([["数学A", "mA-v2-baai", "場合の数", "場合の数", "順列", 4],
+    ["数学A", "mA-v2-kakuritsu", "確率", "確率", "条件付き確率", 3]]).rows
+    .filter(q => q.kind === "類題").map(q => ({ ...q, id: "new-" + q.id, text: "新 " + q.text }));
+  const out = replaceSubject(live.files, quantumUnitBank(fresh), { subject: "数学A", expect: fresh.length, release: "live-2" });
+  const m2Count = variants.filter(q => q.subject === "数学Ⅱ").length;
+  assert.equal(out.report.released, m2Count + fresh.length);
+  assert.equal(out.report.removed, variants.length - m2Count);
+  assert.deepEqual(out.report.kept, { "数学Ⅱ": m2Count });
+  assert.deepEqual(out.report.newMaterials.sort(), ["mA-v2-baai", "mA-v2-kakuritsu"]);
+  for (const [name, body] of m2Before) assert.equal(out.files[name], body); // same file → nothing rewritten
+  const checked = await verify(out.files, { expect: out.report.released });
+  assert.equal(checked.ok, true, JSON.stringify(checked.problems));
+  assert.equal(checked.subjects["数学A"].questions, fresh.length);
+  assert.ok(!Object.values(out.files).some(b => b.includes("old-a")), "old 数学A units are not in the new release");
+  const clash = fresh.map(q => ({ ...q, id: variants.find(v => v.subject === "数学Ⅱ").id }));
+  assert.throws(() => replaceSubject(live.files, quantumUnitBank(clash.slice(0, 1)), { subject: "数学A", expect: 1, release: "x" }), /already used/);
+  const wrongSubject = fresh.map(q => ({ ...q, subject: "数学Ⅰ" }));
+  assert.throws(() => replaceSubject(live.files, quantumUnitBank(wrongSubject), { subject: "数学A", expect: fresh.length, release: "x" }), /another subject/);
+});
+
+test("adding to one subject keeps every live question, merges units by key and leaves other subjects untouched", async () => {
+  const { appendSubject } = require("../scripts/replace-subject-release.cjs");
+  const { rows } = inventory([["数学Ⅱ", "m2-ch1", "式と証明", "式と計算", "整式の除法", 6],
+    ["数学A", "mA-v2-baai", "場合の数", "場合の数", "順列", 5]]);
+  const variants = rows.filter(q => q.kind === "類題");
+  const live = fromUnitBank(quantumUnitBank(variants), { expect: variants.length, release: "live-1" });
+  const aBefore = Object.entries(live.files).filter(([n, b]) => !n.startsWith("index/") && n !== "manifest.json" && b.includes("数学A"));
+  const m2Live = variants.filter(q => q.subject === "数学Ⅱ");
+  const extra = inventory([["数学Ⅱ", "m2-ch1", "式と証明", "式と計算", "整式の除法", 3],
+    ["数学Ⅱ", "m2-ch1", "式と証明", "式と計算", "分数式", 2]]).rows
+    .filter(q => q.kind === "類題").map(q => ({ ...q, id: "add-" + q.id, text: "追加 " + q.text }));
+  const out = appendSubject(live.files, quantumUnitBank(extra), { subject: "数学Ⅱ", expect: extra.length, release: "live-2" });
+  assert.equal(out.report.released, variants.length + extra.length);
+  assert.equal(out.report.subjectCount, m2Live.length + extra.length);
+  assert.equal(out.report.removed, 0);
+  assert.deepEqual(out.report.newMaterials, []);
+  for (const [name, body] of aBefore) assert.equal(out.files[name], body);
+  const checked = await verify(out.files, { expect: out.report.released });
+  assert.equal(checked.ok, true, JSON.stringify(checked.problems));
+  assert.equal(checked.subjects["数学Ⅱ"].questions, m2Live.length + extra.length);
+  const all = Object.entries(out.files).filter(([n]) => !n.startsWith("index/") && n !== "manifest.json").flatMap(([, b]) => JSON.parse(b));
+  for (const q of m2Live) assert.ok(all.some(x => x.id === q.id && x.text === q.text), "live question kept: " + q.id);
+  const clash = extra.map(q => ({ ...q, id: m2Live[0].id }));
+  assert.throws(() => appendSubject(live.files, quantumUnitBank(clash.slice(0, 1)), { subject: "数学Ⅱ", expect: 1, release: "x" }));
+  assert.throws(() => appendSubject(live.files, quantumUnitBank(extra.map(q => ({ ...q, subject: "数学A" }))), { subject: "数学Ⅱ", expect: extra.length, release: "x" }), /another subject/);
+});
+
+test("pruning old material removes only documents the live release does not use, never other subjects' materials", () => {
+  const { plan } = require("../scripts/prune-old-materials.cjs");
+  const { rows } = inventory([["数学Ⅱ", "m2-ch1", "式と証明", "式と計算", "整式の除法", 3],
+    ["数学A", "mA-v2-baai", "場合の数", "場合の数", "順列", 2]]);
+  const live = fromUnitBank(quantumUnitBank(rows.filter(q => q.kind === "類題")), { expect: 5, release: "live-2" });
+  const used = Object.keys(live.files).filter(n => /^[a-f0-9]{64}\.json$/.test(n)).map(n => n.slice(0, 64));
+  const pages = Object.keys(live.files).filter(n => n.startsWith("index/")).map(n => n.slice(6, 70));
+  const old = "f".repeat(64);
+  const out = plan({ liveFiles: live.files, liveRelease: "live-2", subject: "数学A", orphans: true, released: ["old-a", "m2-old"], stored: {
+    units: [...used, old], pages: [...pages, "e".repeat(64)], releases: ["live-1", "live-2"],
+    materials: [{ id: "mA-v2-baai", subject: "数学A", published: true }, { id: "old-a", subject: "数学A", published: false },
+      { id: "m2-old", subject: "数学Ⅱ", published: false }, { id: "draft-a", subject: "数学A", published: true },
+      { id: "teacher-draft", subject: "数学A", published: false }],
+    questions: [{ id: "q1", materialId: "old-a", subject: "数学A" }, { id: "q2", materialId: "gone", subject: "数学A" },
+      { id: "q3", materialId: "m2-old", subject: "数学Ⅱ" }, { id: "q4", materialId: "draft-a", subject: "数学A" },
+      { id: "q5", materialId: "teacher-draft", subject: "数学A" }] } });
+  assert.deepEqual(out.mpUnits, [old]);
+  assert.deepEqual(out.mpCatalogPages, ["e".repeat(64)]);
+  assert.deepEqual(out.mpReleases, ["live-1"]);
+  assert.deepEqual(out.mathPracticeMaterials, ["old-a"]);
+  assert.deepEqual(out.mathPracticeQuestions, ["q1", "q2"]);
+  assert.deepEqual(out.keptDrafts, ["teacher-draft"]);
+});

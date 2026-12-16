@@ -35,7 +35,8 @@ service cloud.firestore {
     function visible() { return student() && resource.data.published == true; }
     function fresh() { return request.resource.data.createdAt == request.time; }
     function nonempty(s, limit) { return s is string && s.size() > 0 && s.size() <= limit; }
-    function validNumber(n) { return n is int && n >= 1 && n <= 99; }
+    // Attendance numbers: 1-99 (existing accounts) or a 4-digit grade/class/number such as 2301.
+    function validNumber(n) { return n is int && n >= 1 && n <= 9999; }
     function rosterKey(classId, number) { return classId + '_' + string(number); }
     function activeClass(classId) { return get(classPath(classId)).data.get('active', false) == true; }
     // After this request the seat (classId, number) belongs to uid.
@@ -49,6 +50,16 @@ service cloud.firestore {
       allow create, update: if admin()
         && request.resource.data.keys().hasOnly(['paused', 'updatedAt', 'updatedBy'])
         && request.resource.data.paused is bool
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.updatedBy == request.auth.uid;
+    }
+
+    // Weekly Challenge release switch. Only an approved administrator turns it on or off.
+    match /mpSettings/weeklyRelease {
+      allow get: if signedIn();
+      allow create, update: if admin()
+        && request.resource.data.keys().hasOnly(['enabled', 'updatedAt', 'updatedBy'])
+        && request.resource.data.enabled is bool
         && request.resource.data.updatedAt == request.time
         && request.resource.data.updatedBy == request.auth.uid;
     }
@@ -78,6 +89,8 @@ service cloud.firestore {
           && event().from is timestamp && event().until is timestamp
           && event().until > event().from && event().until > request.time
           && event().until <= event().from + duration.value(32, 'd');
+        // Ending a delivery removes the event; finished results (mpWeeklyDaily, weeklyScores) stay.
+        allow delete: if weeklyEnabled() && manages(classId);
       }
       // An anonymous-to-classmates score projection, derived from the student's atomic result.
       match /weeklyScores/{rankId} {

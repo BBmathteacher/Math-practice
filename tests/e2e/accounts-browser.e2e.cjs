@@ -309,7 +309,8 @@ async function run(browser, name, viewport, classId) {
   await applyWith(d.page, "合成 重複", 7);
   await d.page.waitForFunction(() => /すでに申請/.test(document.querySelector("#apply-dialog [role=alert]")?.textContent || ""));
   check(`${name}: duplicate class and number refused`, true);
-  await d.page.fill("#apply-dialog input[name=number]", "8");
+  // A 4-digit attendance number (grade, class, number) is accepted.
+  await d.page.fill("#apply-dialog input[name=number]", "2308");
   await d.page.click("#apply-dialog button[type=submit]");
   await d.page.waitForFunction(() => /自動で始まります/.test(document.getElementById("auth-error").textContent));
   check(`${name}: corrected number accepted`, true);
@@ -323,8 +324,11 @@ async function run(browser, name, viewport, classId) {
   check(`${name}: teacher sees the class code`, (await t.page.locator("#account-panel .join-code").textContent()) === code);
   await t.page.waitForFunction(() => document.querySelectorAll("#account-panel .account-row.is-pending").length === 2);
   check(`${name}: teacher sees applicant name`, (await t.page.locator("#account-panel .account-row").first().textContent()).includes("合成 生徒" + name));
-  const counts = await t.page.locator("#account-panel [role=status]").first().textContent();
-  check(`${name}: roster counts registrations`, /登録 2人（承認待ち 2/.test(counts), counts);
+  const counts = await t.page.locator("#account-panel .roster-chips").textContent();
+  check(`${name}: roster counts registrations`, /登録 2.*承認待ち 2/.test(counts), counts);
+  check(`${name}: 4-digit attendance number listed`, /2308/.test(await t.page.locator("#account-panel .roster-table").textContent()));
+  check(`${name}: teacher home shows the group card and key figures`,
+    (await t.page.locator("#teacher-groups .group-card").count()) >= 1 && /承認待ち/.test(await t.page.locator("#teacher-kpis").textContent()));
   await t.page.screenshot({path: path.join(OUT, `${name}-teacher-roster.png`), fullPage: false});
   await t.page.click("#account-panel >> button:text-is(\"承認待ちをすべて選択\")");
   await t.page.click("#account-panel >> button:text-is(\"選択した 2人を承認\")");
@@ -413,7 +417,9 @@ async function run(browser, name, viewport, classId) {
   await d.context.close();
 
   // The teacher tries the student screen: 5min Review and free practice work, nothing is saved.
-  await t.page.locator("#teacher-view:not(.hidden) [data-back]").first().click();
+  // 5min Review is set in the teacher home itself (no detour through the material list).
+  check(`${name}: 5min Review set without leaving the teacher home`, await t.page.locator("#teacher-home-view:not(.hidden) #daily-panel").isVisible());
+  await t.page.locator("#teacher-home-view:not(.hidden) [data-back]").first().click();
   await t.page.click("[data-role=student]");
   await t.page.waitForSelector("#student-view:not(.hidden)");
   check(`${name}: teacher can open the student screen as a trial`, await t.page.locator("#student-view > .preview-note").isVisible());
@@ -604,10 +610,11 @@ async function run(browser, name, viewport, classId) {
   await t.page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close()));
   await t.page.click("#teacher-accounts");
   await t.page.selectOption("#account-panel select[name=classId]", classId);
-  await t.page.click("#account-panel >> button:text-is(\"クラス名簿を表示\")");
+  await t.page.click("#account-panel >> button:text-is(\"名簿を更新\")");
   await t.page.waitForSelector("#account-panel .account-row");
 
   // Teacher reads class learning status.
+  await t.page.click("#account-panel .learning-range > summary");
   await t.page.click("#account-panel >> button:text-is(\"学習状況を読み込む\")");
   await t.page.waitForFunction(() => /取組 \d+人/.test(document.querySelector("#account-panel .account-learning")?.textContent || ""));
   const learning = await t.page.locator("#account-panel .account-learning").textContent();
@@ -621,12 +628,25 @@ async function run(browser, name, viewport, classId) {
   await t.page.screenshot({path: path.join(OUT, `${name}-teacher-learning.png`), fullPage: true});
 
   // Suspension closes the open student session.
+  // Learning analysis (class, units, students) is drawn from the same device copy without new reads.
+  await t.page.click("#teacher-analysis");
+  await t.page.locator("#teacher-analysis-host").getByRole("button", {name: /この期間を読み込む|最新の記録を取得/}).click();
+  await t.page.waitForSelector("#teacher-analysis-host .analysis-table tbody tr");
+  check(`${name}: analysis shows units and students`, (await t.page.locator("#teacher-analysis-host .unit-row").count()) >= 1, await t.page.locator("#teacher-analysis-host").textContent());
+  await t.page.locator("#teacher-analysis-host .analysis-table .link-button").first().click();
+  await t.page.waitForSelector("#teacher-analysis-host .analysis-person");
+  check(`${name}: individual learning view opens`, true);
+  await t.page.screenshot({path: path.join(OUT, `${name}-teacher-analysis.png`), fullPage: true});
+  await t.page.click("#teacher-accounts");
+  const rowMenu = () => t.page.locator("#account-panel .account-row .account-row-menu > summary").first();
+  await rowMenu().click();
   await t.page.click("#account-panel .account-row >> button:text-is(\"利用停止\")");
   await s.page.waitForSelector("#welcome-view:not(.hidden)", {timeout: 15000});
   check(`${name}: suspension revokes open session`, /利用権限が変更/.test(await s.page.locator("#save-status").textContent()));
-  await t.page.waitForSelector("#account-panel .account-row >> button:text-is(\"利用再開\")");
+  await t.page.waitForSelector("#account-panel .account-row >> button:text-is(\"利用再開\")", {state: "attached"});
+  await rowMenu().click();
   await t.page.click("#account-panel .account-row >> button:text-is(\"利用再開\")");
-  await t.page.waitForSelector("#account-panel .account-row >> button:text-is(\"利用停止\")");
+  await t.page.waitForSelector("#account-panel .account-row >> button:text-is(\"利用停止\")", {state: "attached"});
   await s.page.click("[data-role=student]");
   await s.page.waitForSelector("#student-view:not(.hidden)");
   check(`${name}: resumed student re-enters`, true);
@@ -642,11 +662,7 @@ async function run(browser, name, viewport, classId) {
   await s.page.waitForFunction(t => document.getElementById("total-correct").textContent === t, totalBefore, {timeout: 10000}).catch(() => {});
   check(`${name}: history restored after reload`, (await s.page.locator("#total-correct").textContent()) === totalBefore,
     [totalBefore, await s.page.locator("#total-correct").textContent()]);
-  await t.page.click("#teacher-management-legacy");
-  await t.page.locator('[data-tab="materials"]').click();
-  await t.page.locator('#teacher-materials [data-subject="数学Ⅱ"]').click();
-  await t.page.locator("#teacher-materials summary").filter({hasText:"整式の除法"}).filter({hasText:"1問"}).waitFor({state:"attached"});
-  check(`${name}: teacher catalog counts delivered standalone questions`,true);
+  check(`${name}: teacher home has no material management`, (await t.page.locator("#teacher-home-view #teacher-materials, #teacher-management-legacy").count()) === 0);
 
   const freePanel=s.page.locator("#student-free-settings");
   if (await freePanel.isHidden()) await s.page.locator(".student-mode:has(h3:text-is('フリー演習')) button").click();
@@ -701,25 +717,33 @@ async function run(browser, name, viewport, classId) {
   await seed(`mpAccess/${adminUid}`, {role: "admin", status: "approved"});
   await a.page.click("[data-role=admin]");
   await a.page.waitForSelector("#teacher-view:not(.hidden)");
-  await a.page.click('[data-tab="insights"]');
-  await a.page.waitForSelector("#account-panel .account-admin:not([hidden]) >> button:text-is(\"緊急停止（生徒・教員の利用を止める）\")");
+  await a.page.screenshot({path: path.join(OUT, "pc-admin-home.png"), fullPage: true});
+  await a.page.locator('[data-tab="materials"]').click();
+  await a.page.locator('#teacher-materials [data-subject="数学Ⅱ"]').click();
+  await a.page.locator("#teacher-materials summary").filter({hasText:"整式の除法"}).filter({hasText:"1問"}).waitFor({state:"attached"});
+  check("admin: catalog counts delivered standalone questions", true);
+  check("admin: material list carries no lesson delivery settings", (await a.page.locator("#teacher-materials-tab #daily-panel").count()) === 0);
+  await a.page.click('[data-tab="system"]');
+  await a.page.waitForSelector("#admin-system-host >> button:text-is(\"緊急停止（生徒・教員の利用を止める）\")");
+  check("admin: Weekly release switch shown", await a.page.locator("#admin-system-host >> button:text-is(\"Weekly Challenge を停止する\")").count() === 1);
   await a.page.screenshot({path: path.join(OUT, "pc-admin-panel.png"), fullPage: true});
+  await a.page.click('[data-tab="classes"]');
   // A class created by the administrator gets its class code at once.
-  await a.page.fill('#account-panel input[placeholder="例：2-3"]', "e2e-new");
-  await a.page.fill('#account-panel input[placeholder="例：2年3組"]', "E2E 新クラス");
-  await a.page.click('#account-panel button:text-is("クラスを追加")');
-  await a.page.waitForFunction(() => /^[A-HJKMNP-Z2-9]{6}$/.test(document.querySelector("#account-panel .join-code")?.textContent || "")
-    && /E2E 新クラス/.test(document.querySelector("#account-panel [role=status]")?.textContent || ""), null, {timeout: 10000});
+  await a.page.fill('#admin-classes-host input[placeholder="例：2-3"]', "e2e-new");
+  await a.page.fill('#admin-classes-host input[placeholder="例：2年3組"]', "E2E 新クラス");
+  await a.page.click('#admin-classes-host button:text-is("授業集団を作成")');
+  await a.page.waitForFunction(() => /E2E 新クラス.*クラスコード [A-HJKMNP-Z2-9]{6}/.test(document.querySelector("#admin-classes-host [role=status]")?.textContent || ""), null, {timeout: 10000});
+  await a.page.click('[data-tab="system"]');
   check("admin: a new class gets a class code at once", true);
-  await a.page.click("#account-panel >> button:text-is(\"緊急停止（生徒・教員の利用を止める）\")");
+  await a.page.click("#admin-system-host >> button:text-is(\"緊急停止（生徒・教員の利用を止める）\")");
   await s.page.waitForSelector("#welcome-view:not(.hidden)", {timeout: 15000});
   await t.page.waitForSelector("#welcome-view:not(.hidden)", {timeout: 15000});
   check("admin: emergency stop closes student and teacher sessions", true);
   await s.page.click("[data-role=student]");
   await s.page.waitForFunction(() => /緊急停止/.test(document.getElementById("auth-error").textContent));
   check("admin: student cannot re-enter during stop", true);
-  await a.page.click("#account-panel >> button:text-is(\"緊急停止を解除する\")");
-  await a.page.waitForSelector("#account-panel >> button:text-is(\"緊急停止（生徒・教員の利用を止める）\")");
+  await a.page.click("#admin-system-host >> button:text-is(\"緊急停止を解除する\")");
+  await a.page.waitForSelector("#admin-system-host >> button:text-is(\"緊急停止（生徒・教員の利用を止める）\")");
   await s.page.click("#auth-close");
   await s.page.click("[data-role=student]");
   await s.page.waitForSelector("#student-view:not(.hidden)");
@@ -736,9 +760,9 @@ async function run(browser, name, viewport, classId) {
   const warm = await bankStats(s.page);
   check("device cache: practice after re-entry reads the root only, no unit files", (warm.mpUnits || 0) === 0 && warm.cacheHits > 0, warm);
   await s.page.click("#back-to-student").catch(() => {});
+  await a.page.click('[data-tab="students"]');
   await a.page.selectOption("#account-panel select[name=classId]", "2026-e2e-pc");
-  await a.page.click("#account-panel >> button:text-is(\"クラス名簿を表示\")");
-  await a.page.waitForSelector("#account-panel .account-row >> button:text-is(\"卒業・年度終了\")");
+  await a.page.waitForSelector("#account-panel .account-row >> button:text-is(\"卒業・年度終了\")", {state: "attached"});
   check("admin: graduation action offered", true);
   check("admin: no page errors", a.errors.length === 0, a.errors);
   await browser.close();

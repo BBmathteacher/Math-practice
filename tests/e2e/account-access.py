@@ -396,6 +396,27 @@ expect(commit(s1_token, put(f"mpClasses/{B}/weekly/current", {**week, "updatedBy
 expect(get(f"mpClasses/{B}/weekly/current", s1_token), True, "student of the class reads weekly settings")
 expect(get(f"mpClasses/{B}/weekly/current", s2_token), False, "student of another class or graduate cannot read weekly")
 
+# --- 4-digit attendance numbers, Weekly release switch and ending a Weekly delivery ---------------
+n4_uid, n4_token, _ = google("four-digit")
+expect(register(n4_uid, n4_token, A, 10000), False, "attendance number above 9999 refused")
+expect(register(n4_uid, n4_token, A, 2301), True, "4-digit attendance number (grade, class, number) accepted")
+
+
+def weekly_flag(token, actor, enabled):
+    return commit(token, put("mpSettings/weeklyRelease", {"enabled": enabled, "updatedBy": actor}, ("updatedAt",)))
+
+
+expect(weekly_flag(teacher_token, teacher_uid, True), False, "teacher cannot switch Weekly release")
+expect(weekly_flag(s1_token, s1_uid, True), False, "student cannot switch Weekly release")
+expect(weekly_flag(admin_token, teacher_uid, True), False, "Weekly release records the real administrator")
+expect(weekly_flag(admin_token, admin_uid, True), True, "administrator switches Weekly release on")
+expect(get("mpSettings/weeklyRelease", s1_token), True, "signed-in users read the Weekly release switch")
+seed(f"mpClasses/{B}/weekly/event", {"id": "00000000-0000-0000-0000-000000000000", "n": 10})
+expect(commit(other_teacher_token, delete(f"mpClasses/{B}/weekly/event")), False, "teacher of another class cannot end Weekly")
+expect(commit(s1_token, delete(f"mpClasses/{B}/weekly/event")), False, "student cannot end Weekly")
+expect(commit(teacher_token, delete(f"mpClasses/{B}/weekly/event")), True, "teacher ends Weekly for own class")
+expect(weekly_flag(admin_token, admin_uid, False), True, "administrator switches Weekly release off")
+
 # --- Legacy data ----------------------------------------------------------------------------------
 seed("rankings/legacy", {"score": 1})
 expect(get("rankings/legacy", admin_token), False, "legacy rankings unreachable even for administrator")

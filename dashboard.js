@@ -1,0 +1,124 @@
+// Screen layout for the teacher home, the administrator home and the student home.
+// Reads nothing from Firestore by itself: it arranges panels that other modules fill and draws the
+// student's own figures from the history already on the device.
+(function () {
+  const $ = id => document.getElementById(id);
+  const el = (tag, props = {}, ...children) => {
+    const node = Object.assign(document.createElement(tag), props);
+    node.append(...children.filter(child => child !== null && child !== undefined && child !== false));
+    return node;
+  };
+  const shiftDay = (d, n) => { const t = new Date(d + "T00:00:00Z"); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+  const jstToday = () => new Date().toLocaleDateString("sv-SE", {timeZone:"Asia/Tokyo"});
+
+  // ---- Teacher home: one work area below the action cards ------------------------------------------
+  const TITLES = {delivery:"問題配信（5min Review・単元確認テスト）", analysis:"学習状況・分析", roster:"生徒管理（名簿・承認）"};
+  let openName = "", analysisDays = 7;
+  function open(name) {
+    const work = $("teacher-work");
+    if (!work || !TITLES[name]) return;
+    openName = name;
+    work.hidden = false;
+    $("teacher-work-title").textContent = TITLES[name] + (name === "delivery" ? "" : "　" + (window.MathPracticeStaff?.className?.() || ""));
+    work.querySelectorAll("[data-work]").forEach(part => { part.hidden = part.dataset.work !== name; });
+    document.querySelectorAll("#teacher-home-view .action-card").forEach(card => card.classList.toggle("is-open", card.dataset.action === name));
+    if (name === "analysis") refreshAnalysis();
+    work.scrollIntoView({block:"start", behavior:matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
+  }
+  function close() {
+    const work = $("teacher-work");
+    if (work) work.hidden = true;
+    openName = "";
+    document.querySelectorAll("#teacher-home-view .action-card").forEach(card => card.classList.remove("is-open"));
+  }
+  function refreshAnalysis() {
+    if (openName === "roster" || openName === "analysis") $("teacher-work-title").textContent = TITLES[openName] + "　" + (window.MathPracticeStaff?.className?.() || "");
+    if (openName !== "analysis") return;
+    window.MathPracticeStaff?.renderAnalysis($("teacher-analysis-host"), analysisDays);
+  }
+  $("teacher-work-close")?.addEventListener("click", close);
+  $("teacher-accounts")?.addEventListener("click", () => open("roster"));
+  $("teacher-analysis")?.addEventListener("click", () => open("analysis"));
+  $("teacher-analysis-host")?.addEventListener("change", event => {
+    if (event.target.matches("select[aria-label='期間']")) analysisDays = Number(event.target.value) || 7;
+  });
+  const dateLine = $("dash-date");
+  if (dateLine) dateLine.textContent = new Date().toLocaleDateString("ja-JP", {timeZone:"Asia/Tokyo", year:"numeric", month:"long", day:"numeric", weekday:"short"});
+  window.addEventListener("mathpractice-authenticated", close);
+
+  // ---- Administrator home tiles ------------------------------------------------------------------
+  document.querySelectorAll("[data-go]").forEach(tile => tile.addEventListener("click", () => {
+    document.querySelector('.tab-button[data-tab="' + tile.dataset.go + '"]')?.click();
+  }));
+
+  // ---- Student home ------------------------------------------------------------------------------
+  function setCount(id, value, unit) {
+    const node = $(id);
+    if (!node) return;
+    node.replaceChildren(String(value), el("span", {textContent:unit}));
+  }
+  function renderStudentHome() {
+    const app = window.MathPracticeApp;
+    if (!app) return;
+    const today = app.today ? app.today() : jstToday();
+    const own = app.ownHistory();
+    const monday = shiftDay(today, -((new Date(today + "T00:00:00Z").getUTCDay() + 6) % 7));
+    setCount("week-count", own.filter(h => h.date >= monday && h.date <= today).length, "問");
+    const recent = own.filter(h => h.date >= shiftDay(today, -6) && h.date <= today);
+    const base = recent.length >= 5 ? recent : own;
+    const rate = $("accuracy-rate");
+    if (rate) rate.textContent = base.length ? Math.round(base.filter(h => h.correct).length / base.length * 100) + "%" : "—";
+    const rateNote = $("accuracy-note");
+    if (rateNote) rateNote.textContent = !base.length ? "まだ記録がありません" : base === recent ? "直近7日" : "これまで全体";
+    // 14-day chart
+    const trend = $("student-trend");
+    if (trend) {
+      const days = []; for (let i = 13; i >= 0; i--) days.push(shiftDay(today, -i));
+      const counts = days.map(d => { const rows = own.filter(h => h.date === d); return {d, n:rows.length, ok:rows.filter(h => h.correct).length}; });
+      const max = Math.max(1, ...counts.map(c => c.n));
+      trend.replaceChildren(...counts.map(c => el("div", {className:"trend-col" + (c.d === today ? " is-today" : ""), title:c.d + "：" + c.n + "問"},
+        el("span", {className:"trend-value", textContent:c.n ? String(c.n) : ""}),
+        el("span", {className:"trend-bar", style:"height:" + Math.round(c.n / max * 100) + "%"}),
+        el("small", {textContent:c.d === today ? "今日" : String(Number(c.d.slice(8)))}))));
+      const note = $("student-trend-note");
+      if (note) note.textContent = "14日で " + counts.reduce((n, c) => n + c.n, 0) + "問";
+    }
+    renderTasks();
+    // Cards that cannot be used yet are not shown in a row of "準備中" buttons.
+    document.querySelectorAll("#student-view .student-mode").forEach(card => {
+      const button = card.querySelector("button");
+      card.hidden = Boolean(button && button.disabled && /準備中/.test(button.textContent));
+    });
+    const extra = document.querySelector("#student-view .student-extra");
+    if (extra) extra.hidden = ![...extra.querySelectorAll(".student-mode")].some(card => !card.hidden);
+  }
+  function renderTasks() {
+    const host = $("student-tasks"), app = window.MathPracticeApp;
+    if (!host || !app) return;
+    const items = [];
+    for (const task of app.dailyOptions()) {
+      items.push(el("div", {className:"task" + (task.done ? " is-done" : "")},
+        el("span", {className:"task-kind", textContent:"5min Review"}),
+        el("strong", {textContent:task.title}),
+        el("small", {textContent:task.done ? "今日は完了" : task.count + "問・5分"})));
+    }
+    const weekly = window.MathPracticeWeeklyStatus?.get();
+    if (!weekly) window.MathPracticeWeeklyStatus?.refresh();
+    else if (weekly.state !== "配信なし" && weekly.state !== "準備中") {
+      const detail = weekly.state === "受験済み" ? weekly.score + "/" + weekly.n + "問正解"
+        : weekly.state === "未受験" ? weekly.n + "問・" + weekly.min + "分・今日1回" : weekly.state === "受験中" ? "この端末で再開できます" : "";
+      items.push(el("div", {className:"task" + (weekly.state === "受験済み" ? " is-done" : "")},
+        el("span", {className:"task-kind weekly", textContent:"Weekly"}),
+        el("strong", {textContent:"Weekly Challenge　" + weekly.state}),
+        el("small", {textContent:detail})));
+    }
+    host.replaceChildren(...(items.length ? items : [el("p", {className:"auth-note", textContent:"現在配信中の課題はありません。フリー演習で学習を進めましょう。"})]));
+    // The Weekly card on the menu shows the same state.
+    const card = [...document.querySelectorAll("#student-view .student-mode")].find(c => c.querySelector("h3")?.textContent === "ウィークリーチャレンジ");
+    const tag = card?.querySelector(".material-tag");
+    if (tag && weekly?.state && weekly.state !== "確認中") tag.textContent = weekly.state;
+  }
+  window.addEventListener("mathpractice-weekly-status", renderTasks);
+
+  window.MathPracticeDashboard = {open, close, refreshAnalysis, renderStudentHome};
+})();
