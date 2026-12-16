@@ -350,16 +350,16 @@ async function run(browser, name, viewport, classId) {
   await t.page.waitForSelector("#teacher-home-view:not(.hidden)");
   await t.page.locator("#teacher-home-view .material-card:has(h3:text-is('ウィークリーチャレンジ')) button").click();
   const weeklyPreview = t.page.locator("dialog.weekly-setup");
-  await weeklyPreview.locator("[data-unit] option").first().waitFor({state:"attached"});
+  await weeklyPreview.locator("[data-units] input").first().waitFor({state:"attached"});
   await weeklyPreview.locator("[data-subject]").selectOption("数学A");
+  await weeklyPreview.locator(".weekly-monitor summary").click();
   await weeklyPreview.locator("[data-class]").selectOption(classId);
   await weeklyPreview.locator("[data-destinations] input").evaluateAll((inputs,id)=>inputs.forEach(input=>{input.checked=input.value===id;input.dispatchEvent(new Event("change",{bubbles:true}));}),classId);
-  await weeklyPreview.locator("[data-add]").click();
+  await weeklyPreview.locator("[data-units] input").first().check();
   await weeklyPreview.locator("[data-preview]").click();
   check(`${name}: Weekly flags a selected range with too few questions`,
     /範囲内は 6問/.test(await weeklyPreview.locator("[role=status]").textContent()));
-  await weeklyPreview.locator("[data-unit]").selectOption({index:1});
-  await weeklyPreview.locator("[data-add]").click();
+  await weeklyPreview.locator("[data-units] input").nth(1).check();
   await weeklyPreview.locator("[data-preview]").click();
   await weeklyPreview.locator("[data-preview-output] li").first().waitFor();
   check(`${name}: Weekly preview shows ten approved questions`, await weeklyPreview.locator("[data-preview-output] li").count() === 10);
