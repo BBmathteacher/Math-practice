@@ -5,7 +5,7 @@
   "version": "2.2.0-rc（通信安定化・Weekly 複数配信）",
   "stage": "検証待ち",
   "publicUrl": "https://bbmathteacher.github.io/Math-practice/",
-  "updatedAt": "2026-12-16",
+  "updatedAt": "2026-12-17",
   "features": [
     {
       "id": "auth-roles",
@@ -446,6 +446,14 @@
       "verified": false,
       "released": false,
       "evidence": "未着手。手入力の教材形式（content）に下書きとして取り込む想定（docs/5min-review-studio.md）"
+    },
+    {
+      "id": "weekly-catalog-recovery",
+      "title": "Weekly教材取得の切り分け・再試行",
+      "implemented": true,
+      "verified": true,
+      "released": false,
+      "evidence": "ローカル単体21/21。本番未確認。"
     }
   ],
   "tasks": [

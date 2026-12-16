@@ -98,3 +98,37 @@ test("network retry: transient errors are retried, refusals are not", async () =
   await assert.rejects(net.timeout(new Promise(() => {}), 5), e => e.code === "deadline-exceeded");
   assert.equal(await net.timeout(Promise.resolve(1), 50), 1);
 });
+
+test("teacher catalog keeps healthy published materials when one unrelated material fails", async () => {
+  const mats=[{id:"a",published:true},{id:"bad",published:true},{id:"old",published:true},{id:"private",published:false}];
+  const calls=[];
+  const reader={hierarchical:true,open:async()=>[],load:async(_,id)=>{
+    calls.push(id);
+    if(id==="bad") throw Error("page unavailable");
+    if(id==="old") throw Object.assign(Error("missing"),{code:"missing-catalog-scope"});
+    return [{id:"q",materialId:id,published:true},{id:"hidden",materialId:id,published:false}];
+  }};
+  const result=await w.loadPool(reader,mats,{allowPartial:true});
+  assert.deepEqual(result.rows.map(q=>q.id),["q"]);
+  assert.deepEqual(result.failed,["bad"]);
+  assert.deepEqual(calls,["a","bad","old"]);
+  await assert.rejects(w.loadPool(reader,mats),/page unavailable/);
+  const scoped=await w.loadPool(reader,mats,{scopes:[JSON.parse(w.scope(result.rows[0]))]});
+  assert.deepEqual(scoped.rows.map(q=>q.id),["q"]);
+});
+test("permission refusals and root failures are never treated as partial success", async () => {
+  const mats=[{id:"a",published:true},{id:"b",published:true}];
+  const denied=Object.assign(Error("denied"),{code:"permission-denied"});
+  const reader={hierarchical:true,open:async()=>[],load:async(_,id)=>{
+    if(id==="b") throw denied;
+    return [{id:"q",materialId:id,published:true}];
+  }};
+  await assert.rejects(w.loadPool(reader,mats,{allowPartial:true}),e=>e===denied);
+  await assert.rejects(w.loadPool({...reader,open:async()=>{throw Error("root");}},mats,{allowPartial:true}),/root/);
+});
+test("flat catalog still filters hidden and unrelated material", async () => {
+  const reader={hierarchical:false,open:async()=>[{id:"a",materialId:"a",published:true},{id:"b",materialId:"b",published:true}]};
+  const result=await w.loadPool(reader,[{id:"a",published:true},{id:"b",published:false}],{allowPartial:true});
+  assert.deepEqual(result.rows.map(q=>q.id),["a"]);
+  assert.deepEqual(result.failed,[]);
+});

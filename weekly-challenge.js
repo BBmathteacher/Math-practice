@@ -28,6 +28,28 @@
     if(unique.length<count) throw new Error("指定範囲の公開問題が不足しています。");
     return shuffle(unique,seedRandom(uid,dayNumber,eventId)).slice(0,count);
   }
+  // Load only published materials; a broken unrelated material must not block a new teacher delivery.
+  // For an existing attempt the caller uses strict mode, so a read failure cannot change its question pool.
+  async function loadPool(reader, materials, {scopes, allowPartial=false, normalizeSubject=x=>x}={}) {
+    const eligible=materials.filter(m=>m.published&&(!scopes||scopes.some(k=>k[1]===m.id)));
+    const flat=await reader.open(), failed=[];
+    let rows=flat;
+    if(reader.hierarchical) {
+      rows=[];
+      // Sequential reads avoid a burst of catalog requests for legacy materials and keep failure attribution clear.
+      for(const m of eligible) {
+        try { rows.push(...await reader.load(normalizeSubject(m.subject||m.unit),m.id)); }
+        catch(error) {
+          if(error.code==="missing-catalog-scope") continue;
+          if(!allowPartial||error.code==="permission-denied") throw error;
+          failed.push(m.id);
+        }
+      }
+    }
+    const ids=new Set(eligible.map(m=>m.id)), keys=scopes&&new Set(scopes.map(k=>JSON.stringify(k)));
+    return {rows:rows.filter(q=>q.published&&ids.has(q.materialId)&&(!keys||keys.has(scope(q)))),failed};
+  }
+
   function permute(q,uid,dayNumber,eventId) {
     const order=shuffle(q.choices.map((_,i)=>i),seedRandom(uid,dayNumber,eventId,q.id));
     return {...q,choices:order.map(i=>q.choices[i]),answer:order.indexOf(Number(q.answer)),choiceOrder:order};
@@ -108,7 +130,7 @@
     return {stop,get runs(){return runs;},get active(){return !stopped;}};
   }
 
-  const api={DAY,day,dateKey,startOf,scope,draw,permute,period,claimId,sortKey,clean,cleanComment,validateEvent,state,millis,
+  const api={DAY,day,dateKey,startOf,scope,draw,loadPool,permute,period,claimId,sortKey,clean,cleanComment,validateEvent,state,millis,
     rank,summary,wrongItems,time,autoRefresh,TITLE_MAX,COMMENT_MAX,COUNTS,LOCKS,ATTEMPTS};
   if(typeof module!=="undefined") module.exports=api;
   else root.MathPracticeWeekly=api;
