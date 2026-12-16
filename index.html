@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=teacher-vnext1">
+  <link rel="stylesheet" href="styles.css?v=classroom-1216">
 <style>#title-banner.title-banner{width:100%;max-width:960px;height:auto;max-height:none;aspect-ratio:auto;background:none;padding:0;border:0;overflow:hidden}#title-banner.title-banner img{display:block;width:100%;height:auto;max-height:none;object-fit:contain}#welcome-view .role-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}#welcome-view .role-card{display:block;padding:0;min-height:0;height:auto;aspect-ratio:auto;border:0;background:transparent;overflow:hidden;border-radius:14px}#welcome-view .role-art{display:block;width:100%;height:auto}#welcome-view .role-card:focus-visible{outline:3px solid #245cc2;outline-offset:4px}@media(max-width:640px){#welcome-view .role-grid{grid-template-columns:1fr}}</style><style>body:has(#welcome-view:not(.hidden)) .app-shell{width:100%;max-width:1600px;padding-inline:clamp(12px,2vw,28px);box-sizing:border-box}body:has(#welcome-view:not(.hidden)) #title-banner.title-banner,body:has(#welcome-view:not(.hidden)) #welcome-view,body:has(#welcome-view:not(.hidden)) #welcome-view .role-grid{width:100%;max-width:none;margin-inline:auto}body:has(#welcome-view:not(.hidden)) main{max-width:none;width:100%}#welcome-view .role-grid{align-items:stretch}#welcome-view .role-art{height:100%;object-fit:contain}</style><style>#title-banner.title-banner,.trial-page .trial-banner{display:block;width:100%;max-width:none;height:auto;max-height:none;aspect-ratio:auto;margin:8px auto 16px;padding:0;background:none;border:0}.trial-page .app-shell,body .app-shell{width:100%;max-width:1600px;box-sizing:border-box;padding-inline:clamp(12px,2vw,28px)}#title-banner.title-banner img,.trial-page .trial-banner img{display:block;width:100%;height:auto;max-height:none;object-fit:contain}</style><style>
 .admin-settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:16px 0;align-items:start}
 .admin-setting-card{background:#fff;border:1px solid #dce5ef;border-radius:14px;overflow:hidden;min-width:0}
@@ -88,12 +88,18 @@
           <div><button class="back-link" data-back>← トップへ戻る</button><span class="eyebrow">STUDENT SPACE</span><h1>学習ダッシュボード</h1><p>今日の一歩を、ここから。</p></div>
           
         </div>
-        <div class="stats-grid">
-          <article class="stat-card"><span>今日の演習</span><strong id="today-count">0<span>問</span></strong><small>今日取り組んだ問題</small></article>
-          <article class="stat-card"><span>累計演習</span><strong id="total-correct">0<span>問</span></strong><small>これまでの回答数</small></article>
-          <article class="stat-card"><span>🔥 連続取り組み</span><strong id="accuracy">0<span>日</span></strong><small id="streak-best">最高 0日</small></article>
+        <div class="stats-grid student-kpis">
+          <article class="stat-card"><span>今日</span><strong id="today-count">0<span>問</span></strong><small>今日の演習</small></article>
+          <article class="stat-card"><span>今週</span><strong id="week-count">0<span>問</span></strong><small>月曜から</small></article>
+          <article class="stat-card"><span>累計</span><strong id="total-correct">0<span>問</span></strong><small>これまでの回答数</small></article>
+          <article class="stat-card"><span>正答率</span><strong id="accuracy-rate">—</strong><small id="accuracy-note">直近7日</small></article>
+          <article class="stat-card"><span>🔥 連続</span><strong id="accuracy">0<span>日</span></strong><small id="streak-best">最高 0日</small></article>
         </div>
-        <div id="streak-week" class="streak-week" aria-label="直近7日間の取り組み"></div><div class="section-heading"><h2>演習メニュー</h2></div>
+        <div class="student-overview">
+          <section class="panel student-trend-panel"><div class="mini-head"><h3>直近14日の演習</h3><small id="student-trend-note"></small></div><div id="student-trend" class="trend student-trend" role="img" aria-label="直近14日の演習数"></div><div id="streak-week" class="streak-week" aria-label="直近7日間の取り組み"></div></section>
+          <section class="panel student-tasks-panel"><div class="mini-head"><h3>配信中の課題</h3></div><div id="student-tasks" class="task-list"><p class="auth-note">確認中…</p></div></section>
+        </div>
+<div class="section-heading"><h2>演習メニュー</h2></div>
 <div class="material-grid student-modes">
 <article class="material-card student-mode"><span class="material-tag">自由に学習</span><span class="student-mode-label">01 / PRACTICE</span><h3>フリー演習</h3><p>好きな単元を選んで演習</p><button class="primary-button" onclick="document.getElementById('student-materials').scrollIntoView({block:'start'})">教材を選ぶ</button></article>
 <article class="material-card student-mode"><span class="material-tag">準備中</span><span class="student-mode-label">02 / REVIEW</span><h3 class="student-original-label">今日の苦手克服</h3><strong class="student-display-label">苦手克服</strong><p>間違えた問題を復習</p><button class="secondary-button" disabled>準備中</button></article>
@@ -103,7 +109,7 @@
 </div><details class="student-extra"><summary>その他の学習・復習</summary><div class="material-grid student-modes"><article class="material-card student-mode"><span class="material-tag">準備中</span><span class="student-mode-label">REVIEW</span><h3>間隔反復トレーニング</h3><p>忘れる前に復習</p><button class="secondary-button" disabled>準備中</button></article><article class="material-card student-mode"><span class="material-tag">準備中</span><span class="student-mode-label">RETRY</span><h3>今日の解き直し</h3><p>今日の誤答を確認</p><button class="secondary-button" disabled>準備中</button></article><article class="material-card student-mode"><span class="material-tag">準備中</span><span class="student-mode-label">TEST</span><h3>単元確認テスト</h3><p>理解度を確認</p><button class="secondary-button" disabled>準備中</button></article><article class="material-card student-mode"><span class="material-tag">準備中</span><span class="student-mode-label">SEARCH</span><h3>写真から問題検索</h3><p>写真から問題を探す</p><button class="secondary-button" disabled>準備中</button></article><article class="material-card student-mode"><span class="material-tag">準備中</span><span class="student-mode-label">RECORD</span><h3>学習カルテ</h3><p>学習の記録</p><button class="secondary-button" disabled>準備中</button></article></div></details><div hidden><span id="material-count">公開教材 0件</span></div>
         <button type="button" id="retry-catalog" class="secondary-button" hidden>教材目録を再取得</button>
         <div id="student-materials" class="material-grid"></div>
-        <div class="section-heading history-heading"><div><h2>最近の学習（直近10件）</h2></div></div>
+        <div class="section-heading history-heading"><div><h2>学習履歴</h2></div></div>
         <details class="panel lesson-history">
           <summary>学習履歴 <span id="student-history-count">0件</span></summary>
           <div id="student-history" class="empty-state">まだ学習記録がありません。教材を選んで演習を始めましょう。</div>
@@ -125,44 +131,58 @@
       </section>
 
       <section id="teacher-home-view" class="workspace hidden">
-<div class="page-heading"><div><button class="back-link" data-back>← トップへ戻る</button><h1>教員ダッシュボード</h1></div></div>
-<div style="display:flex;justify-content:flex-end;margin-bottom:12px"><button id="teacher-create-class" class="primary-button" hidden>＋ クラス作成</button></div>
-<div class="teacher-work-grid">
-<section class="teacher-work-column"><div class="section-heading"><h2>問題配信</h2></div>
-<article class="material-card"><h3>5min Review</h3><p>授業前の復習問題</p><button class="secondary-button" disabled>準備中</button></article>
-<article class="material-card"><h3>ウィークリーチャレンジ</h3><p>配信・ランキング確認</p><button class="secondary-button" disabled>準備中</button></article></section>
-<section class="teacher-work-column"><div class="section-heading"><h2>学習状況</h2></div>
-<article class="material-card"><h3>クラス別学習状況</h3><p>演習数・正答率を確認</p><button id="teacher-accounts" class="primary-button">クラス管理を開く</button></article>
-<article class="material-card"><h3>演習確認</h3><p>生徒と同じ画面で試用</p><button id="teacher-preview" class="secondary-button" data-role="student">生徒用画面へ</button></article></section>
-<section class="teacher-work-column" id="teacher-roster-column"><div class="section-heading"><h2>生徒管理</h2></div></section>
-</div>
-<button id="teacher-management-legacy" class="secondary-button" style="margin-top:16px">詳細な学習状況・管理</button>
-</section>
+        <div class="dash-head">
+          <div><button class="back-link" data-back>← トップへ戻る</button><h1>教員ダッシュボード</h1><p class="dash-date" id="dash-date"></p></div>
+          <div class="dash-head-actions"><button id="teacher-create-class" type="button" class="secondary-button compact" hidden>＋ 新規集団作成（管理者画面）</button><button id="teacher-preview" type="button" class="secondary-button compact" data-role="student">生徒画面で試す</button></div>
+        </div>
+        <div id="teacher-kpis" class="kpi-row" aria-live="polite"></div>
+        <section class="dash-section">
+          <div class="section-heading"><h2>担当授業集団</h2><small class="auth-note">カードを選ぶと、下の名簿・学習状況がその集団に切り替わります</small></div>
+          <div id="teacher-groups" class="group-grid"><p class="empty-state">読み込み中…</p></div>
+        </section>
+        <section class="dash-section">
+          <div class="section-heading"><h2>授業の操作</h2></div>
+          <div class="action-grid">
+            <article class="material-card action-card" data-action="delivery"><span class="action-no">1</span><h3>5min Review</h3><p>授業で使う問題の配信（範囲・問題数）</p><button type="button" class="primary-button">配信を設定</button></article>
+            <article class="material-card action-card" data-action="weekly"><span class="action-no">2</span><h3>ウィークリーチャレンジ</h3><p>配信・参加状況・ランキング</p><button type="button" class="primary-button">配信・結果</button></article>
+            <article class="material-card action-card" data-action="analysis"><span class="action-no">3</span><h3>学習状況・分析</h3><p>演習数・正答率・苦手単元・推移</p><button id="teacher-analysis" type="button" class="primary-button">分析を開く</button></article>
+            <article class="material-card action-card" data-action="roster"><span class="action-no">4</span><h3>生徒管理</h3><p>名簿・承認・クラスコード</p><button id="teacher-accounts" type="button" class="primary-button">名簿を開く</button></article>
+          </div>
+        </section>
+        <section id="teacher-work" class="dash-work panel" hidden>
+          <div class="work-head"><h2 id="teacher-work-title"></h2><button type="button" class="secondary-button compact" id="teacher-work-close">閉じる</button></div>
+          <div data-work="delivery" hidden><div id="teacher-delivery-host"></div></div>
+          <div data-work="analysis" hidden><div id="teacher-analysis-host"></div></div>
+          <div data-work="roster" hidden><div id="teacher-roster-host"></div></div>
+        </section>
+      </section>
         <section id="teacher-view" class="workspace hidden">
         <div class="page-heading">
           <div><button class="back-link" data-back>← トップへ戻る</button><h1>管理ダッシュボード</h1></div>
           
         </div>
-        <div class="teacher-tabs"><button class="tab-button active" data-tab="overview">ホーム</button><button class="tab-button" data-tab="materials">教材一覧</button><button class="tab-button" data-tab="questions">問題管理</button><button class="tab-button" data-tab="insights">学習状況</button><button class="tab-button" data-tab="reports" data-admin-only>問題報告</button></div>
+        <div class="teacher-tabs"><button class="tab-button active" data-tab="overview">ホーム</button><button class="tab-button" data-tab="materials">教材管理</button><button class="tab-button" data-tab="questions">問題管理</button><button class="tab-button" data-tab="classes" data-admin-only>教員・クラス</button><button class="tab-button" data-tab="students" data-admin-only>生徒アカウント</button><button class="tab-button" data-tab="reports" data-admin-only>問題報告</button><button class="tab-button" data-tab="insights">学習データ</button><button class="tab-button" data-tab="system" data-admin-only>システム設定</button></div>
         <div id="teacher-overview-tab" class="teacher-tab">
           <div class="stats-grid" hidden style="display:none">
             <div class="stat-card"><span>登録教材</span><strong id="overview-materials">—</strong></div>
             <div class="stat-card"><span>登録問題</span><strong id="overview-questions">—</strong></div>
             <div class="stat-card"><span>公開済み問題</span><strong id="overview-published">—</strong></div>
           </div>
-          <div class="section-heading"><h2>教材・問題管理</h2></div>
-<div class="admin-home-grid">
-<button type="button" class="role-card admin-primary" onclick="document.querySelector('[data-tab=questions]').click()"><strong>問題管理</strong><small>問題登録・編集・一括管理</small></button>
-<button type="button" class="role-card" onclick="document.querySelector('[data-tab=materials]').click()"><strong>教材一覧</strong><small>科目・単元・公開設定</small></button>
-</div>
-
-
-<div class="section-heading"><h2>運営・システム管理</h2></div>
-<div class="admin-home-grid"><button type="button" class="role-card" onclick="document.querySelector('[data-tab=insights]').click()"><strong>学習状況</strong><small>演習履歴・学習データ</small></button><button type="button" class="role-card" data-admin-only onclick="document.querySelector('[data-tab=reports]').click()"><strong>問題報告</strong><small>報告確認・修正・公開停止</small></button></div>
-<div class="section-heading"><h2>利用モード切り替え</h2></div><div class="admin-home-grid"><button type="button" class="secondary-button" data-role="teacher">教員用画面へ</button><button type="button" class="secondary-button" data-role="student">生徒用画面へ</button></div>
-</div>
+          <div class="admin-tiles">
+            <button type="button" class="admin-tile" data-go="materials"><strong>教材管理</strong><small>科目・単元の公開／非公開と問題数</small></button>
+            <button type="button" class="admin-tile" data-go="questions"><strong>問題管理</strong><small>問題の検索・登録・一括管理</small></button>
+            <button type="button" class="admin-tile" data-go="classes" data-admin-only><strong>教員・クラス管理</strong><small>授業集団の作成・申請受付</small></button>
+            <button type="button" class="admin-tile" data-go="students" data-admin-only><strong>生徒アカウント管理</strong><small>名簿・承認・利用停止・年度終了</small></button>
+            <button type="button" class="admin-tile" data-go="reports" data-admin-only><strong>問題報告</strong><small>生徒からの報告の確認</small></button>
+            <button type="button" class="admin-tile" data-go="system" data-admin-only><strong>システム設定</strong><small>Weekly有効化・緊急停止・年度更新</small></button>
+          </div>
+          <div class="admin-mode-switch"><span>利用モード</span><button type="button" class="secondary-button compact" data-role="teacher">教員画面へ</button><button type="button" class="secondary-button compact" data-role="student">生徒画面で試す</button></div>
+        </div>
+        <div id="teacher-classes-tab" class="teacher-tab hidden"><div class="section-heading"><h2>教員・クラス管理</h2></div><div id="admin-classes-host"><p class="empty-state">読み込み中…</p></div></div>
+        <div id="teacher-students-tab" class="teacher-tab hidden"><div class="section-heading"><h2>生徒アカウント管理</h2></div><div id="admin-students-host"></div></div>
+        <div id="teacher-system-tab" class="teacher-tab hidden"><div class="section-heading"><h2>システム設定</h2></div><div id="admin-system-host"><p class="empty-state">読み込み中…</p></div></div>
         <div id="teacher-materials-tab" class="teacher-tab hidden">
-          <div class="section-heading"><div><span class="eyebrow">MATERIAL LIBRARY</span><h2>教材一覧</h2></div><button id="add-material" class="primary-button compact">＋ 教材を追加</button></div>
+          <div class="section-heading"><div><span class="eyebrow">MATERIAL LIBRARY</span><h2>教材管理</h2></div><button id="add-material" class="primary-button compact">＋ 教材を追加</button></div>
           <div id="teacher-materials" class="panel"></div>
         </div>
         <div id="teacher-questions-tab" class="teacher-tab hidden">
@@ -190,7 +210,7 @@
         </div>
       </section>
     </main>
-    <footer>Math Practice <span>·</span> BB Education <span>·</span> Prototype 0.3 開発版</footer>
+    <footer>Math Practice <span>·</span> BB Education</footer>
   </div>
 
   <dialog id="material-dialog" class="editor-dialog">
@@ -238,7 +258,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="firebase-config.js?v=dedicated2"></script>
   <script src="firebase-target.js?v=2"></script>
-  <script src="firebase-auth.js?v=batch1"></script>
+  <script src="firebase-auth.js?v=classroom-1216"></script>
   <script src="import-check.js?v=release1"></script>
 <script src="math-render.js?v=practice-quality1"></script>
 <script src="learning-aggregate.js?v=1"></script>
@@ -246,11 +266,12 @@
 <script src="question-catalog.js?v=subject-resolve-1"></script>
 <script src="question-source.js?v=1"></script>
 <script src="attempt-outbox.js?v=1"></script>
-<script src="class-records.js?v=1"></script>
-<script src="account-admin.js?v=teacher-vnext1"></script>
+<script src="class-records.js?v=classroom-1216"></script>
+<script src="account-admin.js?v=classroom-1216"></script>
 <script src="history-cache.js?v=1"></script>
 <script src="review-preview.js?v=1"></script>
-<script src="weekly-challenge.js?v=2"></script>
-<script src="app.js?v=teacher-class1"></script>
+<script src="weekly-challenge.js?v=classroom-1216"></script>
+<script src="app.js?v=classroom-1216"></script>
+<script src="dashboard.js?v=classroom-1216"></script>
 </body>
 </html>
