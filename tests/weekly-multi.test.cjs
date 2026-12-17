@@ -132,3 +132,21 @@ test("flat catalog still filters hidden and unrelated material", async () => {
   assert.deepEqual(result.rows.map(q=>q.id),["a"]);
   assert.deepEqual(result.failed,[]);
 });
+
+test("wrong-answer life setting is optional, integer, and bounded by the question count", () => {
+  for(const v of [undefined,0,1,2,10]) assert.deepEqual(w.validateEvent({...base,wrongLimit:v},NOW),[]);
+  for(const v of [-1,11,1.5,"2",null,NaN]) assert.ok(w.validateEvent({...base,wrongLimit:v},NOW).some(x=>x.includes("誤答ライフ")));
+  assert.equal(w.wrongLimit(base),0);
+  assert.equal(w.wrongLimit({...base,wrongLimit:2}),2);
+});
+test("lives count cumulative errors, not correct answers or reloads", () => {
+  const results=[{correct:false},{correct:true}];
+  assert.equal(w.livesLeft(2,results),1);
+  assert.equal(w.livesExhausted(2,results),false);
+  const restored=JSON.parse(JSON.stringify(results));
+  restored.push({correct:false});
+  assert.equal(w.livesLeft(2,restored),0);
+  assert.equal(w.livesExhausted(2,restored),true);
+  assert.equal(w.livesExhausted(0,restored),false);
+  assert.equal(w.livesExhausted(1,[{correct:false}]),true);
+});

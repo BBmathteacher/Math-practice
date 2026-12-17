@@ -68,6 +68,14 @@
   const clean=(text,max)=>String(text??"").replace(/[\u0000-\u001f\u007f]/g," ").trim().slice(0,max);
   const cleanComment=text=>String(text??"").replace(/\r\n?/g,"\n").replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g," ").trim().slice(0,COMMENT_MAX);
 
+  // Absent or zero means unlimited; only graded incorrect answers consume a life.
+  const validWrongLimit=(value,n)=>Number.isInteger(value)&&value>=0&&value<=n;
+  const wrongLimit=event=>validWrongLimit(event?.wrongLimit,event?.n)?event.wrongLimit:0;
+  const wrongCount=results=>results.filter(r=>r.correct===false).length;
+  const livesLeft=(limit,results)=>limit>0?Math.max(0,limit-wrongCount(results)):null;
+  const livesExhausted=(limit,results)=>livesLeft(limit,results)===0;
+  const lifeLabel=limit=>limit>0?"誤答"+limit+"回で終了":"誤答制限なし";
+
   // Client-side mirror of the Rules (firestore.math-practice.rules, weeklyEvents). Returns the problems found.
   function validateEvent(e,now=Date.now()) {
     const problems=[];
@@ -75,6 +83,7 @@
     if(typeof e.comment!=="string"||e.comment.length>COMMENT_MAX) problems.push("先生からのコメント（"+COMMENT_MAX+"文字以内）");
     if(!Array.isArray(e.scopes)||!e.scopes.length||e.scopes.length>MAX_SCOPES) problems.push("出題範囲（1〜"+MAX_SCOPES+"単元）");
     if(!COUNTS.includes(e.n)) problems.push("出題数");
+    if(e.wrongLimit!==undefined&&!validWrongLimit(e.wrongLimit,e.n)) problems.push("誤答ライフ（0〜出題数）");
     if(!Number.isInteger(e.min)||e.min<1||e.min>180) problems.push("制限時間（1〜180分）");
     if(!LOCKS.includes(e.lock)||e.min*60<=e.lock*e.n) problems.push("回答ロック");
     if(!ATTEMPTS.includes(e.attempts)) problems.push("受験回数");
@@ -131,7 +140,7 @@
   }
 
   const api={DAY,day,dateKey,startOf,scope,draw,loadPool,permute,period,claimId,sortKey,clean,cleanComment,validateEvent,state,millis,
-    rank,summary,wrongItems,time,autoRefresh,TITLE_MAX,COMMENT_MAX,COUNTS,LOCKS,ATTEMPTS};
+    rank,summary,wrongItems,time,autoRefresh,wrongLimit,wrongCount,livesLeft,livesExhausted,lifeLabel,TITLE_MAX,COMMENT_MAX,COUNTS,LOCKS,ATTEMPTS};
   if(typeof module!=="undefined") module.exports=api;
   else root.MathPracticeWeekly=api;
 })(typeof window==="undefined"?globalThis:window);

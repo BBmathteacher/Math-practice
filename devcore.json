@@ -66,7 +66,8 @@
     {"id":"review-photo-pdf","title":"5min Review 写真から作成（規則ベースの類題候補、SPECTRA読込、QUANTUM依頼）","implemented":true,"verified":true,"released":true,"evidence":"PR #43。写真のOCRは未接続"},
     {"id":"weekly-catalog-recovery","title":"Weekly教材取得・Safari互換性","implemented":true,"verified":true,"released":true,"evidence":"単体22/22・Pages 49933882098。実機未確認。"},
     {"id":"math-katex-progressive","title":"KaTeX 数式遅延描画（旧方式へのフォールバック）","implemented":true,"verified":true,"released":true,"evidence":"最新main統合後CI 3/3（49970608405）、ローカル単体103・ブラウザ9。GitHub Pages run 49971422840（2c66324）。公開ホームで新スクリプト版とWeekly/Safari修正版を確認。認証後の実機確認は未実施。"},
-    {"id":"wif-smoke","title":"Firebase鍵なし接続","implemented":true,"verified":false,"released":false}
+    {"id":"wif-smoke","title":"Firebase鍵なし接続","implemented":true,"verified":false,"released":false},
+    {"id":"weekly-life","title":"Weekly 誤答ライフ・受験中は正誤非表示","implemented":true,"verified":false,"released":false,"evidence":"前版CI合格。最新main統合後CI待ち。"}
   ],
   "tasks": [
     {"id":"staff-chapter-count-check","title":"教材管理の章別登録数と配信数の本番表示確認","status":"完了","priority":"高","evidence":"本番管理者画面で登録1,368問・公開設定0・配信0を確認（2026-12-17）。PR #48。"},
@@ -101,15 +102,49 @@
     {"id":"trial-banks-public","title":"旧体験版の問題ファイルが公開URLから取得可能（ツリーから削除（マージで反映）。履歴は残存）","status":"open"},
     {"id":"prefetch-selection-reset","title":"目録の先読み完了時に単元選択が全選択に戻る（低速回線）（低速回線で発生。修正済み）","status":"fixed"}
   ],
-  "tests": {"lastRunAt":"2026-12-17","passed":103,"failed":0,"skipped":0,"source":"単体103件（最新main統合後）＋migration・ブラウザ9シナリオ合格。エミュレータ含む最新全3ジョブ合格（49970608405）。旧総合762はHANDOVER参照。"},
-  "deploy": {"status":"success","at":"2026-12-17","url":"https://bbmathteacher.github.io/Math-practice/","source":"GitHub Pages run 49971422840（2c66324）。公開ホームで新スクリプト版とWeekly/Safari修正版を確認。認証後の実機確認は未実施。 今回はフロントエンドのみ。Firestore Rulesの適用状態は別途確認。"},
+  "tests": {
+    "lastRunAt": "2026-12-17",
+    "passed": 103,
+    "failed": 0,
+    "skipped": 0,
+    "source": "単体103件（最新main統合後）＋migration・ブラウザ9シナリオ合格。エミュレータ含む最新全3ジョブ合格（49970608405）。旧総合762はHANDOVER参照。"
+  },
+  "deploy": {
+    "status": "success",
+    "at": "2026-12-17",
+    "url": "https://bbmathteacher.github.io/Math-practice/",
+    "source": "GitHub Pages run 49971422840（2c66324）。公開ホームで新スクリプト版とWeekly/Safari修正版を確認。認証後の実機確認は未実施。 今回はフロントエンドのみ。Firestore Rulesの適用状態は別途確認。"
+  },
   "dependencies": [
-    {"app":"BB Education","status":"implemented","kind":"ポータルからのリンク（2026-12-09 確認）"},
-    {"app":"Test Craft","status":"planned","kind":"定期テスト前の反復確認テスト（docs/test-craft-repeat-review.md、提案段階）"},
-    {"app":"Class Reaction","status":"planned","kind":"自己申告と正答率の比較（docs/class-reaction-integration.md、実装待ち）"},
-    {"app":"BB Education","status":"planned","kind":"共通名簿・生徒カルテ（Firebaseは別プロジェクト。連携方式は未定）"},
-    {"app":"BB QUANTUM","status":"implemented","kind":"単元別エクスポート（unit-bank、schemaVersion 2）を --from-unit-bank で取り込み、Firestore に公開。承認済みは現在0問"}
+    {
+      "app": "BB Education",
+      "status": "implemented",
+      "kind": "ポータルからのリンク（2026-12-09 確認）"
+    },
+    {
+      "app": "Test Craft",
+      "status": "planned",
+      "kind": "定期テスト前の反復確認テスト（docs/test-craft-repeat-review.md、提案段階）"
+    },
+    {
+      "app": "Class Reaction",
+      "status": "planned",
+      "kind": "自己申告と正答率の比較（docs/class-reaction-integration.md、実装待ち）"
+    },
+    {
+      "app": "BB Education",
+      "status": "planned",
+      "kind": "共通名簿・生徒カルテ（Firebaseは別プロジェクト。連携方式は未定）"
+    },
+    {
+      "app": "BB QUANTUM",
+      "status": "implemented",
+      "kind": "単元別エクスポート（unit-bank、schemaVersion 2）を --from-unit-bank で取り込み、Firestore に公開。承認済みは現在0問"
+    }
   ],
-  "resources": {"firebaseProject":"pc-challenge-7245a","notes":"専用プロジェクト（Spark）。本番の読み書き・容量は未取得（null）。推計（100人・教員1人）：改修後の読み取り/日 30問 約5,440・100問 約11,040（改修前 23,734・72,734）、書き込み/日 30問 700・100問 2,100。容量は30問/日で3年 約1.05 GiB（docs/answer-queue-2026-12-14.md）。共有プロジェクト bb-education-cf310 は main の公開版が使用中。数学C ベクトル（推計、未登録）：問題文書 約1.6 MB＋配信ファイル 約1.6 MB、登録時の書き込み 約1,370回（1回限り）、教員の「従来の教材管理」を開くたびの読み取り +約1,370"},
+  "resources": {
+    "firebaseProject": "pc-challenge-7245a",
+    "notes": "専用プロジェクト（Spark）。本番の読み書き・容量は未取得（null）。推計（100人・教員1人）：改修後の読み取り/日 30問 約5,440・100問 約11,040（改修前 23,734・72,734）、書き込み/日 30問 700・100問 2,100。容量は30問/日で3年 約1.05 GiB（docs/answer-queue-2026-12-14.md）。共有プロジェクト bb-education-cf310 は main の公開版が使用中。数学C ベクトル（推計、未登録）：問題文書 約1.6 MB＋配信ファイル 約1.6 MB、登録時の書き込み 約1,370回（1回限り）、教員の「従来の教材管理」を開くたびの読み取り +約1,370"
+  },
   "handover": "HANDOVER.md"
 }

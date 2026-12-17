@@ -349,11 +349,23 @@
     } else if (outbox.count() >= window.MathPracticeOutbox.BATCH_SIZE) syncAnswers();
     else syncState();
     if (pendingAnswer !== attempt) return;
+    if(reviewMode==="weekly" && weeklyRun && weekly.livesExhausted(weeklyRun.challenge.wrongLimit,setResults)) {finishWeekly();return;}
     showAnswerFeedback(q,correct);
   }
 
   function showAnswerFeedback(q,correct) {
     const feedback=$("answer-feedback"), choices=$("question-choices").querySelectorAll("button");
+    // During a challenge even the remaining lives would reveal correctness. Show only a neutral receipt.
+    if(reviewMode==="weekly") {
+      feedback.className="feedback hidden";
+      feedback.replaceChildren();
+      choices.forEach(button=>{button.disabled=true;delete button.dataset.result;});
+      $("answer-status").textContent="回答を記録しました。";
+      $("check-answer").classList.add("hidden");
+      $("next-question").textContent=activeIndex+1<activeQuestions.length?"次の問題へ →":"演習を終了する";
+      $("next-question").classList.remove("hidden");
+      return;
+    }
     feedback.className = "feedback " + (correct ? "correct" : "incorrect");
     feedback.innerHTML = '<strong>解説</strong>' + window.MathPracticeMath.explanation(
       q.explanation || "解説はまだ登録されていません。", q.mathFormat);
@@ -656,6 +668,7 @@
   $("check-answer").addEventListener("click", checkAnswer);
   $("next-question").addEventListener("click", () => {
     if ($("next-question").classList.contains("hidden")) return;
+    if(reviewMode==="weekly" && weeklyRun && weekly.livesExhausted(weeklyRun.challenge.wrongLimit,setResults)) {finishWeekly();return;}
     if (activeIndex + 1 < activeQuestions.length) { activeIndex++; renderQuestion(); if(reviewMode==="weekly") saveWeeklyProgress(false); $("question-text").focus(); }
     else if(reviewMode==="weekly") finishWeekly();
     else { const mode=reviewMode; renderStudent(); show("student-view"); if (mode==="daily5") showSetResult("5分チャレンジ終了"); if(mode==="challenge10") showSetResult("10分チャレンジ終了"); if(mode==="weeklyRetry") showSetResult("解き直し終了（チャレンジの成績は変わりません）"); }
@@ -1174,7 +1187,7 @@
 
   function challengeOf(classId,id,d,legacy) {
     return {legacy,id,classId,title:legacy?"Weekly Challenge":d.title,comment:legacy?"":d.comment||"",scopes:d.scopes||[],n:d.n,min:d.min,lock:d.lock,
-      attempts:legacy?"daily":d.attempts,from:weekly.millis(d.from),until:weekly.millis(d.until),endedAt:d.endedAt?weekly.millis(d.endedAt):null};
+      attempts:legacy?"daily":d.attempts,wrongLimit:legacy?0:weekly.wrongLimit(d),from:weekly.millis(d.from),until:weekly.millis(d.until),endedAt:d.endedAt?weekly.millis(d.endedAt):null};
   }
   // Challenges of a class whose period has not passed (new ones: one bounded query; plus the legacy delivery).
   // Reads are saved twice: the list is reused for 60 s (home status → opening the list), and once the legacy
@@ -1419,7 +1432,7 @@
     const st=weekly.state(c);
     const card=el("article",{className:"weekly-card"});
     const title=el("h3",{textContent:c.title});
-    const meta=el("p",{className:"weekly-meta",textContent:c.n+"問・"+c.min+"分・"+(c.attempts==="once"?"期間中1回":"1日1回")+"・"+weeklyTime(c.from)+"〜"+weeklyTime(c.until-60000)});
+    const meta=el("p",{className:"weekly-meta",textContent:c.n+"問・"+c.min+"分・"+weekly.lifeLabel(c.wrongLimit)+"・"+(c.attempts==="once"?"期間中1回":"1日1回")+"・"+weeklyTime(c.from)+"〜"+weeklyTime(c.until-60000)});
     card.append(el("span",{className:"weekly-state state-"+st,textContent:st}),title,meta);
     if(c.comment) card.append(el("p",{className:"weekly-comment",textContent:c.comment}));
     const status=el("p",{role:"status"}), actions=el("div",{className:"weekly-actions"});
@@ -1472,11 +1485,11 @@
         rows=await bank.questions(selected.map(q=>q.id));
         if(!live()) return;
         progress={classId:c.classId,eventId:c.id,legacy:c.legacy,title:c.title,period:periodOf(c,today),day:today,rankId:crypto.randomUUID(),scopes,ids:rows.map(q=>q.id),index:0,
-          limit:c.min*60000,lock:c.lock*1000,started:Date.now(),results:[],answered:false};
+          limit:c.min*60000,lock:c.lock*1000,wrongLimit:c.wrongLimit,started:Date.now(),results:[],answered:false};
         weeklyStore(key,progress);
         status.textContent="受験を登録中…";
         const claimBody=c.legacy?{uid:user.uid,classId:c.classId,day:today,eventId:c.id,n:c.n,seat,rankId:progress.rankId,startedAt:weeklyStamp()}
-          :{uid:user.uid,classId:c.classId,eventId:c.id,period:progress.period,day:today,n:c.n,seat,rankId:progress.rankId,startedAt:weeklyStamp()};
+          :{uid:user.uid,classId:c.classId,eventId:c.id,period:progress.period,day:today,n:c.n,seat,rankId:progress.rankId,startedAt:weeklyStamp(),...(c.wrongLimit?{wrongLimit:c.wrongLimit}:{})};
         try {await netRetry(()=>ref.set(claimBody));}
         catch(error) {
           // A retry after a lost acknowledgement is refused (create only): check whether the first one arrived.
@@ -1506,6 +1519,7 @@
         showAnswerFeedback(activeQuestions[activeIndex],selectedChoice===activeQuestions[activeIndex].answer);
       }
       saveWeeklyProgress(progress.answered);
+      if(weekly.livesExhausted(c.wrongLimit,setResults)) {finishWeekly();return;}
       show("practice-view");
       weeklyTimer=setInterval(updateWeeklyClock,250);
       updateWeeklyClock();
@@ -1578,7 +1592,9 @@
     const retrySave=el("button",{type:"button",className:"primary-button",textContent:"結果を再送",hidden:true});
     const close=()=>dialog.close();
     const home=el("button",{type:"button",className:"secondary-button",textContent:"ホームに戻る",onclick:close});
-    dialog.append(head,stats,feedback,retrySave);
+    dialog.append(head,stats);
+    if(r && c.wrongLimit>0 && r.n-r.score>=c.wrongLimit) dialog.append(el("p",{className:"weekly-notice",textContent:"ライフがなくなったため終了しました（誤答 "+(r.n-r.score)+"回）。"}));
+    dialog.append(feedback,retrySave);
     if(c.comment) dialog.append(el("p",{className:"weekly-comment",textContent:c.comment}));
     const mine=progress?.rankId||claim?.rankId?{rankId:progress?.rankId||claim?.rankId,sortKey:r?weekly.sortKey(r.score,r.elapsedMs):NaN}:null;
     const ranking=rankingBlock(c,periodKey,mine,board=>{rankValue.textContent=board.self?.rank?board.self.rank+"位":board.self?.over?board.self.over+"位より下":"—";});
@@ -1686,7 +1702,7 @@
     const st=weekly.state(c);
     const card=el("article",{className:"weekly-card"});
     card.append(el("span",{className:"weekly-state state-"+st,textContent:st}),el("h3",{textContent:c.title}),
-      el("p",{className:"weekly-meta",textContent:c.n+"問・"+c.min+"分・回答ロック"+c.lock+"秒・"+(c.attempts==="once"?"期間中1回":"1日1回")+"・"+weeklyTime(c.from)+"〜"+weeklyTime(c.endedAt||c.until-60000)}));
+      el("p",{className:"weekly-meta",textContent:c.n+"問・"+c.min+"分・回答ロック"+c.lock+"秒・"+weekly.lifeLabel(c.wrongLimit)+"・"+(c.attempts==="once"?"期間中1回":"1日1回")+"・"+weeklyTime(c.from)+"〜"+weeklyTime(c.endedAt||c.until-60000)}));
     if(c.comment) card.append(el("p",{className:"weekly-comment",textContent:c.comment}));
     const actions=el("div",{className:"weekly-actions"}), status=el("p",{role:"status"}), panel=el("div");
     const rankingButton=el("button",{type:"button",className:"primary-button compact",textContent:"ランキング・参加状況"});
@@ -1794,6 +1810,7 @@
       '<label>出題数 <select data-count><option>10</option><option>30</option><option>50</option></select></label>'+
       '<label>制限時間（分） <input type="number" min="1" max="180" value="10" data-min></label>'+
       '<label>回答ロック（秒） <select data-lock><option>5</option><option>10</option></select></label>'+
+      '<label>誤答ライフ <select data-wrong-limit></select></label>'+
       '<label>受験回数 <select data-attempts><option value="daily">1日1回</option><option value="once">期間中1回</option></select></label>'+
       '<label>開始日 <input type="date" data-start></label><label>終了日 <input type="date" data-end></label></div></section>'+
       '<p role="status" class="weekly-summary"></p><button type="button" class="primary-button weekly-preview-button" data-preview>出題を確認する</button><div data-preview-output></div></div>';
@@ -1826,6 +1843,14 @@
     if(!classes.length)destinations.append("配信可能な授業集団がありません。担当設定と利用状態を確認してください。");
     const chosen=()=>classes.filter(c=>[...destinations.querySelectorAll("input:checked")].some(e=>e.value===c.id));
     find("start").value=find("end").value=weekly.dateKey();
+    const updateLifeOptions=()=>{
+      const select=find("wrong-limit"), n=Number(find("count").value);
+      const previous=select.value===""?2:Number(select.value);
+      options(select,Array.from({length:n+1},(_,i)=>[String(i),i===0?"無制限":i+"回"]));
+      select.value=String(Math.min(previous,n));
+    };
+    updateLifeOptions();
+    find("count").addEventListener("change",updateLifeOptions);
     subject.onchange=updateChapters;chapter.onchange=updateUnits;updateChapters();
     const selected=()=>pool.filter(q=>ranges.has(weekly.scope(q)));
     function showRanges(){
@@ -1841,13 +1866,14 @@
     }
     find("preview").onclick=async()=>{
       const n=Number(find("count").value), min=Number(find("min").value), lock=Number(find("lock").value), attempts=find("attempts").value;
+      const wrongLimit=find("wrong-limit").value===""?NaN:Number(find("wrong-limit").value);
       const start=find("start").value,end=find("end").value;
       const targets=chosen();
       const rows=selected(), output=find("preview-output");
       output.replaceChildren();
       const title=weekly.clean(find("title").value,weekly.TITLE_MAX), comment=weekly.cleanComment(find("comment").value);
       const from=start?weekly.startOf(start):NaN, until=end?weekly.startOf(end)+weekly.DAY:NaN;
-      const problems=weekly.validateEvent({title,comment,scopes:[...ranges],n,min,lock,attempts,from,until});
+      const problems=weekly.validateEvent({title,comment,scopes:[...ranges],n,min,lock,attempts,wrongLimit,from,until});
       if(!targets.length) problems.unshift("配信先");
       if(problems.length) {status.textContent="確認してください："+problems.join("、");return;}
       if(rows.length<n) {status.textContent="範囲内は "+rows.length+"問です。範囲または出題数を変更してください。";return;}
@@ -1857,7 +1883,7 @@
         const questions=await bank.questions(sample.map(q=>q.id));
         if(!live()) return;
         const heading=document.createElement("h3"), list=document.createElement("ol"), publish=document.createElement("button");
-        heading.textContent="「"+title+"」 "+targets.map(c=>c.name).join("、")+" · "+n+"問 · "+min+"分 · 回答ロック "+lock+"秒 · "+(attempts==="once"?"期間中1回":"1日1回")+" · "+start+"〜"+end;
+        heading.textContent="「"+title+"」 "+targets.map(c=>c.name).join("、")+" · "+n+"問 · "+min+"分 · 回答ロック "+lock+"秒 · "+weekly.lifeLabel(wrongLimit)+" · "+(attempts==="once"?"期間中1回":"1日1回")+" · "+start+"〜"+end;
         for(const q of questions){
           const row=document.createElement("li");
           row.innerHTML=richHTML(q,q.text);
@@ -1870,7 +1896,7 @@
           try {
             // A new challenge per class (its own ID): other challenges of the class keep running.
             const batch=cloud().batch();
-            for(const cls of targets) batch.set(weeklyEvents(cls.id).doc(crypto.randomUUID()),{title,comment,scopes:[...ranges],n,min,lock,attempts,
+            for(const cls of targets) batch.set(weeklyEvents(cls.id).doc(crypto.randomUUID()),{title,comment,scopes:[...ranges],n,min,lock,attempts,...(wrongLimit?{wrongLimit}:{}),
               from:firebase.firestore.Timestamp.fromMillis(from),until:firebase.firestore.Timestamp.fromMillis(until),
               createdAt:weeklyStamp(),updatedAt:weeklyStamp(),updatedBy:cloudUser.uid});
             await batch.commit();
@@ -1883,7 +1909,7 @@
       } catch {if(live()) status.textContent="指定範囲の問題を取得できません。";}
       finally {find("preview").disabled=false;}
     };
-    destinations.addEventListener("change",showRanges);for(const name of ["count","min","lock","start","end"])find(name).addEventListener("change",showRanges);showRanges();
+    destinations.addEventListener("change",showRanges);for(const name of ["count","min","lock","wrong-limit","start","end"])find(name).addEventListener("change",showRanges);showRanges();
   }
   // Weekly is offered everywhere; whether it may be used is decided by the Rules (mpSettings/weeklyRelease).
   const weeklyAvailable=true;
