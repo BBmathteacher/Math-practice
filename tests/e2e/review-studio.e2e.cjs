@@ -137,7 +137,7 @@ async function main() {
     await newItem({title: "E2E 二次方程式", format: "guided", stem: "合成：$x^2+x-6=0$ の負の解は $x=$ {{ア}}、正の解の符号は {{イ}}。",
       blanks: [{kind: "number", answer: "-3"}, {kind: "choice", choices: ["負", "正"], answer: 1}], solution: "方針：因数分解。\n途中式：$(x+3)(x-2)=0$\n答え：$x=-3, 2$"});
     check("teacher: blanks follow the placeholders in the stem", await pane.locator(".rv-blank-edit").count() === 2);
-    check("teacher: live student view renders formulas", await pane.locator(".rv-live .mp-math sup").count() > 0);
+    check("teacher: live student view renders formulas", await pane.locator(".rv-live .mp-math sup, .rv-live .katex msup").count() > 0);
     check("teacher: automatic checks pass", /問題なし/.test(await pane.locator(".rv-checks").textContent()));
     const approveBtn = pane.locator(".rv-actions button:text-is('承認')");
     await pane.locator("button:text-is('下書き保存')").click();

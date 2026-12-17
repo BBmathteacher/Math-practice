@@ -113,7 +113,7 @@ async function answer(page, wantCorrect) {
   await page.click(`#question-choices [data-choice="${pick}"]`);
   await page.click("#check-answer");
   await page.waitForSelector("#next-question:not(.hidden)");
-  const feedback = await page.$eval("#answer-feedback", el => ({ cls: el.className, text: el.innerText, math: el.querySelectorAll(".mp-math").length }));
+  const feedback = await page.$eval("#answer-feedback", el => ({ cls: el.className, text: el.innerText, math: el.querySelectorAll(".mp-math, .katex").length }));
   return { q, pick, feedback };
 }
 async function rawTexLeft(page) {
@@ -213,8 +213,8 @@ async function rawTexLeft(page) {
     await free.screenshot({ path: path.join(OUT, `student-${name}-free.png`) });
     await free.locator('[data-f="start"]').click();
     await page.waitForSelector("#practice-view:not(.hidden)");
-    const math = await page.$$eval("#practice-view .mp-math", els => els.length);
-    check(`[${name}] 数式描画（.mp-math）`, math > 0, math + "箇所");
+    const math = await page.$$eval("#practice-view .mp-math, #practice-view .katex", els => els.length);
+    check(`[${name}] 数式描画（旧方式またはKaTeX）`, math > 0, math + "箇所");
     const leftover = await rawTexLeft(page);
     check(`[${name}] 生のTeX記号が残らない`, !leftover, leftover);
     check(`[${name}] 横スクロールなし（問題）`, await noOverflow(page));
@@ -232,7 +232,7 @@ async function rawTexLeft(page) {
     const w = mine.find(a => a.questionId === wrong.q.id), r = mine.find(a => a.questionId === right.q.id);
     check(`[${name}] 演習履歴の保存（科目・章・小単元・種別）`, w && r && w.correct === false && r.correct === true && w.subject === "数学Ⅱ" && w.chapter === chapter && w.subunit === wrong.q.classification.subunit && w.kind === wrong.q.kind && w.materialId === wrong.q.materialId && w.selected === wrong.pick,
       JSON.stringify(w && { subject: w.subject, chapter: w.chapter, section: w.section, subunit: w.subunit, kind: w.kind, practiceMode: w.practiceMode }));
-    const histRaw = await page.$$eval("#student-history small", els => els.filter(e => /\$|\\frac/.test(e.textContent)).length);
+    const histRaw = await page.$$eval("#student-history small", els => els.filter(e => { const copy=e.cloneNode(true); copy.querySelectorAll("annotation").forEach(n=>n.remove()); return /\$|\\frac/.test(copy.textContent); }).length);
     check(`[${name}] 最近の学習に生のTeXが出ない`, histRaw === 0);
     if (first) {
       // 今日の解き直し: today's wrong answer comes back

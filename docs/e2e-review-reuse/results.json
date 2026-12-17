@@ -40,7 +40,7 @@
       "label": "bank: random pick reads only the needed unit files (and the class's recent deliveries)",
       "ok": true,
       "detail": {
-        "docsRead": 3,
+        "docsRead": 2,
         "writes": 0,
         "submissions": 0
       }
@@ -49,8 +49,8 @@
       "label": "bank: random pick takes 2 different 出題形式",
       "ok": true,
       "detail": [
-        "e2e-LB-2",
-        "e2e-FA-2"
+        "e2e-FA-2",
+        "e2e-FB-1"
       ]
     },
     {
@@ -107,7 +107,7 @@
     {
       "label": "deliver: references only (no text, choices, answers or explanations)",
       "ok": true,
-      "detail": "{\"title\":{\"stringValue\":\"剰余の定理と因数定理\"},\"minutes\":{\"integerValue\":\"5\"},\"n\":{\"integerValue\":\"2\"},\"source\":{\"stringValue\":\"bank\"},\"refs\":{\"arrayValue\":{\"values\":[{\"mapValue\":{\"fields\":{\"s\":{\"stringValue\":\"数学Ⅱ\"},\"m\":{\"stringValue\":\"e2e-reuse-m2\"},\"q\":{\"stringValue\":\"e2e-FA-2\"}}}},{\"mapValue\":{\"fields\":{\""
+      "detail": "{\"title\":{\"stringValue\":\"剰余の定理と因数定理\"},\"minutes\":{\"integerValue\":\"5\"},\"n\":{\"integerValue\":\"2\"},\"source\":{\"stringValue\":\"bank\"},\"refs\":{\"arrayValue\":{\"values\":[{\"mapValue\":{\"fields\":{\"s\":{\"stringValue\":\"数学Ⅱ\"},\"m\":{\"stringValue\":\"e2e-reuse-m2\"},\"q\":{\"stringValue\":\"e2e-FB-1\"}}}},{\"mapValue\":{\"fields\":{\""
     },
     {
       "label": "deliver: references keep the chosen order",
@@ -157,7 +157,7 @@
     {
       "label": "results: graded from the catalog key",
       "ok": true,
-      "detail": "剰余の定理と因数定理提出 1人・未提出 0人（名簿の登録数から）空欄別の正答率問1 答え100%正1・誤0・未0問2 答え0%正0・誤1・未0　多い誤答：②（1）生徒別（〇 正解・× 誤り・− 未回答）番号氏名12正解5合成 生徒A〇×1/2問題と解説を表示正解 0 / 2 欄問1剰余の定理と因数定理最終解答のみ合成問題：整式 x3+2x2+ax+2 が x−1 で割り切れるとき、定数 a の値を"
+      "detail": "剰余の定理と因数定理提出 1人・未提出 0人（名簿の登録数から）空欄別の正答率問1 答え100%正1・誤0・未0問2 答え0%正0・誤1・未0　多い誤答：②（1）生徒別（〇 正解・× 誤り・− 未回答）番号氏名12正解5合成 生徒A〇×1/2問題と解説を表示正解 0 / 2 欄問1剰余の定理と因数定理最終解答のみ合成問題：整式 P(x) を x−1 で割った余りが 3 のとき、P(1) の値を求め"
     },
     {
       "label": "results: student row by seat",
@@ -175,7 +175,7 @@
     {
       "label": "photo: the factor-theorem family ranks first, with the shared method",
       "ok": true,
-      "detail": "合成章 ＞ 合成節 ＞ 剰余の定理と因数定理・類題・FA-1一致 55％（因数定理・3次式・2次式）・同じ形式 2問選ぶ合成問題：整式 x3+1x2+ax+2 が x−1 で割り切れるとき、定数 a の値を求めよ。① 11② 21③ 31④ 41"
+      "detail": "合成章 ＞ 合成節 ＞ 剰余の定理と因数定理・類題・FA-1一致 55％（因数定理・3次式・2次式）・同じ形式 2問選ぶ合成問題：整式 x3+1x2+ax+2\\displaystyle x^3+1x^2+ax+2x3+1x2+ax+2 が x−1\\displaystyle x-1x−1 で割り切れるとき、定数 a\\di"
     },
     {
       "label": "photo: same-family count shown",
