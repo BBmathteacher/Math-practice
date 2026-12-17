@@ -7,6 +7,7 @@
   "publicUrl": "https://bbmathteacher.github.io/Math-practice/",
   "updatedAt": "2026-12-17",
   "features": [
+    {"id":"staff-chapter-registration-count","title":"教材管理：章別の登録数と配信数を分離","implemented":true,"verified":true,"released":false,"evidence":"ローカル単体5/5合格（未配信1,368問・0と未取得・上限・権限/通信障害・旧形式）。認証付きブラウザCIと本番確認待ち。"},
     {"id":"auth-roles","title":"生徒・教員・管理者の入口分離と役割確認","implemented":true,"verified":false,"released":true,"evidence":"2026-12-08〜09 のコミット群。自動テスト・検証記録なし（本番）。GitHub Pages「pages build and deployment」成功（run 48220984335, 2026-12-09, ed47ba7）"},
     {"id":"materials-sync","title":"教材・問題の Firestore 同期と公開設定","implemented":true,"verified":true,"released":true,"evidence":"エミュレータ E2E 58/58（docs/e2e-2026-12-07/results.json、2026-12-07 時点の版）。GitHub Pages「pages build and deployment」成功（run 48220984335, 2026-12-09, ed47ba7）"},
     {"id":"bulk-import","title":"一括登録（schemaVersion 1・2、既存 ID は上書きしない）","implemented":true,"verified":true,"released":true,"evidence":"tests/unit.test.js 7/7（2026-12-09 Dev Core 側で実行）、エミュレータ E2E 58/58（2026-12-07）。GitHub Pages「pages build and deployment」成功（run 48220984335, 2026-12-09, ed47ba7）"},
@@ -68,6 +69,7 @@
     {"id":"wif-smoke","title":"Firebase鍵なし接続","implemented":true,"verified":false,"released":false}
   ],
   "tasks": [
+    {"id":"staff-chapter-count-check","title":"教材管理の章別登録数と配信数の本番表示確認","status":"検証待ち","priority":"高","evidence":"章を開いて登録数を取得。管理画面の非公開問題は再登録不要。Rules・教材データ変更なし。"},
     {"id":"urgent-1216","title":"緊急一斉改修の本番反映：CI 合格 → 管理者確認 → Rules 適用 → PR マージ（docs/urgent-stability-weekly-2026-12-16.md）。数学Ⅱ公開完了までスクリプト更新しない","status":"検証待ち","priority":"高"},
     {"id":"review-studio-release","title":"5min Review 本番確認：テストクラスで教材から作成・写真から作成・自作の配信（管理者）","status":"検証待ち","priority":"高"},
     {"id":"scale-300","title":"300人規模の読み取り（推定5.8万〜10万回/日）を5万回以内にする（ランキング集計方式の検討）","status":"未着手","priority":"中"},
@@ -90,7 +92,7 @@
     {"id":"storage-plan","title":"学習記録の容量対策（改修後も30問/日・100人で3年目に1 GiB 超の推計。月次集約の保存・アーカイブ、またはBlaze判断）","status":"未着手","priority":"中"},
     {"id":"unit-trial","title":"1単元の試験運用（QUANTUM で設計確認・評価・教員承認 → 取込 → 公開。docs/unit-trial-release-2026-12-14.md）","status":"保留","priority":"高"},
     {"id":"math2-duplicates","title":"数学Ⅱ 内容重複22組と QUANTUM「同値重複0」の食い違いを QUANTUM 側で確認","status":"未着手","priority":"中"},
-    {"id":"mathC-vector-release","title":"数学C ベクトル 1,368問（公開候補として確定）：非公開登録（BB QUANTUM releases/mathC-vector-A の手順1）→ 教員確認（50形式・159問）→ 管理者承認後に配信版（数学A・Ⅱを含む）の公開","status":"検証待ち","priority":"中"},
+    {"id":"mathC-vector-release","title":"数学C ベクトル 1,368問（公開候補として確定）：非公開登録済み（管理画面で全件確認）→ 教員確認（50形式・159問）→ 管理者承認後に配信版（数学A・Ⅱを含む）の公開","status":"検証待ち","priority":"中"},
     {"id":"math-katex-release-check","title":"KaTeXのiPhone/iPad実機確認","status":"検証待ち","priority":"高","evidence":"全体CI合格、本番Pages公開済。教員プレビュー等で実問題・解説・選択肢・長い数式・Weekly動作を実端末確認。障害時は ?mathRenderer=legacy。"},
     {"id":"wif-live","title":"鍵なし接続の初回確認","status":"検証待ち","priority":"高"}
   ],

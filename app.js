@@ -252,6 +252,7 @@
     const request = netRetry(() => cloud().collection("mathPracticeQuestions").limit(3000).get({source:"server"})).then(snap => {
       if (current !== session) return;
       staffInventoryLoaded = true;
+      teacherInventory.clear(); // legacy edit operations may have changed registration flags
       data.questions = snap.docs.map(d => {
         const q = {id:d.id,...d.data()};
         return {...q,subunit:reviewedUnit(q,q.subunit)};
@@ -456,6 +457,7 @@
     window.MathPracticeQuestionSource?.clear(); // no question bodies stay on a suspended device
     studentHistory.clear();
     data = {materials:[],questions:[],history:[]};
+    teacherInventory.clear();
     resetStaffPages();
     stopDaily();
     if (weeklyDialog.open) weeklyClose();
@@ -501,6 +503,7 @@
     cloudReady = false;
     appliedCatalogs.clear();
     teacherDelivery.clear();
+    teacherInventory.clear();
     data = {materials:[],questions:[],history:[]};
     await loadCloudData();
     if (current === session && cloudReady) show(cloudRole === "admin" ? "teacher-view" : cloudRole === "teacher" ? "teacher-home-view" : "student-view");
@@ -691,6 +694,7 @@
   $("question-form").addEventListener("submit", async e => {
     e.preventDefault(); const f = new FormData(e.currentTarget);
     const item = { id: "q-" + Date.now(), materialId: f.get("materialId"), text: f.get("text").trim(), choices: [0,1,2,3].map(i => f.get("choice" + i).trim()), answer: Number(f.get("answer")), explanation: f.get("explanation").trim(), published: f.get("published") === "on", subject:"数学A", chapter:"場合の数と確率", section:["集合の要素の個数","場合の数","順列","組合せ"].includes(f.get("subunit"))?"場合の数":"確率", subunit:f.get("subunit"), problemNumber:f.get("problemNumber").trim(), kind:f.get("kind") }; try { await writeCloud("mathPracticeQuestions",item.id,item); data.questions.push(item); } catch(err){alert("保存できませんでした");return;}
+    teacherInventory.clear();
     save(); $("question-form").reset(); $("question-dialog").close(); renderTeacher();
   });
   $("teacher-materials").addEventListener("change", async e => {
@@ -701,6 +705,7 @@
   $("teacher-questions").addEventListener("change", async e => {
     const id = e.target.dataset.publishQuestion; if (!id) return;
     const question = data.questions.find(q => q.id === id); if (question) {try {await writeCloud("mathPracticeQuestions",id,{published:e.target.checked}); question.published=e.target.checked;} catch(err){alert("保存できませんでした");}}
+    teacherInventory.clear();
     save(); renderTeacher();
   });
   function firestoreSafe(value){
@@ -825,6 +830,36 @@
   const scope={teacher:"数学A",student:"数学A"};
   // Catalog rows carry delivery metadata only. Keep them out of the editable Firestore inventory.
   const teacherDelivery = new Map();
+  // Chapter-specific registration inventory, opt-in to avoid reading all private question bodies on login.
+  // Only compact metadata is kept in memory. Never use these rows as input to publication or editing.
+  const teacherInventory = new Map(), staffInventoryApi = window.MathPracticeStaffInventory;
+  const chapterKey = (subject,chapter) => JSON.stringify([subject,chapter]);
+  function materialsForChapter(subject,chapter) {
+    return data.materials.filter(m=>normalizeSubject(m.subject||m.unit)===subject&&chapterOf(m)===chapter);
+  }
+  async function loadTeacherInventory(subject,chapter) {
+    if (!cloudReady || !["teacher","admin"].includes(cloudRole)) return;
+    const key=chapterKey(subject,chapter), previous=teacherInventory.get(key);
+    if (previous?.state==="loading") return;
+    const current=session, materialIds=materialsForChapter(subject,chapter).map(m=>m.id);
+    const entry={state:"loading",rows:[]};
+    teacherInventory.set(key,entry);
+    const isCurrent=()=>current===session&&teacherInventory.get(key)===entry&&cloudReady;
+    hierarchy("teacher");
+    try {
+      const result=await staffInventoryApi.load(materialIds,async (id,limit)=>{
+        const snap=await netRetry(()=>cloud().collection("mathPracticeQuestions").where("materialId","==",id)
+          .limit(limit).get({source:"server"}));
+        return snap.docs.map(d=>{const q={...d.data(),id:d.id};return {...q,subunit:reviewedUnit(q,q.subunit)};});
+      },isCurrent);
+      if(isCurrent())Object.assign(entry,result);
+    } catch {
+      if(isCurrent())entry.state="error";
+    } finally {
+      if(isCurrent()&&scope.teacher===subject)hierarchy("teacher");
+    }
+  }
+
   async function loadTeacherDelivery(subject) {
     const reader = bank;
     if (!reader || !["teacher","admin"].includes(cloudRole) ||
@@ -856,34 +891,39 @@
     const chapters=[...new Set([...curriculum[subject],...mats.map(chapterOf)])];
     const needsCatalog = m => !teacher && bank?.hierarchical && missingCatalog([m]).length > 0;
     const delivery=teacher ? teacherDelivery.get(subject) : null;
-    const qsFor=ms=>{
+    const openChapters=new Set([...target.querySelectorAll("details[data-material-chapter][open]")].map(el=>el.dataset.materialChapter));
+    const deliveryFor=ms=>{
       const materials=new Map(ms.map(m=>[m.id,m]));
-      const rows=data.questions.filter(q=>materials.has(q.materialId)&&(teacher||q.published));
-      if (!teacher) return rows;
-      const merged=new Map(rows.map(q=>[q.id,q]));
-      for (const q of delivery?.rows || []) {
-        const material=materials.get(q.materialId);
-        if(material) merged.set(q.id,{...q,published:q.published && material.published===true});
-      }
-      return [...merged.values()];
+      return (delivery?.rows||[]).filter(q=>q.published===true&&materials.get(q.materialId)?.published===true);
     };
+    const deliveryLabel=ms=>!ms.length||delivery?.state==="ready" ? "配信 "+deliveryFor(ms).length.toLocaleString("ja-JP")+"問"
+      : delivery?.state==="error"?"配信数 取得失敗":"配信数 未取得";
     const buttons=Object.keys(curriculum).map(k=>'<button type="button" data-subject="'+k+'" style="padding:18px 8px;border:1px solid #c9d6e8;border-radius:12px;font:inherit;font-weight:700;background:'+(k===subject?'#2358ac;color:white':'white;color:#2358ac')+'">'+k+'</button>').join("");
-    const summary=(name,qs)=>'<summary style="cursor:pointer;padding:12px;font-weight:700">'+escapeHTML(name)+' <small style="font-weight:400;color:#65758b">'+escapeHTML(counts(qs))+'</small></summary>';
+    const summary=(name,qs,label=counts(qs))=>'<summary style="cursor:pointer;padding:12px;font-weight:700">'+escapeHTML(name)+' <small style="font-weight:400;color:#65758b">'+escapeHTML(label)+'</small></summary>';
     const deliveryStatus=!teacher || delivery?.state==="ready" ? "" : delivery?.state==="error"
       ? '<p role="status">配信目録を取得できません。科目を選び直すと再試行できます。</p>'
       : '<p role="status">配信目録を確認中です。</p>';
     target.style.display="block";
-    target.innerHTML='<div class="lesson-subjects">'+buttons+'</div><h3>'+subject+' — 単元一覧</h3>'+deliveryStatus+chapters.map(ch=>{
-      const ms=mats.filter(m=>chapterOf(m)===ch), qs=qsFor(ms);
+    target.innerHTML='<div class="lesson-subjects">'+buttons+'</div><h3>'+subject+' — 単元一覧</h3>'+deliveryStatus+
+      (teacher?'<p>登録数は章を開いて取得できます。公開設定（問題の公開フラグ）と生徒への配信数は別の集計です。</p>':'')+chapters.map(ch=>{
+      const ms=mats.filter(m=>chapterOf(m)===ch), key=chapterKey(subject,ch);
+      const entry=teacher?(ms.length?teacherInventory.get(key):{state:"ready",rows:[]}):null;
+      const registered=teacher&&entry?.state==="ready";
+      const qs=teacher?(registered?entry.rows:deliveryFor(ms)):data.questions.filter(q=>ms.some(m=>m.id===q.materialId)&&q.published);
+      const detailLabel=rows=>teacher?(registered?staffInventoryApi.label({state:"ready",rows}):delivery?.state==="ready"?"配信目録 "+counts(rows):"配信数 未取得"):counts(rows);
+      const chapterLabel=teacher?staffInventoryApi.label(entry)+" · "+deliveryLabel(ms):counts(qs);
+      const inventoryButton=teacher&&ms.length?'<button class="secondary-button" type="button" data-load-inventory="'+escapeHTML(ch)+'"'+
+        (entry?.state==="loading"?' disabled':'')+'>'+ (entry?.state==="ready"?'登録数を更新':entry?.state==="loading"?'登録数を確認中…':'登録数を取得')+'</button><p role="status">'+escapeHTML(staffInventoryApi.label(entry))+'</p>':'';
+
       const secNames=[...new Set([...(subject==="数学A"&&ch==="場合の数と確率"?Object.keys(sections):[]),...qs.map(q=>q.section||"未分類")])];
       const materialRows=ms.map(m=>'<div class="admin-row"><div>'+escapeHTML(m.title)+'</div>'+(teacher?'<label><input type="checkbox" data-publish-material="'+escapeHTML(m.id)+'" '+(m.published?'checked':'')+'> 公開</label>':'<button class="primary-button" data-start="'+escapeHTML(m.id)+'" '+(publishedQuestions(m.id).length||needsCatalog(m)?'':'disabled')+'>'+ (needsCatalog(m)?'教材の単元を読み込む':'演習を始める')+'</button>')+'</div>').join("");
-      return '<details class="panel" style="margin:10px 0">'+summary(ch,qs)+materialRows+(!ms.length?'<p style="padding:12px">教材未登録</p>':'')+secNames.map(sec=>{
+      return '<details class="panel" data-material-chapter="'+escapeHTML(key)+'"'+(openChapters.has(key)?' open':'')+' style="margin:10px 0">'+summary(ch,qs,chapterLabel)+inventoryButton+materialRows+(!ms.length?'<p style="padding:12px">教材未登録</p>':'')+secNames.map(sec=>{
         const sq=qs.filter(q=>(q.section||"未分類")===sec);
         const units=[...new Set([...(subject==="数学A"&&ch==="場合の数と確率"?sections[sec]||[]:[]),...sq.map(q=>q.subunit||"未分類")])].sort((a,b)=>lessonRank(a)-lessonRank(b));
-        return '<details style="margin-left:16px">'+summary(sec,sq)+units.map(u=>{
+        return '<details style="margin-left:16px">'+summary(sec,sq,detailLabel(sq))+units.map(u=>{
           const uq=sq.filter(q=>(q.subunit||"未分類")===u);
           const numbers=[...new Set(uq.map(q=>q.problemNumber||q.id))];
-          return '<details style="margin-left:16px">'+summary(u,uq)+numbers.map(n=>'<div style="padding:8px 16px">問題 '+escapeHTML(n)+' · '+escapeHTML(counts(uq.filter(q=>(q.problemNumber||q.id)===n)))+'</div>').join("")+'</details>';
+          return '<details style="margin-left:16px">'+summary(u,uq,detailLabel(uq))+numbers.map(n=>'<div style="padding:8px 16px">問題 '+escapeHTML(n)+' · '+escapeHTML(detailLabel(uq.filter(q=>(q.problemNumber||q.id)===n)))+'</div>').join("")+'</details>';
         }).join("")+'</details>';
       }).join("")+'</details>';
     }).join("");
@@ -893,6 +933,7 @@
   renderStudent=function(){oldStudent();hierarchy("student");};
   for(const role of ["teacher","student"]){
     $(role==="teacher"?"teacher-materials":"student-materials").addEventListener("click",e=>{
+      const load=e.target.closest("[data-load-inventory]");if(role==="teacher"&&load){loadTeacherInventory(scope.teacher,load.dataset.loadInventory);return;}
       const b=e.target.closest("[data-subject]");if(!b)return;scope[role]=b.dataset.subject;hierarchy(role);if(role==="teacher")loadTeacherDelivery(scope.teacher);
     });
   }
