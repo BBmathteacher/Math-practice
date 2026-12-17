@@ -1,0 +1,34 @@
+name: Firebase keyless connection
+on:
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: mp-firebase-keyless-connection
+  cancel-in-progress: false
+jobs:
+  connection:
+    if: github.repository == 'BBmathteacher/Math-practice' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Authenticate using short-lived OIDC
+        id: auth
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        with:
+          project_id: pc-challenge-7245a
+          workload_identity_provider: projects/934399403639/locations/global/workloadIdentityPools/mp-gh-smoke/providers/github
+          service_account: mp-gh-smoke@pc-challenge-7245a.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_lifetime: 600s
+          create_credentials_file: false
+          export_environment_variables: false
+      - name: Check Firestore database metadata only
+        env:
+          MP_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: python3 scripts/firebase-connection-check.py

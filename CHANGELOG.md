@@ -1,5 +1,8 @@
 # CHANGELOG — Math Practice
 
+## Unreleased — Firebase 鍵なし接続（2026-12-17）
+- メタデータのみの OIDC 接続確認 Workflow とオフラインテストを追加。本番設定未変更。
+
 ## Unreleased
 - 2026-12-17 5min Review の学習記録連携：登録教材から配信した5min Reviewの解答を通常の学習記録（practiceMode review5）に追加し、苦手克服・間隔反復・学習カルテ・クラスの学習状況で使えるようにした。端末の送信キュー（5問で1書き込み）、配信ごとに1回、Rules 変更なし。試験：単体9・ブラウザ55。
 - 2026-12-17 iPad/Safari互換性：静的 Response.json 未対応環境で目録の全教材が取得できない不具合を再現し、Responseコンストラクタへ変更。回帰試験22/22。本番実機要確認。

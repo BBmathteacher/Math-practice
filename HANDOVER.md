@@ -1,5 +1,9 @@
 # HANDOVER — Math Practice
 
+## 2026-12-17 Firebase 鍵なし接続
+- 手動起動・main 限定のメタデータ接続確認を追加。文書・Rules・認証アカウントへの変更なし。
+- 初回 IAM 設定と実接続は未実施。教材公開操作は既存の管理者承認手順を維持。
+
 最終更新：2026-12-17　担当：Claude（Weekly 緊急修正＋5min Review 既存教材の再利用。版 2.2.0-rc）
 
 ## 12月17日 5min Review の学習記録連携（ブランチ claude/5min-review-history、基点 main 985c462）
