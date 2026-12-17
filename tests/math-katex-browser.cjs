@@ -105,19 +105,31 @@ async function populate(page) {
       results.push({width,firstCoreRequests:4,fontRequests:fontFiles.length,fontBytes,repeatCoreRequests:0,...metrics});
       await page.close();
     }
-    for (const mode of ["legacy","asset-failure"]) {
+    for (const mode of ["legacy","no-intersection-observer","no-mutation-observer","asset-failure","no-response-json"]) {
       const page=await browser.newPage({viewport:{width:390,height:900}});
       let requests=0;
       page.on("request",r=>{if(isAsset(r.url()))requests++;});
+      if(mode==="no-intersection-observer")await page.addInitScript(()=>{window.IntersectionObserver=undefined;});
+      if(mode==="no-mutation-observer")await page.addInitScript(()=>{window.MutationObserver=undefined;});
+      if(mode==="no-response-json")await page.addInitScript(()=>{Response.json=undefined;});
       if(mode==="asset-failure")await page.route("**/vendor/katex-0.19.1/katex.min.js",r=>r.abort());
       await page.goto(url+(mode==="legacy"?"?mathRenderer=legacy":""));
       await populate(page);
       await page.evaluate(()=>document.getElementById("practice-view").classList.remove("hidden"));
+      if(mode==="no-response-json"){
+        assert.equal(await page.evaluate(()=>typeof Response.json),"undefined");
+        await page.waitForFunction(()=>document.querySelector("#question-text .katex"));
+        await page.locator("#choice").click();
+        assert.equal(await page.getAttribute("body","data-clicked"),"yes");
+        results.push({mode,katexUsable:true});
+        await page.close();
+        continue;
+      }
       if(mode==="asset-failure")await page.waitForFunction(()=>!document.querySelector("#question-text [data-mp-math-pending]"));
       assert.equal(await page.locator("#question-text .mp-math").count(),1);
       assert.equal(await page.locator("#question-text .katex").count(),0);
       await page.locator("#choice").click();
-      if(mode==="legacy")assert.equal(requests,0);
+      if(mode!=="asset-failure")assert.equal(requests,0);
       results.push({mode,legacyUsable:true,assetRequests:requests});
       await page.close();
     }

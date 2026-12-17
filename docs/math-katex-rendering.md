@@ -55,6 +55,19 @@ node tests/math-katex-browser.cjs
 
 A separate isolated check used 159 representative existing exercise cards at four widths (636 screens). No page/card overflow, raw TeX, script errors or external asset requests occurred; one long formula required its own horizontal scrolling at 320px. A tall test viewport exposed the entire card. This is a layout check, not an authenticated end-to-end test; no source question or screenshot is included in the repository.
 
+### Safari compatibility recheck (2026-12-17)
+
+The initial pull request passed all three CI jobs (run 49927923779).
+The later Weekly catalog recovery and Safari fixes have been incorporated
+without changing their code or script versions. On the combined source,
+103 local unit tests and the migration fixture passed. Nine synthetic
+browser scenarios passed, including four widths, asset failure, manual
+fallback, missing IntersectionObserver, missing MutationObserver, and
+missing static Response.json. Missing observers preserve the original
+rendering with zero additional math requests; missing Response.json
+does not prevent KaTeX rendering. These are Chromium simulations, not
+an actual iPhone/iPad Safari test. The updated PR requires its own full CI.
+
 ## Resource cost (file sizes, not production measurements)
 
 - The existing startup renderer grows from 4,743 to 9,677 B

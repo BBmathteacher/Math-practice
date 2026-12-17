@@ -1144,16 +1144,9 @@
   const scoresOf=(c,periodKey)=>weeklyEvents(c.classId).doc(c.id).collection("boards").doc(periodKey).collection("scores");
 
   async function weeklyPool(scopes) {
-    const materials=data.materials.filter(m=>m.published && (!scopes || scopes.some(k=>k[1]===m.id)));
-    const reader=bank, flat=await reader.open();
-    const rows=reader.hierarchical ? (await Promise.all(materials.map(async m=>{
-      try {return await reader.load(normalizeSubject(m.subject||m.unit),m.id);}
-      catch (error) {if(error.code==="missing-catalog-scope") return [];throw error;}
-    }))).flat() : flat;
-    const ids=new Set(materials.map(m=>m.id));
-    const keys=scopes && new Set(scopes.map(k=>JSON.stringify(k)));
-    return rows.filter(q=>q.published && ids.has(q.materialId) && (!keys || keys.has(weekly.scope(q))));
+    return (await weekly.loadPool(bank,data.materials,{scopes,normalizeSubject})).rows;
   }
+
 
   const weeklySession=key=>{
     try {return JSON.parse(localStorage.getItem(key));} catch {return null;}
@@ -1585,9 +1578,21 @@
     newTab.onclick=async()=>{
       select(newTab);pane.textContent="教材を読み込み中…";
       try {
-        const pool=await (poolPromise??=weeklyPool());
-        if(live()&&newTab.classList.contains("is-active")) {notice.textContent="";configureWeekly(pane,pool,classes,live,delivered);}
-      } catch {poolPromise=null;if(live()) pane.textContent="教材を読み込めません。通信を確認してください。";}
+        const {rows:pool,failed}=await (poolPromise??=weekly.loadPool(bank,data.materials,{allowPartial:true,normalizeSubject}));
+        if(failed.length) poolPromise=null; // Reopening the tab retries only the previously failed catalog reads.
+        if(live()&&newTab.classList.contains("is-active")) {
+          if(!pool.length) {
+            pane.textContent=failed.length?"教材を取得できませんでした。「新しく配信する」を押すと再試行できます。":"公開中の出題可能な教材がありません。教材の公開状態を確認してください。";
+            poolPromise=null;
+            return;
+          }
+          notice.textContent=failed.length?failed.length+"件の教材を取得できませんでした。読み込めた教材から配信できます。再取得は「新しく配信する」を押してください。":"";
+          configureWeekly(pane,pool,classes,live,delivered);
+        }
+      } catch(error) {
+        poolPromise=null;
+        if(live()&&newTab.classList.contains("is-active")) pane.textContent=(error.code==="permission-denied"?"教材の閲覧権限がありません。":error.code==="catalog-not-found"?"公開教材の目録が見つかりません。":"教材目録を取得できませんでした。")+"「新しく配信する」を押すと再試行できます。";
+      }
     };
     listTab.onclick();
   }
