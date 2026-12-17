@@ -117,3 +117,14 @@ test("P2: a BB QUANTUM intake request row (数学A), checked before it is saved"
   assert.match(match.quantumRequest({...base, answer:" "}, "mp-1").problems.join(), /正答/);
   assert.match(match.quantumRequest(base, "bad id!").problems.join(), /原題ID/);
 });
+
+test("P3: answered catalog questions become learning records (blank answers are skipped)", () => {
+  const parts = [q("a", {answer:1}), q("b", {answer:0}), q("c")].map(x => core.fromBank(x).question);
+  const rows = core.historyRows("d-1", parts, [["1"], ["3"], [""]]);
+  assert.equal(rows.length, 2);
+  assert.deepEqual(rows.map(r => [r.questionId, r.selected, r.correct]), [["a", 1, true], ["b", 3, false]]);
+  assert.equal(rows[0].reviewKey, "rv:d-1");
+  assert.equal(rows[0].materialId, "m2");
+  assert.ok(!("text" in rows[0]) && !("answer" in rows[0]));
+  assert.deepEqual(core.historyRows("d", parts, [["9"], ["x"], []]), []);
+});
