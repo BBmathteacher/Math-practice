@@ -1,5 +1,8 @@
 # CHANGELOG — Math Practice
 
+## Unreleased — 非公開登録の事前検査（2026-12-18）
+- 既存登録CLIに Firebase 非接続の形式／SHA-256／件数予算検査と集計出力を追加。ローカル合成12/12、エミュレータの追加試験はCI待ち。本番書き込み・公開・Rules変更なし。
+
 ## Unreleased — Firebase 鍵なし接続（2026-12-17）
 - メタデータのみの OIDC 接続確認 Workflow とオフラインテストを追加。本番設定未変更。
 
