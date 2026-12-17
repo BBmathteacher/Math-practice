@@ -354,6 +354,17 @@
 
   function showAnswerFeedback(q,correct) {
     const feedback=$("answer-feedback"), choices=$("question-choices").querySelectorAll("button");
+    // During a challenge even the remaining lives would reveal correctness. Show only a neutral receipt.
+    if(reviewMode==="weekly") {
+      feedback.className="feedback hidden";
+      feedback.replaceChildren();
+      choices.forEach(button=>{button.disabled=true;delete button.dataset.result;});
+      $("answer-status").textContent="回答を記録しました。";
+      $("check-answer").classList.add("hidden");
+      $("next-question").textContent=activeIndex+1<activeQuestions.length?"次の問題へ →":"演習を終了する";
+      $("next-question").classList.remove("hidden");
+      return;
+    }
     feedback.className = "feedback " + (correct ? "correct" : "incorrect");
     feedback.innerHTML = '<strong>解説</strong>' + window.MathPracticeMath.explanation(
       q.explanation || "解説はまだ登録されていません。", q.mathFormat);
@@ -1459,8 +1470,7 @@
     if(left<=0) {finishWeekly();return;}
     const locked=Math.max(0,Math.ceil((progress.unlock-now)/1000));
     clock.hidden=false;
-    const lives=weekly.livesLeft(weeklyRun.challenge.wrongLimit,setResults);
-    clock.textContent="残り "+Math.ceil(left/1000)+"秒"+(lives===null?"":" · ♥ 残りライフ "+lives)+(locked ? " · 回答まで "+locked+"秒" : "");
+    clock.textContent="残り "+Math.ceil(left/1000)+"秒"+(locked ? " · 回答まで "+locked+"秒" : "");
     if(!answered) $("check-answer").disabled=locked>0 || selectedChoice===null;
   }
 
@@ -1736,7 +1746,7 @@
       '<label>出題数 <select data-count><option>10</option><option>30</option><option>50</option></select></label>'+
       '<label>制限時間（分） <input type="number" min="1" max="180" value="10" data-min></label>'+
       '<label>回答ロック（秒） <select data-lock><option>5</option><option>10</option></select></label>'+
-      '<label>誤答ライフ（0＝無制限） <input type="number" min="0" max="10" step="1" value="2" data-wrong-limit></label>'+
+      '<label>誤答ライフ <select data-wrong-limit></select></label>'+
       '<label>受験回数 <select data-attempts><option value="daily">1日1回</option><option value="once">期間中1回</option></select></label>'+
       '<label>開始日 <input type="date" data-start></label><label>終了日 <input type="date" data-end></label></div></section>'+
       '<p role="status" class="weekly-summary"></p><button type="button" class="primary-button weekly-preview-button" data-preview>出題を確認する</button><div data-preview-output></div></div>';
@@ -1769,7 +1779,14 @@
     if(!classes.length)destinations.append("配信可能な授業集団がありません。担当設定と利用状態を確認してください。");
     const chosen=()=>classes.filter(c=>[...destinations.querySelectorAll("input:checked")].some(e=>e.value===c.id));
     find("start").value=find("end").value=weekly.dateKey();
-    find("count").addEventListener("change",()=>{find("wrong-limit").max=find("count").value;});
+    const updateLifeOptions=()=>{
+      const select=find("wrong-limit"), n=Number(find("count").value);
+      const previous=select.value===""?2:Number(select.value);
+      options(select,Array.from({length:n+1},(_,i)=>[String(i),i===0?"無制限":i+"回"]));
+      select.value=String(Math.min(previous,n));
+    };
+    updateLifeOptions();
+    find("count").addEventListener("change",updateLifeOptions);
     subject.onchange=updateChapters;chapter.onchange=updateUnits;updateChapters();
     const selected=()=>pool.filter(q=>ranges.has(weekly.scope(q)));
     function showRanges(){

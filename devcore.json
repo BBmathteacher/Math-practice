@@ -408,7 +408,7 @@
     },
     {
       "id": "weekly-life",
-      "title": "Weekly 誤答ライフ",
+      "title": "Weekly 誤答ライフ・受験中は正誤非表示",
       "implemented": true,
       "verified": false,
       "released": false,

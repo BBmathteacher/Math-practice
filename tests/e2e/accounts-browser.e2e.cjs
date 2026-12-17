@@ -357,7 +357,7 @@ async function run(browser, name, viewport, classId) {
     await weeklyPreview.locator("[data-title]").fill(title);
     await weeklyPreview.locator("[data-comment]").fill(comment);
     await weeklyPreview.locator("[data-attempts]").selectOption(attempts);
-    await weeklyPreview.locator("[data-wrong-limit]").fill(attempts==="daily"?"0":"2");
+    await weeklyPreview.locator("[data-wrong-limit]").selectOption(attempts==="daily"?"0":"2");
     await weeklyPreview.locator("[data-subject]").selectOption("数学A");
     await weeklyPreview.locator("[data-destinations] input").evaluateAll((inputs,id)=>inputs.forEach(input=>{input.checked=input.value===id;input.dispatchEvent(new Event("change",{bubbles:true}));}),classId);
     await weeklyPreview.locator("[data-units] input").first().check();
@@ -613,18 +613,16 @@ async function run(browser, name, viewport, classId) {
   check(`${name}: Weekly reload retains the same question and choice order`,
     weeklyText===await s.page.locator("#question-text").textContent() &&
       JSON.stringify(weeklyChoices)===JSON.stringify(await s.page.locator("#question-choices button").allTextContents()));
-  // Answer until one answer is wrong (the response lock is 5 seconds).
-  let weeklyWrong = 0, weeklyAnswered = 0;
-  for (let i = 0; i < 6 && !weeklyWrong; i++) {
-    await s.page.locator("#question-choices button").first().click();
-    await s.page.waitForFunction(()=>!document.querySelector("#check-answer").disabled, null, {timeout: 15000});
-    await s.page.click("#check-answer");
-    await s.page.locator("#answer-feedback:not(.hidden)").waitFor();
-    weeklyAnswered++;
-    if (await s.page.locator("#answer-feedback.incorrect").count()) weeklyWrong++;
-    await s.page.click("#next-question");
-  }
-  const weeklyScore = weeklyAnswered - weeklyWrong;
+  // Synthetic choice 0 is always wrong; Weekly must not reveal the answer during the attempt.
+  const weeklyWrong=1, weeklyAnswered=1, weeklyScore=0;
+  await s.page.locator("#question-choices button").filter({has:s.page.locator("span:text-is('0')")}).click();
+  await s.page.waitForFunction(()=>!document.querySelector("#check-answer").disabled,null,{timeout:15000});
+  await s.page.click("#check-answer");
+  await s.page.locator("#answer-status").filter({hasText:"回答を記録しました。"}).waitFor();
+  check(`${name}: Weekly hides grading, correct choice and explanation until finish`,
+    await s.page.locator("#answer-feedback").isHidden() &&
+    await s.page.locator("#question-choices [data-result]").count()===0);
+  await s.page.click("#next-question");
   // The connection drops just as time runs out: the result is kept on the device, shown as not saved, and sent
   // automatically when the connection returns (exactly once).
   if (name === "phone") await s.page.context().setOffline(true);
@@ -690,12 +688,12 @@ async function run(browser, name, viewport, classId) {
   // The second delivery has two lives. The synthetic choice 0 is always incorrect.
   await weeklyCard(W2).getByRole("button",{name:"受験を始める"}).click();
   await s.page.waitForSelector("#practice-view:not(.hidden)");
-  await s.page.getByText(/残りライフ 2/).waitFor();
+  check(`${name}: Weekly hides remaining lives`,await s.page.getByText(/残りライフ/).count()===0);
   await s.page.locator("#question-choices button").filter({has:s.page.locator("span:text-is('0')")}).click();
   await s.page.waitForFunction(()=>!document.querySelector("#check-answer").disabled,null,{timeout:15000});
   await s.page.click("#check-answer");
-  await s.page.getByText(/残りライフ 1/).waitFor();
-  await s.page.click("#next-question");
+  await s.page.locator("#answer-status").filter({hasText:"回答を記録しました。"}).waitFor();
+  check(`${name}: the first wrong answer is not disclosed`,await s.page.locator("#answer-feedback").isHidden() && await s.page.getByText(/残りライフ/).count()===0);
   await s.page.reload();
   await s.page.waitForFunction(()=>window.mathPracticeFirebase?.auth?.currentUser);
   await s.page.click("[data-role=student]");
@@ -703,7 +701,9 @@ async function run(browser, name, viewport, classId) {
   if(await learnerWeekly().isHidden()) await s.page.locator("details.student-extra > summary").click();
   await learnerWeekly().click();
   await weeklyCard(W2).getByRole("button",{name:"受験を再開する"}).click();
-  await s.page.getByText(/残りライフ 1/).waitFor();
+  await s.page.locator("#answer-status").filter({hasText:"回答を記録しました。"}).waitFor();
+  check(`${name}: resumed answer still hides correctness`,await s.page.locator("#answer-feedback").isHidden() && await s.page.locator("#question-choices [data-result]").count()===0);
+  await s.page.click("#next-question");
   await s.page.locator("#question-choices button").filter({has:s.page.locator("span:text-is('0')")}).click();
   await s.page.waitForFunction(()=>!document.querySelector("#check-answer").disabled,null,{timeout:15000});
   await s.page.click("#check-answer");
