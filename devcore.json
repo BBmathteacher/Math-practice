@@ -5,7 +5,7 @@
   "version": "2.2.0-rc（通信安定化・Weekly 複数配信）",
   "stage": "検証待ち",
   "publicUrl": "https://bbmathteacher.github.io/Math-practice/",
-  "updatedAt": "2026-12-16",
+  "updatedAt": "2026-12-17",
   "features": [
     {
       "id": "auth-roles",
@@ -437,23 +437,31 @@
       "implemented": true,
       "verified": true,
       "released": false,
-      "evidence": "同上。正答は提出後か受付終了2分後まで生徒に非公開（Rules）。設計：docs/5min-review-studio.md。Rules 適用と本番確認は管理者承認待ち"
+      "evidence": "同上。正答は提出後か受付終了2分後まで生徒に非公開（Rules）。"
     },
     {
       "id": "review-bank-reuse",
-      "title": "5min Review 教材から作成：承認済み問題を単元・出題形式で絞り、ランダム／手動で配信（参照のみ保存）",
+      "title": "5min Review 教材から作成（承認済み問題を参照で配信）",
       "implemented": true,
       "verified": true,
       "released": false,
-      "evidence": "claude/5min-review-reuse。単体8・Rules 104・ブラウザ51（エミュレータ）。Rules 適用は承認待ち"
+      "evidence": "PR #43。単体8・Rules 104・ブラウザ51（エミュレータ）"
     },
     {
       "id": "review-photo-pdf",
-      "title": "5min Review 写真から作成：規則ベースの類題候補、SPECTRA出力の読込、QUANTUM依頼ファイル",
+      "title": "5min Review 写真から作成（規則ベースの類題候補、SPECTRA読込、QUANTUM依頼）",
       "implemented": true,
       "verified": true,
       "released": false,
-      "evidence": "同上（docs/5min-review-reuse.md）。写真のOCRは未接続"
+      "evidence": "PR #43。写真のOCRは未接続"
+    },
+    {
+      "id": "weekly-catalog-recovery",
+      "title": "Weekly教材取得・Safari互換性",
+      "implemented": true,
+      "verified": true,
+      "released": true,
+      "evidence": "単体22/22・Pages 49933882098。実機未確認。"
     }
   ],
   "tasks": [
@@ -618,7 +626,7 @@
     "passed": 758,
     "failed": 0,
     "skipped": 0,
-    "source": "エミュレータ（5min-review-reuse）：単体103、Rules 312、ブラウザ343"
+    "source": "エミュレータ：単体103、Rules 312、ブラウザ343"
   },
   "deploy": {
     "status": "success",

@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-16",
+  "date": "2026-12-17",
   "passed": 51,
   "total": 51,
   "checks": [
@@ -49,7 +49,7 @@
       "label": "bank: random pick takes 2 different 出題形式",
       "ok": true,
       "detail": [
-        "e2e-LB-1",
+        "e2e-LB-2",
         "e2e-FA-2"
       ]
     },
