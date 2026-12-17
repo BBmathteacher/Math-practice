@@ -916,6 +916,7 @@
   const S = {state:null, loading:null};
   const runKey = id => "mp-review-run:" + uid() + ":" + id;
   const doneKey = id => "mp-review-done:" + uid() + ":" + id;
+  const histKey = id => "mp-review-hist:" + uid() + ":" + id;
   async function studentState(force) {
     const classId = session?.profile?.classId;
     if (!classId || session.preview) return {none:true};
@@ -1006,15 +1007,27 @@
       submit:async (values, elapsed) => {
         const answers = core.encodeResponses(d, values);
         const ref = db().collection("mpReviewSubmissions").doc(d.id + "_" + uid());
+        let fresh = true;
         try {
           await ref.set({uid:uid(), classId, deliveryId:d.id, title:d.title, seat:session.profile.number, answers, elapsedMs:Math.round(Math.min(elapsed, 3660000)), submittedAt:FV().serverTimestamp()});
         } catch (error) {
           // A resend after a lost reply finds the first submission already stored.
           const existing = await ref.get({source:"server"}).catch(() => null);
           if (!existing?.exists) throw error;
+          fresh = false;
         }
         store.set(doneKey(d.id), {answers}); store.del(runKey(d.id));
         if (S.state?.delivery?.id === d.id) S.state.submitted = true;
+        // Catalog questions: the answers also join the learning history (苦手克服・カルテ), once per delivery.
+        // Not when the submission was already stored (another device or a lost reply): no double records.
+        if (bankKey && fresh && !store.get(histKey(d.id))) {
+          try {
+            const rows = core.historyRows(d.id, d.questions, core.decodeResponses(answers)).map((r, i) => ({...r,
+              questionText:window.MathPracticeMath.plain(d.questions.find(q => q.id === r.questionId)?.stem || "", "texlite1").slice(0, 200)}));
+            window.MathPracticeRecordReview?.(rows);
+            store.set(histKey(d.id), 1);
+          } catch {}
+        }
         if (bankKey) return bankKey;
         try { return await fetchKey(classId, d.id); } catch { return null; }
       },

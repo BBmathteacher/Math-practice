@@ -232,6 +232,21 @@
     return refs.filter(r => r && ["s", "m", "q"].every(k => typeof r[k] === "string" && r[k] && r[k].length <= REF)).slice(0, LIMITS.questions);
   }
 
+  // Learning records for a submitted catalog delivery: one per answered question (blank answers are not
+  // attempts). questions: from fromBank (question.source = the catalog row). Choice index 0–3 only.
+  function historyRows(deliveryId, questions, responses) {
+    const rows = [];
+    (questions || []).forEach((q, i) => {
+      const src = q?.source, raw = String(responses?.[i]?.[0] ?? "").trim();
+      if (!src || !/^[0-3]$/.test(raw) || Number(raw) >= src.choices.length) return;
+      const selected = Number(raw);
+      rows.push({materialId:src.materialId, questionId:src.id, subject:src.subject || "", chapter:src.chapter || "", section:src.section || "",
+        subunit:src.subunit || "", problemNumber:src.problemNumber || "", kind:src.kind || "", selected, correct:selected === src.answer,
+        reviewKey:("rv:" + deliveryId).slice(0, 80)});
+    });
+    return rows;
+  }
+
   // Catalog metadata (no bodies) → chapter / section / subunit outline with counts, in catalog order.
   function outline(meta) {
     const chapters = new Map();
@@ -270,6 +285,6 @@
 
   const api = {LABELS, LIMITS, DEFAULTS, FORMATS, ORIGINS, STATUS, numeric, normalize, check, serialize, parse, digest, segments,
     placeholders, markBlank, grade, buildDelivery, encodeResponses, decodeResponses, summarize, deadline,
-    bankUsable, fromBank, buildBankDelivery, bankRefs, outline, filterBank, familyOf, pickRandom, unitName};
+    bankUsable, fromBank, buildBankDelivery, bankRefs, historyRows, outline, filterBank, familyOf, pickRandom, unitName};
   if (typeof module !== "undefined") module.exports = api; else root.MathPracticeReviewCore = api;
 })(typeof window === "undefined" ? globalThis : window);

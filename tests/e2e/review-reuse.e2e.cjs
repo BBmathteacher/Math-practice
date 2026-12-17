@@ -241,7 +241,16 @@ async function main() {
     check("student: explanations from the catalog", (await run.locator(".rv-solution").count()) === 2 && /合成解説/.test(await run.textContent()));
     check("student: no stray placeholder text", !/null|undefined|NaN/.test(await run.textContent()));
     const sOps = await ops(s.page);
-    check("student: one submission write; reads limited to the unit files", sOps.submissions === 1 && sOps.writes === 1 && sOps.docsRead <= 3, sOps);
+    check("student: one submission write (+1 learning-record write); reads limited to the unit files", sOps.submissions === 1 && sOps.writes <= 2 && sOps.docsRead <= 3, sOps);
+    const attemptsOf = async () => (await list("mathPracticeAttempts")).filter(d => d.fields.uid?.stringValue === s.uid);
+    let rec = [];
+    for (let i = 0; i < 20 && !rec.length; i++) { rec = await attemptsOf(); if (!rec.length) await new Promise(r => setTimeout(r, 300)); }
+    const answersOf = d => (d.fields.answers?.arrayValue?.values || []).map(v => Object.fromEntries(Object.entries(v.mapValue.fields).map(([k, x]) => [k, Object.values(x)[0]])));
+    const recRows = rec.flatMap(answersOf);
+    check("history: answers saved as one learning record (practiceMode review5)", rec.length === 1 && recRows.length === 2
+      && recRows.every(r => r.practiceMode === "review5" && r.reviewKey === "rv:" + review.name.split("/").pop()), recRows);
+    check("history: the wrong answer is recorded as wrong (feeds 苦手克服)", recRows.filter(r => r.correct === false).length === 1 && recRows.filter(r => r.correct === true).length === 1);
+    check("history: no question text or answers copied", !JSON.stringify(rec).includes("合成問題") && !JSON.stringify(rec).includes("合成解説"));
     await shot(s.page, "student-bank-result-phone");
     await run.locator("button:text-is('閉じる')").click();
     await s.page.reload();
@@ -252,6 +261,7 @@ async function main() {
     await s.page.locator("dialog.rv-run .rv-results").waitFor();
     check("student: result restored after reload", /正解 1 \/ 2/.test(await s.page.locator("dialog.rv-run .rv-score").textContent()));
     await s.page.locator("dialog.rv-run button:text-is('閉じる')").click();
+    check("history: no duplicate record after reload and reopening", (await attemptsOf()).flatMap(answersOf).length === 2);
 
     // ---- Teacher results ---------------------------------------------------------------------------------
     await t.page.locator(".rv-delivery button:text-is('結果を見る')").first().click();
