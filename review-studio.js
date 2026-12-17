@@ -6,6 +6,8 @@
 //   teacher: item list 1 query (≤100 docs, cached for the session), each save 1 write, delivery 1 batch (2 writes),
 //            results 1 query (≤100 docs) + 1 key read, on request.
 //   student: 1 query at sign-in (+1 get while a delivery is open), 1 write to submit, 1 read for the key.
+// 教材から作成・写真から作成 (catalog deliveries): references only; bodies and answers come from the approved catalog
+// (content-addressed unit files cached on the device), 1 write to deliver, no key document.
 (function () {
   const core = window.MathPracticeReviewCore;
   const $ = id => document.getElementById(id);
@@ -20,8 +22,23 @@
   };
   // Native append() prints null as text: drop empty slots first.
   const add = (node, ...children) => { node.append(...children.flat().filter(c => c !== null && c !== undefined && c !== false)); return node; };
-  const math = (text, tag = "span") => { const n = el(tag, {className:"rv-math"}); n.innerHTML = window.MathPracticeMath.render(text, "texlite1"); return n; };
-  const explain = text => { const n = el("div", {className:"rv-solution-body"}); n.innerHTML = window.MathPracticeMath.explanation(text, "texlite1"); return n; };
+  // Teacher items are written in texlite1. Catalog questions carry their own format ("" = plain text).
+  const math = (text, tag = "span", format = "texlite1") => {
+    const n = el(tag, {className:"rv-math"});
+    if (format === "texlite1") n.innerHTML = window.MathPracticeMath.render(text, "texlite1"); else n.textContent = String(text ?? "");
+    return n;
+  };
+  const explain = (text, format = "texlite1") => {
+    const n = el("div", {className:"rv-solution-body"});
+    if (format === "texlite1") n.innerHTML = window.MathPracticeMath.explanation(text, "texlite1"); else n.textContent = String(text ?? "");
+    return n;
+  };
+  const formatOf = q => q?.mathFormat === undefined ? "texlite1" : q.mathFormat;
+  // 数学C figures of catalog questions: validated SVG (math-figure.js), never stored in a delivery.
+  const figure = q => {
+    if (!q?.source?.figure || !window.MathPracticeFigure) return null;
+    const box = el("div", {className:"rv-figure"}); box.innerHTML = window.MathPracticeFigure.html(q.source); return box;
+  };
   const db = () => window.mathPracticeFirebase?.db;
   const FV = () => firebase.firestore.FieldValue;
   const TS = () => firebase.firestore.Timestamp;
@@ -44,9 +61,9 @@
     const stem = el("div", {className:"rv-stem"});
     for (const part of core.segments(q.stem)) {
       if (part.blank !== undefined) stem.append(el("span", {className:"rv-chip", textContent:part.label, "aria-label":"空欄" + part.label}));
-      else stem.append(math(part.text));
+      else stem.append(math(part.text, "span", formatOf(q)));
     }
-    box.append(stem);
+    add(box, stem, figure(q));
     const sheet = el("div", {className:"rv-sheet", role:"group", "aria-label":"問" + (index + 1) + "の解答欄"});
     q.blanks.forEach((b, j) => {
       const name = q.format === "final" ? "答え" : b.label;
@@ -56,7 +73,7 @@
         b.choices.forEach((choice, k) => {
           const input = el("input", {type:"radio", name:"rv-" + index + "-" + j + "-" + Math.random().toString(36).slice(2, 6), value:String(k), checked:current === String(k), disabled});
           input.addEventListener("change", () => onInput?.(j, String(k)));
-          group.append(el("label", {className:"rv-choice"}, input, el("span", {className:"rv-choice-no", textContent:"①②③④⑤⑥"[k]}), math(choice)));
+          group.append(el("label", {className:"rv-choice"}, input, el("span", {className:"rv-choice-no", textContent:"①②③④⑤⑥"[k]}), math(choice, "span", formatOf(q))));
         });
         sheet.append(el("div", {className:"rv-row"}, el("span", {className:"rv-chip", textContent:name}), group));
       } else {
@@ -83,9 +100,9 @@
           el("span", {className:"rv-mark-sign", textContent:{correct:"〇", incorrect:"×", blank:"未"}[b.status]}),
           el("span", {className:"rv-chip", textContent:q.format === "final" ? "答え" : b.label}),
           el("span", {textContent:"あなた " + show(b.response) + "　正答 "}),
-          b.kind === "choice" ? el("span", {}, "①②③④⑤⑥"[b.answer], " ", math(b.choices[b.answer])) : el("strong", {textContent:show(b.answer)})));
+          b.kind === "choice" ? el("span", {}, "①②③④⑤⑥"[b.answer], " ", math(b.choices[b.answer], "span", formatOf(q))) : el("strong", {textContent:show(b.answer)})));
       });
-      section.append(list, el("details", {className:"rv-solution", open:true}, el("summary", {textContent:"解説"}), explain(key[i].solution)));
+      section.append(list, el("details", {className:"rv-solution", open:true}, el("summary", {textContent:"解説"}), explain(key[i].solution, formatOf(q))));
       wrap.append(section);
     });
     return wrap;
@@ -149,7 +166,8 @@
   }
 
   // ---- Teacher studio --------------------------------------------------------------------------------
-  const T = {host:null, items:null, loading:null, tab:"list", editing:null, filter:{mine:false, status:"active", text:""}, picked:[], deliveries:new Map()};
+  const T = {host:null, items:null, loading:null, tab:"bank", editing:null, filter:{mine:false, status:"active", text:""}, picked:[], deliveries:new Map(),
+    tray:[], scope:null, filter2:{}, photo:{text:"", explanation:"", results:null, problems:null, url:null}};
 
   async function loadItems(force) {
     if (T.items && !force) return T.items;
@@ -170,20 +188,20 @@
     renderTeacher();
   }
   function tabs() {
-    const names = [["list", "教材一覧"], ["edit", T.editing?.id ? "編集" : "新規作成"], ["deliver", "クラス配信"], ["results", "配信と結果"]];
+    const names = [["bank", "教材から作成"], ["photo", "写真から作成"], ["list", "教材一覧"], ["edit", T.editing?.id ? "編集" : "新規作成"], ["deliver", "クラス配信"], ["results", "配信と結果"]];
     return el("div", {className:"rv-tabs", role:"tablist"}, names.map(([k, label]) => {
       const b = el("button", {type:"button", role:"tab", className:"tab-button" + (T.tab === k ? " active" : ""), "aria-selected":String(T.tab === k), textContent:label});
-      b.onclick = () => { T.tab = k; renderTeacher(); };
+      b.onclick = () => { if (T.tab === "photo" && k !== "photo") dropPhoto(); T.tab = k; renderTeacher(); };
       return b;
     }));
   }
   function renderTeacher() {
     const view = el("div", {className:"rv-studio"});
-    view.append(el("p", {className:"auth-note rv-lead", textContent:"問題文・数式・正答・解説を入力して教材を作り、承認した問題だけをクラスに配信します。原資料（写真・PDF）は保存・公開しません。"}), tabs());
+    view.append(el("p", {className:"auth-note rv-lead", textContent:"登録済みの教材から選んで配信するか（教材から作成・写真から作成）、問題を入力して自作の教材を作ります（教材一覧）。写真・原資料は保存・公開しません。"}), tabs());
     const pane = el("div", {className:"rv-pane"});
     view.append(pane);
     T.host.replaceChildren(view);
-    ({list:renderList, edit:renderEditor, deliver:renderDeliver, results:renderResults}[T.tab])(pane);
+    ({bank:renderBank, photo:renderPhoto, list:renderList, edit:renderEditor, deliver:renderDeliver, results:renderResults}[T.tab])(pane);
   }
 
   async function renderList(pane) {
@@ -511,6 +529,315 @@
     draw();
   }
 
+
+  // ---- 教材から作成 / 写真から作成: deliveries that reference approved catalog questions -----------------------
+  // Reads: the material page (1 read, cached on the device by content hash) and only the unit files of the
+  // questions shown (1 read per unit, cached). A delivery is 1 write holding references only.
+  const app = () => window.MathPracticeApp;
+  const catalog = () => { const b = app()?.bank?.(); if (!b) throw Error("教材の目録をまだ読み込んでいません。少し待ってからもう一度お試しください。"); return b; };
+  const scopeKey = () => "mp-review-scope:" + uid();
+  // Catalog questions with bodies for a list of references, in order. Missing ones are reported, not skipped.
+  async function resolveRefs(refs) {
+    const bank = catalog();
+    const scopes = [...new Map(refs.map(r => [r.s + "\u0000" + r.m, r])).values()];
+    for (const r of scopes) await bank.load(r.s, r.m);
+    return bank.questions(refs.map(r => r.q));
+  }
+  // {questions, key} of a bank delivery, as runAttempt and summarize expect them.
+  async function bankContent(delivery) {
+    const rows = await resolveRefs(core.bankRefs(delivery));
+    if (rows.length !== delivery.n || rows.some(r => !r)) throw Error("配信した問題の一部が現在の教材にありません。");
+    const parts = rows.map(core.fromBank);
+    return {questions:parts.map(p => p.question), key:parts.map(p => ({...p.key, mathFormat:p.question.mathFormat}))};
+  }
+  const isBank = d => d?.source === "bank";
+
+  function materialChoices() {
+    const list = (app()?.materials?.() || []).filter(m => m.id);
+    const subjects = [...new Set(list.map(m => m.subject || "（教科なし）"))];
+    return {list, subjects};
+  }
+  // Subject → material selector (remembered on this device). onChange({subject, materialId}).
+  function scopePicker(onChange) {
+    const {list, subjects} = materialChoices();
+    T.scope = T.scope || store.get(scopeKey());
+    const subject = el("select", {"aria-label":"科目"}, subjects.map(x => el("option", {value:x, textContent:x, selected:T.scope?.subject === x})));
+    const material = el("select", {"aria-label":"教材"});
+    const fill = () => {
+      const rows = list.filter(m => (m.subject || "（教科なし）") === subject.value);
+      material.replaceChildren(...rows.map(m => el("option", {value:m.id, textContent:m.title + (m.published ? "" : "（非公開）"), selected:T.scope?.materialId === m.id})));
+    };
+    const changed = () => { T.scope = {subject:subject.value, materialId:material.value}; store.set(scopeKey(), T.scope); T.filter2 = {}; onChange(T.scope); };
+    subject.onchange = () => { fill(); changed(); };
+    material.onchange = changed;
+    fill();
+    if (!T.scope || T.scope.subject !== subject.value || T.scope.materialId !== material.value) T.scope = {subject:subject.value, materialId:material.value};
+    return {node:el("div", {className:"rv-deliver-grid"}, el("label", {className:"rv-field"}, el("span", {textContent:"科目"}), subject),
+      el("label", {className:"rv-field"}, el("span", {textContent:"教材"}), material)), empty:!list.length};
+  }
+  async function loadScope(scope) {
+    const meta = await catalog().load(scope.subject, scope.materialId);
+    return meta.filter(q => q.published !== false && q.kind !== "原題");
+  }
+  const scopeError = error => error?.code === "missing-catalog-scope" ? "この教材の問題はまだ公開（目録に登録）されていません。" : (error?.message || "教材を読み込めませんでした。");
+
+  // Questions picked for the next delivery (shared by both tabs): catalog rows with bodies.
+  function trayAdd(rows) {
+    for (const q of rows) if (q && !T.tray.some(x => x.id === q.id) && T.tray.length < core.LIMITS.questions) T.tray.push(q);
+  }
+  function questionCard(q, {picked, onToggle, extra} = {}) {
+    const {question} = core.fromBank(q);
+    const toggle = el("button", {type:"button", className:(picked ? "secondary-button" : "primary-button") + " compact", textContent:picked ? "外す" : "選ぶ"});
+    toggle.onclick = () => onToggle(q);
+    const head = el("div", {className:"rv-cand-head"}, el("small", {textContent:[core.unitName(q), q.kind, q.problemNumber].filter(Boolean).join("・")}), extra || null, toggle);
+    const stem = math(q.text, "div", question.mathFormat);
+    stem.classList.add("rv-cand-text");
+    const choices = el("ul", {className:"rv-cand-choices"}, q.choices.map((c, k) => el("li", {}, el("span", {className:"rv-choice-no", textContent:"①②③④⑤⑥"[k] + " "}), math(c, "span", question.mathFormat))));
+    return add(el("article", {className:"rv-cand" + (picked ? " is-picked" : "")}), head, stem, figure(question), choices);
+  }
+
+  // The tray and the delivery settings: class, number of questions (default 2), minutes (default 5), period.
+  function renderTray(host, onChange) {
+    const list = classes();
+    const count = el("input", {type:"number", min:1, max:core.LIMITS.questions, value:T.count || core.DEFAULTS.questions, className:"rv-small", "aria-label":"問題数"});
+    const minutes = el("input", {type:"number", min:1, max:core.LIMITS.minutes, value:T.minutes || core.DEFAULTS.minutes, className:"rv-small", "aria-label":"制限時間（分）"});
+    const classSel = el("select", {"aria-label":"配信先クラス"}, list.map(c => el("option", {value:c.id, textContent:c.name + (c.schoolYear ? "（" + c.schoolYear + "）" : ""), selected:c.id === (T.trayClass || window.MathPracticeStaff?.classId?.())})));
+    const until = el("select", {"aria-label":"受付期間"}, untilOptions().map(([v, t]) => el("option", {value:v, textContent:t})));
+    const title = el("input", {maxLength:core.LIMITS.title, placeholder:"空欄なら単元名", "aria-label":"配信名"});
+    const rows = el("ol", {className:"rv-tray-list"});
+    const status = el("p", {className:"rv-status", role:"status"});
+    const send = el("button", {type:"button", className:"primary-button", textContent:"配信する"});
+    const tryBtn = el("button", {type:"button", className:"secondary-button", textContent:"生徒画面でプレビュー"});
+    const clear = el("button", {type:"button", className:"secondary-button compact", textContent:"選択をすべて外す"});
+    const limit = () => Math.max(1, Math.min(core.LIMITS.questions, Number(count.value) || core.DEFAULTS.questions));
+    function draw() {
+      rows.replaceChildren(...T.tray.map((q, i) => {
+        const out = el("button", {type:"button", className:"secondary-button compact", textContent:"外す", "aria-label":"問" + (i + 1) + "を外す"});
+        out.onclick = () => { T.tray.splice(i, 1); draw(); onChange?.(); };
+        const text = q.mathFormat === "texlite1" ? window.MathPracticeMath.plain(q.text, "texlite1") : q.text;
+        return el("li", {className:"rv-tray-row"}, el("span", {}, el("strong", {textContent:"問" + (i + 1) + " "}), el("small", {textContent:core.unitName(q)}),
+          el("span", {className:"rv-tray-text", textContent:String(text).slice(0, 60)})), out);
+      }));
+      const n = limit();
+      status.textContent = T.tray.length ? "選択 " + T.tray.length + " / " + n + "問・制限時間 " + (Number(minutes.value) || core.DEFAULTS.minutes) + "分" + (T.tray.length !== n ? "（問題数と同じ数を選んでください）" : "")
+        : "問題が選ばれていません。上の一覧で「選ぶ」か「ランダムに選ぶ」を押してください。";
+      send.disabled = !list.length || T.tray.length !== n;
+      tryBtn.disabled = !T.tray.length; clear.hidden = !T.tray.length;
+    }
+    count.oninput = () => { T.count = limit(); draw(); onChange?.(); };
+    minutes.oninput = () => { T.minutes = Number(minutes.value); draw(); };
+    classSel.onchange = () => { T.trayClass = classSel.value; };
+    clear.onclick = () => { T.tray = []; draw(); onChange?.(); };
+    tryBtn.onclick = () => {
+      try {
+        const parts = T.tray.map(core.fromBank), mins = Math.max(1, Math.min(60, Number(minutes.value) || 5));
+        runAttempt({delivery:{title:"プレビュー", minutes:mins, n:parts.length, questions:parts.map(p => p.question), until:Infinity}, preview:true,
+          submit:async () => parts.map(p => ({...p.key, mathFormat:p.question.mathFormat}))});
+      } catch (e) { alert(e.message); }
+    };
+    send.onclick = async () => {
+      const classId = classSel.value, cls = list.find(c => c.id === classId), mins = Number(minutes.value);
+      let built;
+      try { built = core.buildBankDelivery(T.tray, {minutes:mins, title:title.value.trim()}); } catch (e) { status.textContent = e.message; return; }
+      const end = untilOptions().find(o => o[0] === until.value)[2];
+      if (!confirm((cls?.name || classId) + " に「" + built.title + "」（" + built.n + "問・" + mins + "分）を配信します。\n受付：" + fmt(end) + " まで\nよろしいですか？")) return;
+      send.disabled = true; status.textContent = "配信しています…";
+      try {
+        const id = crypto.randomUUID();
+        await db().collection("mpClasses").doc(classId).collection("reviews").doc(id)
+          .set({...built, from:FV().serverTimestamp(), until:TS().fromMillis(end), createdBy:uid(), createdAt:FV().serverTimestamp()});
+        T.deliveries.delete(classId);
+        T.tray = []; T.resultsClass = classId; T.tab = "results"; dropPhoto(); renderTeacher();
+      } catch (error) { status.textContent = "配信できませんでした（" + (error.code || error.message) + "）。担当クラスかを確認してください。"; send.disabled = false; }
+    };
+    host.replaceChildren(); add(host, el("h3", {className:"rv-tray-title", textContent:"配信する問題"}),
+      list.length ? null : el("p", {className:"rv-warn", textContent:"配信できる担当クラスがありません（管理者に担当登録を依頼してください）。"}),
+      rows, el("div", {className:"rv-deliver-grid"},
+        el("label", {className:"rv-field"}, el("span", {textContent:"配信先クラス"}), classSel),
+        el("label", {className:"rv-field"}, el("span", {textContent:"問題数（初期値2）"}), count),
+        el("label", {className:"rv-field"}, el("span", {textContent:"制限時間・分（初期値5）"}), minutes),
+        el("label", {className:"rv-field"}, el("span", {textContent:"受付期間"}), until),
+        el("label", {className:"rv-field rv-wide"}, el("span", {textContent:"配信名（任意）"}), title)),
+      status, el("div", {className:"rv-actions"}, send, tryBtn, clear),
+      el("p", {className:"auth-note", textContent:"答え・解説・採点は登録済み教材のものをそのまま使います（4択）。配信には問題の参照だけを保存し、本文は複製しません。"}));
+    draw();
+    return {limit, redraw:draw};
+  }
+
+  async function renderBank(pane) {
+    const picker = scopePicker(() => renderTeacher());
+    if (picker.empty) { pane.append(el("p", {className:"empty-state", textContent:"教材がありません。"})); return; }
+    const filters = el("div", {className:"rv-deliver-grid"});
+    const info = el("p", {className:"auth-note", role:"status", textContent:"読み込み中…"});
+    const tools = el("div", {className:"rv-actions"});
+    const results = el("div", {className:"rv-cands"});
+    const tray = el("section", {className:"rv-tray"});
+    pane.append(picker.node, filters, info, tools, results, tray);
+    let settings = null;
+    const redrawCards = () => { const shown = T.shown || []; results.replaceChildren(...shown.map(q => questionCard(q, {picked:T.tray.some(x => x.id === q.id),
+      onToggle:x => { const i = T.tray.findIndex(y => y.id === x.id); if (i >= 0) T.tray.splice(i, 1); else trayAdd([x]); settings.redraw(); redrawCards(); }}))); };
+    settings = renderTray(tray, redrawCards);
+    let meta;
+    try { meta = await loadScope(T.scope); }
+    catch (error) { info.textContent = scopeError(error); info.className = "rv-warn"; return; }
+    const tree = core.outline(meta), f = T.filter2;
+    const sel = (label, value, options, key) => {
+      const s = el("select", {"aria-label":label}, el("option", {value:"", textContent:"すべて"}), options.map(([v, t]) => el("option", {value:v, textContent:t, selected:value === v})));
+      s.onchange = () => { f[key] = s.value; if (key === "chapter") { f.section = ""; f.subunit = ""; } if (key === "section") f.subunit = ""; f.family = ""; T.shown = null; renderTeacher(); };
+      return el("label", {className:"rv-field"}, el("span", {textContent:label}), s);
+    };
+    const chapter = tree.find(c => c.name === f.chapter), section = chapter?.sections.find(x => x.name === f.section);
+    const kinds = [...new Set(meta.map(q => q.kind).filter(Boolean))];
+    const scoped = core.filterBank(meta, {...f, family:""});
+    const families = new Map();
+    for (const q of scoped) { const k = core.familyOf(q); if (!families.has(k)) families.set(k, {q, n:0}); families.get(k).n++; }
+    add(filters,
+      sel("章", f.chapter, tree.map(c => [c.name, c.name + "（" + c.count + "）"]), "chapter"),
+      sel("節", f.section, (chapter?.sections || []).map(x => [x.name, x.name + "（" + x.count + "）"]), "section"),
+      sel("小単元", f.subunit, (section?.subunits || []).map(x => [x.name, x.name + "（" + x.count + "）"]), "subunit"),
+      sel("出題形式", f.family, [...families].filter(([, v]) => v.n > 1 || v.q.originalId).slice(0, 200)
+        .map(([k, v]) => [k, [v.q.subunit, v.q.problemNumber || v.q.originalId].filter(Boolean).join(" ") + "の類題（" + v.n + "）"]), "family"),
+      kinds.length > 1 ? sel("種類", f.kind, kinds.map(k => [k, k]), "kind") : null);
+    const pool = core.filterBank(meta, f);
+    info.textContent = "条件に合う問題 " + pool.length + "問（全 " + meta.length + "問）。「ランダムに選ぶ」は異なる出題形式から選び、このクラスに最近配信した問題を後回しにします。";
+    const random = el("button", {type:"button", className:"primary-button", textContent:"ランダムに選ぶ"});
+    const browse = el("button", {type:"button", className:"secondary-button", textContent:"問題を見て選ぶ"});
+    const more = el("button", {type:"button", className:"secondary-button compact", textContent:"さらに表示"});
+    random.disabled = browse.disabled = !pool.length;
+    const PAGE = 12;
+    async function show(rows, append, browsing) {
+      tools.querySelectorAll("button").forEach(b => { b.disabled = true; });
+      try {
+        const bodies = (await catalog().questions(rows.map(q => q.id))).filter(core.bankUsable);
+        T.shown = append ? [...(T.shown || []), ...bodies] : bodies;
+        redrawCards();
+      } catch (error) { info.textContent = "問題を読み込めませんでした（" + (error.message || error.code) + "）。"; }
+      tools.querySelectorAll("button").forEach(b => { b.disabled = false; });
+      more.hidden = !(browsing && T.shown && T.shown.length < pool.length);
+      T.browsing = Boolean(browsing);
+    }
+    random.onclick = async () => {
+      let recent = new Set();
+      const classId = T.trayClass || window.MathPracticeStaff?.classId?.() || classes()[0]?.id;
+      try { if (classId) for (const d of await deliveriesOf(classId)) for (const r of core.bankRefs(d)) recent.add(r.q); } catch {}
+      const want = Math.max(0, settings.limit() - T.tray.length) || settings.limit();
+      const chosen = core.pickRandom(pool.filter(q => !T.tray.some(x => x.id === q.id)), want, {exclude:recent});
+      await show(chosen);
+      if (T.tray.length + T.shown.length <= settings.limit()) { trayAdd(T.shown); settings.redraw(); redrawCards(); }
+    };
+    browse.onclick = () => show(pool.slice(0, PAGE), false, true);
+    more.onclick = () => show(pool.slice(T.shown.length, T.shown.length + PAGE), true, true);
+    more.hidden = true;
+    tools.append(random, browse, more);
+    if (T.shown) { redrawCards(); more.hidden = !(T.browsing && T.shown.length < pool.length); }
+  }
+
+  // 写真から作成: the photo stays on this device (object URL, revoked on leaving). The search uses the text the
+  // teacher types (or a BB SPECTRA export), never the image itself, and no AI.
+  function dropPhoto() { if (T.photo.url) URL.revokeObjectURL(T.photo.url); T.photo.url = null; }
+  async function renderPhoto(pane) {
+    const picker = scopePicker(() => { T.photo.results = null; renderTeacher(); });
+    if (picker.empty) { pane.append(el("p", {className:"empty-state", textContent:"教材がありません。"})); return; }
+    const P = T.photo, match = window.MathPracticeReviewMatch;
+    const camera = el("input", {type:"file", accept:"image/*", capture:"environment", className:"rv-file", "aria-label":"問題の写真を撮る・選ぶ"});
+    const json = el("input", {type:"file", accept:".json,application/json", className:"rv-file", "aria-label":"BB SPECTRA の解析結果（JSON）"});
+    const photo = el("div", {className:"rv-photo"});
+    const text = el("textarea", {rows:4, maxLength:6000, value:P.text, placeholder:"写真の問題文の主な部分（式・条件・何を求めるか）を入力します。例：x^3-2x^2+ax+6 が x-1 で割り切れるとき a を求めよ", "aria-label":"問題文（主要な部分）"});
+    const method = el("input", {maxLength:300, value:P.explanation, placeholder:"任意：解き方（例：因数定理、判別式、相加相乗）", "aria-label":"解き方（任意）"});
+    const problems = el("div", {className:"rv-actions"});
+    const go = el("button", {type:"button", className:"primary-button", textContent:"似た問題を探す"});
+    const status = el("p", {className:"rv-status", role:"status"});
+    const results = el("div", {className:"rv-cands"});
+    const tray = el("section", {className:"rv-tray"});
+    const drawPhoto = () => photo.replaceChildren(...(P.url ? [el("img", {src:P.url, alt:"撮影した問題（この端末だけに表示）"}),
+      el("small", {textContent:"写真はこの端末の画面に表示するだけで、保存・送信しません。"})] : []));
+    camera.onchange = () => { dropPhoto(); const file = camera.files[0]; if (file) P.url = URL.createObjectURL(file); camera.value = ""; drawPhoto(); };
+    const drawProblems = () => problems.replaceChildren(...(P.problems || []).map(p => {
+      const b = el("button", {type:"button", className:"secondary-button compact", textContent:p.label});
+      b.onclick = () => { text.value = P.text = p.text.slice(0, 6000); method.value = P.explanation = p.explanation.slice(0, 300); };
+      return b;
+    }));
+    json.onchange = async () => {
+      const file = json.files[0]; json.value = "";
+      if (!file) return;
+      try {
+        if (file.size > 2e6) throw Error("ファイルが大きすぎます（2MBまで）。");
+        P.problems = match.fromSpectra(await file.text());
+        text.value = P.text = P.problems[0].text; method.value = P.explanation = P.problems[0].explanation.slice(0, 300);
+        status.textContent = "BB SPECTRA の解析結果から " + P.problems.length + "問を読み取りました。対象の問題を選び、文面を確認してから検索してください。";
+        drawProblems();
+      } catch (error) { status.textContent = error instanceof SyntaxError ? "JSONを読み取れませんでした。" : error.message; }
+    };
+    text.oninput = () => { P.text = text.value; };
+    method.oninput = () => { P.explanation = method.value; };
+    let settings = null;
+    const redraw = () => drawResults();
+    function drawResults() {
+      const r = P.results;
+      if (!r) { results.replaceChildren(); return; }
+      const good = r.ranked.filter(x => x.score >= 20);
+      const cards = r.ranked.map(x => questionCard(x.question, {picked:T.tray.some(y => y.id === x.question.id),
+        extra:el("span", {className:"rv-match", title:"構造 " + x.structure + "％・文面 " + x.wording + "％", textContent:"一致 " + x.score + "％" + (x.reasons.length ? "（" + x.reasons.slice(0, 4).join("・") + "）" : "") + (x.siblings > 1 ? "・同じ形式 " + x.siblings + "問" : "")}),
+        onToggle:q => { const i = T.tray.findIndex(y => y.id === q.id); if (i >= 0) T.tray.splice(i, 1); else trayAdd([q]); settings.redraw(); drawResults(); }}));
+      const shortage = good.length < 3 ? el("div", {className:"rv-warn"}, "似た問題が十分に見つかりません（" + good.length + "件）。",
+        "範囲を変えて探すか、「教材から作成」で単元を選んでください。",
+        (() => { const b = el("button", {type:"button", className:"secondary-button compact", textContent:"教材から作成で「" + (r.units[0]?.subunit || "単元") + "」を開く"});
+          b.onclick = () => { const u = r.units[0]; T.filter2 = u ? {chapter:u.chapter || "（章なし）", section:u.section || "（節なし）", subunit:u.subunit || "（小単元なし）"} : {}; T.shown = null; dropPhoto(); T.tab = "bank"; renderTeacher(); };
+          return b; })()) : null;
+      results.replaceChildren(); add(results, el("p", {className:"auth-note", textContent:"探した範囲：" + r.units.map(u => u.subunit || u.section).join("・") + "（" + r.searched + "問）。数式の形・解き方・問われ方の一致を優先し、文面の一致は少しだけ数えます。"}),
+        shortage, cards, quantumPanel(r.units[0], good.length < 3));
+    }
+    // P2: no suitable question → a request file for BB QUANTUM (saved on this device, handed over by the teacher).
+    function quantumPanel(unit, open) {
+      const answer = el("input", {maxLength:300, placeholder:"例：12", "aria-label":"正答"});
+      const sol = el("textarea", {rows:3, maxLength:10000, placeholder:"任意：模範解答・解き方", "aria-label":"模範解答"});
+      const chapter = el("input", {maxLength:120, value:unit?.chapter || "", "aria-label":"章"});
+      const subunit = el("input", {maxLength:120, value:unit?.subunit || "", "aria-label":"小単元"});
+      const note = el("p", {className:"rv-status", role:"status"});
+      const save = el("button", {type:"button", className:"secondary-button", textContent:"依頼ファイルを保存"});
+      save.onclick = () => {
+        const {row, problems} = match.quantumRequest({subject:T.scope?.subject, materialId:T.scope?.materialId, chapter:chapter.value, subunit:subunit.value,
+          text:text.value, answer:answer.value, explanation:sol.value}, "mp-" + crypto.randomUUID().slice(0, 8));
+        if (problems.length) { note.textContent = problems.join(" "); return; }
+        const url = URL.createObjectURL(new Blob([JSON.stringify([row], null, 2)], {type:"application/json"}));
+        const a = el("a", {href:url, download:"quantum-request-" + row.id + ".json"});
+        document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+        note.textContent = "保存しました（原題ID " + row.id + "）。このファイルには問題文が含まれます。共有フォルダや公開の場所に置かないでください。";
+      };
+      return el("details", {className:"rv-quantum", open},
+        el("summary", {textContent:"該当がないとき：BB QUANTUM で類題を作る"}),
+        el("p", {className:"auth-note", textContent:"正答を入力して依頼ファイルを保存し、BB QUANTUM の教材取込で読み込みます。BB QUANTUM がテンプレートで類題・正答・解説を作り、独立に検証して教員承認待ちにします。承認された問題は Math Practice の取込ファイル（非公開で登録）で戻り、公開後に「教材から作成」で選べます。AI・有料APIは使いません。"}),
+        match.QUANTUM_SUBJECTS.includes(T.scope?.subject) ? null : el("p", {className:"rv-warn", textContent:"BB QUANTUM の教材取込は現在 " + match.QUANTUM_SUBJECTS.join("・") + " だけに対応しています。この科目は「教材一覧」で自作問題として下書きを作れます。"}),
+        el("div", {className:"rv-deliver-grid"}, el("label", {className:"rv-field"}, el("span", {textContent:"章"}), chapter),
+          el("label", {className:"rv-field"}, el("span", {textContent:"小単元"}), subunit),
+          el("label", {className:"rv-field"}, el("span", {textContent:"正答（必須）"}), answer)),
+        el("label", {className:"rv-field rv-wide"}, el("span", {textContent:"模範解答（任意）"}), sol), el("div", {className:"rv-actions"}, save), note);
+    }
+    go.onclick = async () => {
+      const query = text.value.trim();
+      if (query.length < 4) { status.textContent = "問題文（式や条件）を入力してください。"; return; }
+      go.disabled = true; status.textContent = "探しています…";
+      try {
+        const meta = await loadScope(T.scope);
+        const units = match.rankUnits(query + " " + method.value, meta, 6);
+        const keys = new Set(units.map(u => u.key));
+        const ids = meta.filter(q => keys.has(JSON.stringify([q.chapter || "", q.section || "", q.subunit || ""]))).slice(0, 240).map(q => q.id);
+        const bodies = (await catalog().questions(ids)).filter(core.bankUsable);
+        P.results = {units, searched:bodies.length, ranked:match.rank(query, bodies, {explanation:method.value, limit:5})};
+        status.textContent = "";
+        drawResults();
+      } catch (error) { status.textContent = scopeError(error); }
+      go.disabled = false;
+    };
+    pane.append(el("p", {className:"auth-note", textContent:"① 問題を撮影（または画像を選択）② 問題文の主な部分を入力（BB SPECTRA の解析結果JSONがあれば読み込み）③ 候補から選んで配信。"}),
+      el("div", {className:"rv-photo-input"}, el("label", {className:"rv-field"}, el("span", {textContent:"写真（この端末だけで表示）"}), camera),
+        el("label", {className:"rv-field"}, el("span", {textContent:"BB SPECTRA の解析結果（任意）"}), json)),
+      photo, problems, picker.node, el("label", {className:"rv-field rv-wide"}, el("span", {textContent:"問題文（式・条件・求めるもの）"}), text),
+      el("label", {className:"rv-field rv-wide"}, el("span", {textContent:"解き方（任意）"}), method), el("div", {className:"rv-actions"}, go), status, results, tray);
+    settings = renderTray(tray, redraw);
+    drawPhoto(); drawProblems(); drawResults();
+  }
+
   // Results ------------------------------------------------------------------------------------------
   async function deliveriesOf(classId, force) {
     if (!force && T.deliveries.has(classId)) return T.deliveries.get(classId);
@@ -548,7 +875,7 @@
       };
       return el("article", {className:"rv-delivery"},
         el("div", {}, el("span", {className:"rv-badge is-" + (open ? "approved" : "archived"), textContent:open ? "受付中" : "終了"}), " ", el("strong", {textContent:d.title}),
-          el("small", {textContent:d.n + "問・" + d.minutes + "分・配信 " + fmt(d.createdAt) + "・受付 " + fmt(d.until) + " まで"})),
+          el("small", {textContent:(isBank(d) ? "登録教材・" : "") + d.n + "問・" + d.minutes + "分・配信 " + fmt(d.createdAt) + "・受付 " + fmt(d.until) + " まで"})),
         el("div", {className:"rv-row-actions"}, show, stop));
     }));
   }
@@ -556,9 +883,11 @@
     detail.replaceChildren(el("p", {className:"empty-state", textContent:"結果を読み込み中…"}));
     try {
       const cref = db().collection("mpClasses").doc(classId);
-      const [keySnap, subs] = await Promise.all([cref.collection("reviewKeys").doc(d.id).get({source:"server"}),
+      // Bank deliveries: the key comes from the catalog (device cache), teacher items: from reviewKeys.
+      const [keyed, subs] = await Promise.all([isBank(d) ? bankContent(d) : cref.collection("reviewKeys").doc(d.id).get({source:"server"}).then(x => ({key:JSON.parse(x.data()?.key || "[]")})),
         db().collection("mpReviewSubmissions").where("classId", "==", classId).where("deliveryId", "==", d.id).limit(100).get({source:"server"})]);
-      const key = JSON.parse(keySnap.data()?.key || "[]");
+      const key = keyed.key;
+      if (keyed.questions) d = {...d, questions:keyed.questions};
       const rosterSize = window.MathPracticeStaff?.rosterCount?.(classId) ?? null;
       const sum = core.summarize(key, subs.docs.map(s => s.data()), rosterSize);
       const nameOf = s => window.MathPracticeStaff?.nameOf?.(s.uid) || "";
@@ -612,6 +941,13 @@
     const snap = await db().collection("mpClasses").doc(classId).collection("reviewKeys").doc(deliveryId).get({source:"server"});
     return JSON.parse(snap.data().key);
   }
+  // Bank deliveries carry references only: questions and key come from the catalog the student already uses
+  // for practice (same unit files, cached on the device), so they cost no extra Firestore reads after the first.
+  async function withQuestions(d) {
+    if (!isBank(d)) return {delivery:d, key:null};
+    const content = await bankContent(d);
+    return {delivery:{...d, questions:content.questions}, key:content.key};
+  }
   function studentCard() {
     let card = $("student-review-card");
     if (card) return card;
@@ -656,8 +992,11 @@
     host.querySelector(".auth-note")?.remove();
     host.prepend(row);
   }
-  function startAttempt(d) {
-    if (store.get(doneKey(d.id))) return openResult(d);
+  async function startAttempt(raw) {
+    if (store.get(doneKey(raw.id))) return openResult(raw);
+    let d, bankKey;
+    try { ({delivery:d, key:bankKey} = await withQuestions(raw)); }
+    catch (error) { alert("問題を読み込めませんでした（" + (error.message || error.code) + "）。通信を確認して、もう一度押してください。"); return; }
     const saved = store.get(runKey(d.id)) || {startedAt:Date.now(), values:[]};
     if (!store.get(runKey(d.id)) && !confirm("「" + d.title + "」を始めます。制限時間は " + d.minutes + " 分で、時間になると自動で提出されます。提出は1回だけです。")) return;
     store.set(runKey(d.id), saved);
@@ -676,12 +1015,14 @@
         }
         store.set(doneKey(d.id), {answers}); store.del(runKey(d.id));
         if (S.state?.delivery?.id === d.id) S.state.submitted = true;
+        if (bankKey) return bankKey;
         try { return await fetchKey(classId, d.id); } catch { return null; }
       },
       onClose:() => renderStudent()});
   }
-  async function openResult(d) {
+  async function openResult(raw) {
     try {
+      const {delivery:d, key:bankKey} = await withQuestions(raw);
       const done = store.get(doneKey(d.id));
       let answers = done?.answers;
       if (!answers) {
@@ -689,7 +1030,7 @@
         answers = sub.exists ? sub.data().answers : "[]";
         if (sub.exists) store.set(doneKey(d.id), {answers});
       }
-      const key = await fetchKey(session.profile.classId, d.id);
+      const key = bankKey || await fetchKey(session.profile.classId, d.id);
       runAttempt({delivery:{...d, until:ms(d.until)}, values:core.decodeResponses(answers), showResult:key, submit:async () => key});
     } catch (error) {
       alert(error.code === "permission-denied" ? "答えと解説は、提出後か受付終了の2分後から見られます。" : "結果を表示できませんでした（" + (error.code || error.message) + "）。");
@@ -732,8 +1073,11 @@
   });
   window.addEventListener("mathpractice-access-revoked", () => { session = null; T.items = null; S.state = null; $("student-review-card")?.remove(); });
   document.addEventListener("click", event => {
-    if (event.target.closest("#teacher-review-studio")) {
+    const entry = event.target.closest("#teacher-review-studio, [data-review-tab]");
+    if (entry) {
       if (!isStaff()) return;
+      if (T.tab === "photo") dropPhoto();
+      T.tab = entry.dataset.reviewTab || "list";
       window.MathPracticeDashboard?.open("review");
       openTeacher($("teacher-review-host"));
     }

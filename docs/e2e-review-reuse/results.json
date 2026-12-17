@@ -1,0 +1,256 @@
+{
+  "date": "2026-12-17",
+  "passed": 51,
+  "total": 51,
+  "checks": [
+    {
+      "label": "catalog: synthetic release published",
+      "ok": true
+    },
+    {
+      "label": "entry: 写真から作成 and 教材から作成 on the 5min Review card",
+      "ok": true
+    },
+    {
+      "label": "bank: the material and its 8 questions are listed from the catalog",
+      "ok": true
+    },
+    {
+      "label": "bank: opening reads at most the catalog root, subject and material pages",
+      "ok": true,
+      "detail": {
+        "docsRead": 0,
+        "writes": 0,
+        "submissions": 0
+      }
+    },
+    {
+      "label": "bank: default 2 questions / 5 minutes",
+      "ok": true
+    },
+    {
+      "label": "bank: subunit filter narrows to 4 questions",
+      "ok": true
+    },
+    {
+      "label": "bank: 出題形式 filter lists the 2 families of the subunit",
+      "ok": true
+    },
+    {
+      "label": "bank: random pick reads only the needed unit files (and the class's recent deliveries)",
+      "ok": true,
+      "detail": {
+        "docsRead": 2,
+        "writes": 0,
+        "submissions": 0
+      }
+    },
+    {
+      "label": "bank: random pick takes 2 different 出題形式",
+      "ok": true,
+      "detail": [
+        "e2e-FA-2",
+        "e2e-FB-1"
+      ]
+    },
+    {
+      "label": "bank: picked questions shown with text and choices",
+      "ok": true
+    },
+    {
+      "label": "bank: no stray placeholder text",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "bank: removing a question frees the slot",
+      "ok": true
+    },
+    {
+      "label": "bank: choosing by hand fills the tray",
+      "ok": true
+    },
+    {
+      "label": "preview: 2 questions with 4 choices each",
+      "ok": true
+    },
+    {
+      "label": "preview: graded with the catalog answers (1 of 2)",
+      "ok": true
+    },
+    {
+      "label": "preview: catalog explanations shown",
+      "ok": true
+    },
+    {
+      "label": "preview: no Firestore write",
+      "ok": true,
+      "detail": {
+        "docsRead": 0,
+        "writes": 0,
+        "submissions": 0
+      }
+    },
+    {
+      "label": "deliver: one write",
+      "ok": true,
+      "detail": {
+        "docsRead": 1,
+        "writes": 1,
+        "submissions": 0
+      }
+    },
+    {
+      "label": "deliver: listed as a catalog delivery",
+      "ok": true
+    },
+    {
+      "label": "deliver: references only (no text, choices, answers or explanations)",
+      "ok": true,
+      "detail": "{\"title\":{\"stringValue\":\"剰余の定理と因数定理\"},\"minutes\":{\"integerValue\":\"5\"},\"n\":{\"integerValue\":\"2\"},\"source\":{\"stringValue\":\"bank\"},\"refs\":{\"arrayValue\":{\"values\":[{\"mapValue\":{\"fields\":{\"s\":{\"stringValue\":\"数学Ⅱ\"},\"m\":{\"stringValue\":\"e2e-reuse-m2\"},\"q\":{\"stringValue\":\"e2e-FB-1\"}}}},{\"mapValue\":{\"fields\":{\""
+    },
+    {
+      "label": "deliver: references keep the chosen order",
+      "ok": true
+    },
+    {
+      "label": "deliver: no answer key document",
+      "ok": true
+    },
+    {
+      "label": "student: the catalog delivery is on the menu",
+      "ok": true
+    },
+    {
+      "label": "student: questions loaded from the catalog",
+      "ok": true
+    },
+    {
+      "label": "student: phone layout has no horizontal overflow",
+      "ok": true
+    },
+    {
+      "label": "student: marks right after submitting (1 of 2)",
+      "ok": true
+    },
+    {
+      "label": "student: explanations from the catalog",
+      "ok": true
+    },
+    {
+      "label": "student: no stray placeholder text",
+      "ok": true
+    },
+    {
+      "label": "student: one submission write; reads limited to the unit files",
+      "ok": true,
+      "detail": {
+        "docsRead": 2,
+        "writes": 1,
+        "submissions": 1
+      }
+    },
+    {
+      "label": "student: result restored after reload",
+      "ok": true
+    },
+    {
+      "label": "results: graded from the catalog key",
+      "ok": true,
+      "detail": "剰余の定理と因数定理提出 1人・未提出 0人（名簿の登録数から）空欄別の正答率問1 答え100%正1・誤0・未0問2 答え0%正0・誤1・未0　多い誤答：②（1）生徒別（〇 正解・× 誤り・− 未回答）番号氏名12正解5合成 生徒A〇×1/2問題と解説を表示正解 0 / 2 欄問1剰余の定理と因数定理最終解答のみ合成問題：整式 P(x) を x−1 で割った余りが 3 のとき、P(1) の値を求め"
+    },
+    {
+      "label": "results: student row by seat",
+      "ok": true
+    },
+    {
+      "label": "photo: shown on this device only (blob URL)",
+      "ok": true
+    },
+    {
+      "label": "photo: 1-5 candidates, one per 出題形式",
+      "ok": true,
+      "detail": 4
+    },
+    {
+      "label": "photo: the factor-theorem family ranks first, with the shared method",
+      "ok": true,
+      "detail": "合成章 ＞ 合成節 ＞ 剰余の定理と因数定理・類題・FA-1一致 55％（因数定理・3次式・2次式）・同じ形式 2問選ぶ合成問題：整式 x3+1x2+ax+2\\displaystyle x^3+1x^2+ax+2x3+1x2+ax+2 が x−1\\displaystyle x-1x−1 で割り切れるとき、定数 a\\di"
+    },
+    {
+      "label": "photo: same-family count shown",
+      "ok": true
+    },
+    {
+      "label": "photo: a candidate goes to the tray",
+      "ok": true
+    },
+    {
+      "label": "photo: no writes and no upload of the image",
+      "ok": true,
+      "detail": {
+        "photoOps": {
+          "docsRead": 0,
+          "writes": 0,
+          "submissions": 0
+        },
+        "uploads": []
+      }
+    },
+    {
+      "label": "photo: a BB SPECTRA export fills the problem text",
+      "ok": true
+    },
+    {
+      "label": "photo: the SPECTRA problem finds the log family",
+      "ok": true
+    },
+    {
+      "label": "photo: shortage explained",
+      "ok": true
+    },
+    {
+      "label": "P2: the BB QUANTUM request panel opens when candidates are short",
+      "ok": true
+    },
+    {
+      "label": "P2: 数学Ⅱ requests are refused with the reason (QUANTUM intake takes 数学A)",
+      "ok": true
+    },
+    {
+      "label": "P2: nothing written to Firestore",
+      "ok": true
+    },
+    {
+      "label": "photo: shortage leads to 教材から作成 with a unit chosen",
+      "ok": true
+    },
+    {
+      "label": "phone: 教材から作成 has no horizontal overflow",
+      "ok": true
+    },
+    {
+      "label": "phone: 写真から作成 has no horizontal overflow",
+      "ok": true
+    },
+    {
+      "label": "phone: camera input offered",
+      "ok": true
+    },
+    {
+      "label": "teacher: no page errors",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "label": "student-phone: no page errors",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "label": "teacher-phone: no page errors",
+      "ok": true,
+      "detail": []
+    }
+  ]
+}

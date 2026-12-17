@@ -61,217 +61,51 @@
     {"id":"weekly-wrong-retry","title":"Weekly 誤答一覧（展開時に解説描画）・解き直し（成績不変）・苦手克服との連携","implemented":true,"verified":true,"released":false,"evidence":"net-stability と同じ"},
     {"id":"review-studio-authoring","title":"5min Review 教材作成：問題文・数式・空欄・正答（数字／選択）・解説の直接入力、自動検査、下書き→承認（内容変更で承認解除）、教材の一覧・複製・保管","implemented":true,"verified":true,"released":false,"evidence":"ブランチ claude/5min-review-studio。単体11・Rules 83（tests/e2e/review-access.py）・ブラウザ52（docs/e2e-review-studio/results.json、PC・タブレット・スマホ）。すべてエミュレータ。本番未反映"},
     {"id":"review-studio-delivery","title":"5min Review クラス配信：承認済み問題のみ（初期値2問・5分）、生徒の解答・1回提出・時間切れ自動提出・〇×と解説、教員の空欄別正答率・生徒別結果、生徒画面プレビュー","implemented":true,"verified":true,"released":false,"evidence":"同上。正答は提出後か受付終了2分後まで生徒に非公開（Rules）。設計：docs/5min-review-studio.md。Rules 適用と本番確認は管理者承認待ち"},
-    {"id":"review-photo-pdf","title":"5min Review 写真・PDFからの登録と誘導付き問題への自動変換（SPECTRA・QUANTUM 連携）","implemented":false,"verified":false,"released":false,"evidence":"未着手。手入力の教材形式（content）に下書きとして取り込む想定（docs/5min-review-studio.md）"},
+    {"id":"review-bank-reuse","title":"5min Review 教材から作成（承認済み問題を参照で配信）","implemented":true,"verified":true,"released":false,"evidence":"PR #43。単体8・Rules 104・ブラウザ51（エミュレータ）"},
+    {"id":"review-photo-pdf","title":"5min Review 写真から作成（規則ベースの類題候補、SPECTRA読込、QUANTUM依頼）","implemented":true,"verified":true,"released":false,"evidence":"PR #43。写真のOCRは未接続"},
     {"id":"weekly-catalog-recovery","title":"Weekly教材取得・Safari互換性","implemented":true,"verified":true,"released":true,"evidence":"単体22/22・Pages 49933882098。実機未確認。"},
     {"id":"math-katex-progressive","title":"KaTeX 数式遅延描画（旧方式へのフォールバック）","implemented":true,"verified":true,"released":true,"evidence":"最新main統合後CI 3/3（49970608405）、ローカル単体103・ブラウザ9。GitHub Pages run 49971422840（2c66324）。公開ホームで新スクリプト版とWeekly/Safari修正版を確認。認証後の実機確認は未実施。"}
   ],
   "tasks": [
-    {
-      "id": "urgent-1216",
-      "title": "緊急一斉改修の本番反映：CI 合格 → 管理者確認 → Rules 適用 → PR マージ（docs/urgent-stability-weekly-2026-12-16.md）。数学Ⅱ公開完了までスクリプト更新しない",
-      "status": "検証待ち",
-      "priority": "高"
-    },
-    {
-      "id": "review-studio-release",
-      "title": "5min Review 教材作成の本番反映：Rules 適用 → PR マージ → テストクラスで1問配信を確認（docs/5min-review-studio.md）",
-      "status": "検証待ち",
-      "priority": "高"
-    },
-    {
-      "id": "scale-300",
-      "title": "300人規模の読み取り（推定5.8万〜10万回/日）を5万回以内にする（ランキング集計方式の検討）",
-      "status": "未着手",
-      "priority": "中"
-    },
-    {
-      "id": "review-real-problems",
-      "title": "5min Review：実際の持ち込み問題2〜3問で入力・誘導の所要時間と品質を確認（教員）",
-      "status": "未着手",
-      "priority": "中"
-    },
-    {
-      "id": "classroom-1216",
-      "title": "授業運用向け改修の本番反映：Rules 適用 → PR マージ → Weekly 有効化（docs/classroom-release-2026-12-16.md）",
-      "status": "検証待ち",
-      "priority": "高"
-    },
-    {
-      "id": "first-lesson",
-      "title": "授業での利用開始：クラスコード登録・5min Review・数学Ⅱフリー演習（docs/first-lesson-2026-12-15.md。本番は管理者承認待ち）",
-      "status": "検証待ち",
-      "priority": "高"
-    },
-    {
-      "id": "merge-stack",
-      "title": "PR #13〜#18・integration-ready・#19 の順にレビュー・マージ（問題の公開後）",
-      "status": "検証待ち",
-      "priority": "高"
-    },
-    {
-      "id": "rules-prod",
-      "title": "専用プロジェクトへ索引・Rulesを適用（runbook 2、管理者承認待ち）",
-      "status": "保留",
-      "priority": "高"
-    },
-    {
-      "id": "admin-bootstrap",
-      "title": "管理者登録とテスト生徒での確認（runbook 3〜4、管理者承認待ち）",
-      "status": "保留",
-      "priority": "高"
-    },
-    {
-      "id": "legacy-audit",
-      "title": "旧匿名アカウント・rankings の audit と削除判断（runbook 5）",
-      "status": "未着手",
-      "priority": "中"
-    },
-    {
-      "id": "migration",
-      "title": "共有Firebaseからの学習履歴移行スクリプト（方針は runbook 6）",
-      "status": "未着手",
-      "priority": "中"
-    },
-    {
-      "id": "weak-review",
-      "title": "苦手分野の復習・間隔反復（エミュレータで画面確認済み、本番未確認）",
-      "status": "検証待ち",
-      "priority": "中"
-    },
-    {
-      "id": "roster",
-      "title": "BB Education 共通名簿・生徒カルテとの連携",
-      "status": "未着手",
-      "priority": "低"
-    },
-    {
-      "id": "publish-first-release",
-      "title": "承認済み問題の最初の版を公開（runbook 8、本番の件数照合を含む）",
-      "status": "保留",
-      "priority": "高"
-    },
-    {
-      "id": "reads-reduction",
-      "title": "読み取り削減案A〜D（採用・実装済み。本番の使用量で推計を照合）",
-      "status": "検証待ち",
-      "priority": "高"
-    },
-    {
-      "id": "monthly-aggregate",
-      "title": "古い学習記録の月次集約（計算は実装済み。保存先・切り替え・元データの扱いは未承認）",
-      "status": "開発中",
-      "priority": "中"
-    },
-    {
-      "id": "trial-history",
-      "title": "旧体験版ファイルの履歴の書き換え（調査済み・保留。docs/trial-banks-2026-12-14.md §5）",
-      "status": "保留",
-      "priority": "中"
-    },
-    {
-      "id": "weekly-student",
-      "title": "ウィークリーの生徒側（正式クラス・1日1回・順位）",
-      "status": "未着手",
-      "priority": "低"
-    },
-    {
-      "id": "sync-boundary-test",
-      "title": "履歴差分の境界試験を #10 から移植",
-      "status": "未着手",
-      "priority": "低"
-    },
-    {
-      "id": "storage-plan",
-      "title": "学習記録の容量対策（改修後も30問/日・100人で3年目に1 GiB 超の推計。月次集約の保存・アーカイブ、またはBlaze判断）",
-      "status": "未着手",
-      "priority": "中"
-    },
-    {
-      "id": "unit-trial",
-      "title": "1単元の試験運用（QUANTUM で設計確認・評価・教員承認 → 取込 → 公開。docs/unit-trial-release-2026-12-14.md）",
-      "status": "保留",
-      "priority": "高"
-    },
-    {
-      "id": "math2-duplicates",
-      "title": "数学Ⅱ 内容重複22組と QUANTUM「同値重複0」の食い違いを QUANTUM 側で確認",
-      "status": "未着手",
-      "priority": "中"
-    },
-    {
-      "id": "mathC-vector-release",
-      "title": "数学C ベクトル 1,368問（公開候補として確定）：非公開登録（BB QUANTUM releases/mathC-vector-A の手順1）→ 教員確認（50形式・159問）→ 管理者承認後に配信版（数学A・Ⅱを含む）の公開",
-      "status": "検証待ち",
-      "priority": "中"
-    },
-    {
-      "id": "math-katex-release-check",
-      "title": "KaTeXのiPhone/iPad実機確認",
-      "status": "検証待ち",
-      "priority": "高",
-      "evidence": "全体CI合格、本番Pages公開済。教員プレビュー等で実問題・解説・選択肢・長い数式・Weekly動作を実端末確認。障害時は ?mathRenderer=legacy。"
-    }
+    {"id":"urgent-1216","title":"緊急一斉改修の本番反映：CI 合格 → 管理者確認 → Rules 適用 → PR マージ（docs/urgent-stability-weekly-2026-12-16.md）。数学Ⅱ公開完了までスクリプト更新しない","status":"検証待ち","priority":"高"},
+    {"id":"review-studio-release","title":"5min Review 本番反映：Rules 適用→PR マージ→テストクラスで確認（docs/5min-review-reuse.md）","status":"検証待ち","priority":"高"},
+    {"id":"scale-300","title":"300人規模の読み取り（推定5.8万〜10万回/日）を5万回以内にする（ランキング集計方式の検討）","status":"未着手","priority":"中"},
+    {"id":"review-real-problems","title":"5min Review：実際の問題で手入力の所要時間と、写真から作成の候補の適合率を確認（教員）","status":"未着手","priority":"中"},
+    {"id":"classroom-1216","title":"授業運用向け改修の本番反映：Rules 適用 → PR マージ → Weekly 有効化（docs/classroom-release-2026-12-16.md）","status":"検証待ち","priority":"高"},
+    {"id":"first-lesson","title":"授業での利用開始：クラスコード登録・5min Review・数学Ⅱフリー演習（docs/first-lesson-2026-12-15.md。本番は管理者承認待ち）","status":"検証待ち","priority":"高"},
+    {"id":"merge-stack","title":"PR #13〜#18・integration-ready・#19 の順にレビュー・マージ（問題の公開後）","status":"検証待ち","priority":"高"},
+    {"id":"rules-prod","title":"専用プロジェクトへ索引・Rulesを適用（runbook 2、管理者承認待ち）","status":"保留","priority":"高"},
+    {"id":"admin-bootstrap","title":"管理者登録とテスト生徒での確認（runbook 3〜4、管理者承認待ち）","status":"保留","priority":"高"},
+    {"id":"legacy-audit","title":"旧匿名アカウント・rankings の audit と削除判断（runbook 5）","status":"未着手","priority":"中"},
+    {"id":"migration","title":"共有Firebaseからの学習履歴移行スクリプト（方針は runbook 6）","status":"未着手","priority":"中"},
+    {"id":"weak-review","title":"苦手分野の復習・間隔反復（エミュレータで画面確認済み、本番未確認）","status":"検証待ち","priority":"中"},
+    {"id":"roster","title":"BB Education 共通名簿・生徒カルテとの連携","status":"未着手","priority":"低"},
+    {"id":"publish-first-release","title":"承認済み問題の最初の版を公開（runbook 8、本番の件数照合を含む）","status":"保留","priority":"高"},
+    {"id":"reads-reduction","title":"読み取り削減案A〜D（採用・実装済み。本番の使用量で推計を照合）","status":"検証待ち","priority":"高"},
+    {"id":"monthly-aggregate","title":"古い学習記録の月次集約（計算は実装済み。保存先・切り替え・元データの扱いは未承認）","status":"開発中","priority":"中"},
+    {"id":"trial-history","title":"旧体験版ファイルの履歴の書き換え（調査済み・保留。docs/trial-banks-2026-12-14.md §5）","status":"保留","priority":"中"},
+    {"id":"weekly-student","title":"ウィークリーの生徒側（正式クラス・1日1回・順位）","status":"未着手","priority":"低"},
+    {"id":"sync-boundary-test","title":"履歴差分の境界試験を #10 から移植","status":"未着手","priority":"低"},
+    {"id":"storage-plan","title":"学習記録の容量対策（改修後も30問/日・100人で3年目に1 GiB 超の推計。月次集約の保存・アーカイブ、またはBlaze判断）","status":"未着手","priority":"中"},
+    {"id":"unit-trial","title":"1単元の試験運用（QUANTUM で設計確認・評価・教員承認 → 取込 → 公開。docs/unit-trial-release-2026-12-14.md）","status":"保留","priority":"高"},
+    {"id":"math2-duplicates","title":"数学Ⅱ 内容重複22組と QUANTUM「同値重複0」の食い違いを QUANTUM 側で確認","status":"未着手","priority":"中"},
+    {"id":"mathC-vector-release","title":"数学C ベクトル 1,368問（公開候補として確定）：非公開登録（BB QUANTUM releases/mathC-vector-A の手順1）→ 教員確認（50形式・159問）→ 管理者承認後に配信版（数学A・Ⅱを含む）の公開","status":"検証待ち","priority":"中"},
+    {"id":"math-katex-release-check","title":"KaTeXのiPhone/iPad実機確認","status":"検証待ち","priority":"高","evidence":"全体CI合格、本番Pages公開済。教員プレビュー等で実問題・解説・選択肢・長い数式・Weekly動作を実端末確認。障害時は ?mathRenderer=legacy。"}
   ],
   "bugs": [
-    {
-      "id": "no-delivery-files",
-      "title": "積み重ねのままでは問題配信ファイルがなく生徒に問題が出ない（#19で修正。最初の版の公開は未実施）",
-      "status": "fixed"
-    },
-    {
-      "id": "trial-banks-public",
-      "title": "旧体験版の問題ファイルが公開URLから取得可能（ツリーから削除（マージで反映）。履歴は残存）",
-      "status": "open"
-    },
-    {
-      "id": "prefetch-selection-reset",
-      "title": "目録の先読み完了時に単元選択が全選択に戻る（低速回線）（低速回線で発生。修正済み）",
-      "status": "fixed"
-    }
+    {"id":"no-delivery-files","title":"積み重ねのままでは問題配信ファイルがなく生徒に問題が出ない（#19で修正。最初の版の公開は未実施）","status":"fixed"},
+    {"id":"trial-banks-public","title":"旧体験版の問題ファイルが公開URLから取得可能（ツリーから削除（マージで反映）。履歴は残存）","status":"open"},
+    {"id":"prefetch-selection-reset","title":"目録の先読み完了時に単元選択が全選択に戻る（低速回線）（低速回線で発生。修正済み）","status":"fixed"}
   ],
-  "tests": {
-    "lastRunAt": "2026-12-17",
-    "passed": 103,
-    "failed": 0,
-    "skipped": 0,
-    "source": "単体103件（最新main統合後）＋migration・ブラウザ9シナリオ合格。エミュレータ含む最新全3ジョブ合格（49970608405）。旧総合762はHANDOVER参照。"
-  },
-  "deploy": {
-    "status": "success",
-    "at": "2026-12-17",
-    "url": "https://bbmathteacher.github.io/Math-practice/",
-    "source": "GitHub Pages run 49971422840（2c66324）。公開ホームで新スクリプト版とWeekly/Safari修正版を確認。認証後の実機確認は未実施。 今回はフロントエンドのみ。Firestore Rulesの適用状態は別途確認。"
-  },
+  "tests": {"lastRunAt":"2026-12-17","passed":103,"failed":0,"skipped":0,"source":"単体103件（最新main統合後）＋migration・ブラウザ9シナリオ合格。エミュレータ含む最新全3ジョブ合格（49970608405）。旧総合762はHANDOVER参照。"},
+  "deploy": {"status":"success","at":"2026-12-17","url":"https://bbmathteacher.github.io/Math-practice/","source":"GitHub Pages run 49971422840（2c66324）。公開ホームで新スクリプト版とWeekly/Safari修正版を確認。認証後の実機確認は未実施。 今回はフロントエンドのみ。Firestore Rulesの適用状態は別途確認。"},
   "dependencies": [
-    {
-      "app": "BB Education",
-      "status": "implemented",
-      "kind": "ポータルからのリンク（2026-12-09 確認）"
-    },
-    {
-      "app": "Test Craft",
-      "status": "planned",
-      "kind": "定期テスト前の反復確認テスト（docs/test-craft-repeat-review.md、提案段階）"
-    },
-    {
-      "app": "Class Reaction",
-      "status": "planned",
-      "kind": "自己申告と正答率の比較（docs/class-reaction-integration.md、実装待ち）"
-    },
-    {
-      "app": "BB Education",
-      "status": "planned",
-      "kind": "共通名簿・生徒カルテ（Firebaseは別プロジェクト。連携方式は未定）"
-    },
-    {
-      "app": "BB QUANTUM",
-      "status": "implemented",
-      "kind": "単元別エクスポート（unit-bank、schemaVersion 2）を --from-unit-bank で取り込み、Firestore に公開。承認済みは現在0問"
-    }
+    {"app":"BB Education","status":"implemented","kind":"ポータルからのリンク（2026-12-09 確認）"},
+    {"app":"Test Craft","status":"planned","kind":"定期テスト前の反復確認テスト（docs/test-craft-repeat-review.md、提案段階）"},
+    {"app":"Class Reaction","status":"planned","kind":"自己申告と正答率の比較（docs/class-reaction-integration.md、実装待ち）"},
+    {"app":"BB Education","status":"planned","kind":"共通名簿・生徒カルテ（Firebaseは別プロジェクト。連携方式は未定）"},
+    {"app":"BB QUANTUM","status":"implemented","kind":"単元別エクスポート（unit-bank、schemaVersion 2）を --from-unit-bank で取り込み、Firestore に公開。承認済みは現在0問"}
   ],
-  "resources": {
-    "firebaseProject": "pc-challenge-7245a",
-    "notes": "専用プロジェクト（Spark）。本番の読み書き・容量は未取得（null）。推計（100人・教員1人）：改修後の読み取り/日 30問 約5,440・100問 約11,040（改修前 23,734・72,734）、書き込み/日 30問 700・100問 2,100。容量は30問/日で3年 約1.05 GiB（docs/answer-queue-2026-12-14.md）。共有プロジェクト bb-education-cf310 は main の公開版が使用中。数学C ベクトル（推計、未登録）：問題文書 約1.6 MB＋配信ファイル 約1.6 MB、登録時の書き込み 約1,370回（1回限り）、教員の「従来の教材管理」を開くたびの読み取り +約1,370"
-  },
+  "resources": {"firebaseProject":"pc-challenge-7245a","notes":"専用プロジェクト（Spark）。本番の読み書き・容量は未取得（null）。推計（100人・教員1人）：改修後の読み取り/日 30問 約5,440・100問 約11,040（改修前 23,734・72,734）、書き込み/日 30問 700・100問 2,100。容量は30問/日で3年 約1.05 GiB（docs/answer-queue-2026-12-14.md）。共有プロジェクト bb-education-cf310 は main の公開版が使用中。数学C ベクトル（推計、未登録）：問題文書 約1.6 MB＋配信ファイル 約1.6 MB、登録時の書き込み 約1,370回（1回限り）、教員の「従来の教材管理」を開くたびの読み取り +約1,370"},
   "handover": "HANDOVER.md"
 }
