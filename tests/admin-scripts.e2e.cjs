@@ -192,13 +192,25 @@ const ok = (label, cond, detail) => { results.push(label); assert.ok(cond, label
   const privateRef = db.collection("mathPracticeQuestions").doc("private-c-1");
   const privateMaterial = db.collection("mathPracticeMaterials").doc("private-c");
   const beforePrivate = await live();
+  const refusedBudget = register("--apply", "--max-documents", "1");
+  ok("private import over budget refuses before writes", refusedBudget.code === 1
+    && !(await privateRef.get()).exists && !(await privateMaterial.get()).exists, refusedBudget.out);
+  const boundedDry = register("--max-documents", "2");
+  ok("bounded private dry-run estimates four document reads and two possible writes", boundedDry.code === 0
+    && JSON.parse(boundedDry.out).registrationReadRequestsEstimate === 4
+    && JSON.parse(boundedDry.out).registrationWriteUpperBound === 2
+    && !(await privateRef.get()).exists && !(await privateMaterial.get()).exists, boundedDry.out);
   const privateDry = register();
   ok("private import dry run", privateDry.code === 0 && !(await privateRef.get()).exists && !(await privateMaterial.get()).exists, privateDry.out);
-  const privateApply = register("--apply");
+  const privateApply = register("--apply", "--max-documents", "2");
   ok("private import creates unpublished documents", privateApply.code === 0 && (await privateRef.get()).get("published") === false && (await privateMaterial.get()).get("published") === false, privateApply.out);
-  const privateAgain = register("--apply");
+  const privateAgain = register("--apply", "--max-documents", "2");
   ok("private import rerun skips existing documents", privateAgain.code === 0 && /"created": 0/.test(privateAgain.out), privateAgain.out);
-  await privateRef.update({text:"changed"});
+  await privateRef.update({subunit:"changed"});
+  const privateClassificationConflict = register("--apply", "--max-documents", "2");
+  ok("bounded private import refuses classification conflict", privateClassificationConflict.code === 1
+    && (await privateRef.get()).get("subunit") === "changed", privateClassificationConflict.out);
+  await privateRef.update({subunit:"成分",text:"changed"});
   const privateConflict = register("--apply");
   ok("private import refuses conflicting existing ID", privateConflict.code === 1 && (await privateRef.get()).get("text") === "changed", privateConflict.out);
   ok("private import leaves live release untouched", (await live()).body === beforePrivate.body && (await live()).release === beforePrivate.release);
