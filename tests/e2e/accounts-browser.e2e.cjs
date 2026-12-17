@@ -381,7 +381,7 @@ async function run(browser, name, viewport, classId) {
     await weeklyPreview.locator(".weekly-card .state-配信中").count() === 2);
   await weeklyPreview.locator("[data-close]").click();
   // The 5min Review card opens the studio; range delivery from the approved bank is one step further.
-  await t.page.locator("#teacher-home-view .material-card:has(h3:text-is('5min Review')) button").click();
+  await t.page.locator("#teacher-review-studio").click();
   await t.page.click(".rv-tabs button:text-is('クラス配信')");
   await t.page.click(".rv-pane button:text-is('範囲指定の配信設定')");
   await t.page.selectOption('[data-d="material"]', MATERIAL);
@@ -844,6 +844,12 @@ async function run(browser, name, viewport, classId) {
 
   // Administrator: emergency stop closes student and teacher sessions, then recovery.
   const {s, t} = runs.pc;
+  // A private chapter can be registered even when the active student catalog has no entry.
+  const privateVector="synthetic-private-vector";
+  await seed(`mathPracticeMaterials/${privateVector}`,{title:"E2E ベクトル",unit:"数学C",subject:"数学C",chapter:"ベクトル",published:false});
+  for(let i=0;i<3;i++)await seed(`mathPracticeQuestions/synthetic-private-vector-${i}`,{
+    materialId:privateVector,subject:"数学C",chapter:"ベクトル",section:"平面",subunit:"演算",
+    problemNumber:"synthetic-"+i,kind:"類題",published:false,text:"Synthetic fixture",choices:["1","2","3","4"],answer:0,explanation:"Synthetic"});
   const a = await openPage(browser, viewports.pc);
   const adminUid = await signIn(a.page, "admin");
   await seed(`mpAccess/${adminUid}`, {role: "admin", status: "approved"});
@@ -854,6 +860,16 @@ async function run(browser, name, viewport, classId) {
   await a.page.locator('#teacher-materials [data-subject="数学Ⅱ"]').click();
   await a.page.locator("#teacher-materials summary").filter({hasText:"整式の除法"}).filter({hasText:"1問"}).waitFor({state:"attached"});
   check("admin: catalog counts delivered standalone questions", true);
+  await a.page.locator('#teacher-materials [data-subject="数学C"]').click();
+  const vector=a.page.locator("#teacher-materials > details").filter({has:a.page.locator('button[data-load-inventory="ベクトル"]')});
+  check("admin: private chapter does not claim zero before loading",(await vector.locator("summary").first().innerText()).includes("登録数 未取得"));
+  await vector.locator("summary").first().click();
+  await vector.getByRole("button",{name:"登録数を取得",exact:true}).click();
+  await vector.locator("summary").first().filter({hasText:"登録 3問"}).filter({hasText:"配信 0問"}).waitFor();
+  const vectorSummary=await vector.locator("summary").first().innerText();
+  check("admin: three registered private questions, none public or delivered",vectorSummary.includes("類題 3")&&vectorSummary.includes("公開設定 0")&&vectorSummary.includes("配信 0問"));
+  check("admin: private chapter remains open after the count",(await vector.getAttribute("open"))!==null);
+
   check("admin: material list carries no lesson delivery settings", (await a.page.locator("#teacher-materials-tab #daily-panel").count()) === 0);
   await a.page.click('[data-tab="system"]');
   await a.page.waitForSelector("#admin-system-host >> button:text-is(\"緊急停止（生徒・教員の利用を止める）\")");

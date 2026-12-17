@@ -195,12 +195,96 @@
       students, blanks};
   }
 
+  // ---- Deliveries from the approved question bank (教材から作成) -----------------------------------------
+  // A bank delivery stores references only ({s: subject, m: materialId, q: question id}); bodies, answers and
+  // explanations stay in the content-addressed catalog that students already read and cache for practice.
+  // A bank question is a 4-choice item: one choice blank, graded with the same code as teacher items.
+  const REF = 200;
+  const refOf = q => ({s:String(q.subject || "").slice(0, REF), m:String(q.materialId || "").slice(0, REF), q:String(q.id || "").slice(0, REF)});
+  const unitName = q => [q.chapter, q.section, q.subunit].filter(Boolean).join(" ＞ ");
+  function bankUsable(q) {
+    return Boolean(q && typeof q.id === "string" && q.id && typeof q.text === "string" && q.text.trim() && Array.isArray(q.choices)
+      && q.choices.length >= 2 && q.choices.length <= LIMITS.choices && q.choices.every(c => typeof c === "string" && c.trim())
+      && Number.isInteger(q.answer) && q.answer >= 0 && q.answer < q.choices.length);
+  }
+  // One catalog question as {question, key} in the studio's format (question has no answer).
+  function fromBank(q) {
+    if (!bankUsable(q)) throw Error("この問題は読み込めません：" + (q?.id || ""));
+    const blank = {label:"答", kind:"choice", choices:q.choices.map(String)};
+    return {
+      question:{id:q.id, title:str(q.subunit || q.section || q.chapter || "", LIMITS.title), format:"final", stem:q.text,
+        mathFormat:q.mathFormat === "texlite1" ? "texlite1" : "", figure:q.figure || null, source:q, blanks:[blank]},
+      key:{blanks:[{...blank, answer:q.answer}], solution:String(q.explanation || "解説はまだ登録されていません。")}
+    };
+  }
+  function buildBankDelivery(questions, {minutes = DEFAULTS.minutes, title = ""} = {}) {
+    if (!Array.isArray(questions) || !questions.length || questions.length > LIMITS.questions) throw Error("出題する問題を1〜" + LIMITS.questions + "問選んでください。");
+    if (!(Number.isInteger(minutes) && minutes >= 1 && minutes <= LIMITS.minutes)) throw Error("制限時間は1〜" + LIMITS.minutes + "分です。");
+    if (new Set(questions.map(q => q?.id)).size !== questions.length) throw Error("同じ問題が2回選ばれています。");
+    questions.forEach(q => { if (!bankUsable(q)) throw Error("この問題は配信できません：" + (q?.id || "")); });
+    const names = [...new Set(questions.map(q => q.subunit || q.section || q.chapter).filter(Boolean))];
+    const auto = names.length ? names.slice(0, 2).join("・") + (names.length > 2 ? " ほか" : "") : "5min Review";
+    return {title:str(title || auto, LIMITS.title), minutes, n:questions.length, source:"bank", refs:questions.map(refOf)};
+  }
+  // Valid stored references of a bank delivery (clients never trust a document blindly).
+  function bankRefs(delivery) {
+    const refs = Array.isArray(delivery?.refs) ? delivery.refs : [];
+    return refs.filter(r => r && ["s", "m", "q"].every(k => typeof r[k] === "string" && r[k] && r[k].length <= REF)).slice(0, LIMITS.questions);
+  }
+
+  // Learning records for a submitted catalog delivery: one per answered question (blank answers are not
+  // attempts). questions: from fromBank (question.source = the catalog row). Choice index 0–3 only.
+  function historyRows(deliveryId, questions, responses) {
+    const rows = [];
+    (questions || []).forEach((q, i) => {
+      const src = q?.source, raw = String(responses?.[i]?.[0] ?? "").trim();
+      if (!src || !/^[0-3]$/.test(raw) || Number(raw) >= src.choices.length) return;
+      const selected = Number(raw);
+      rows.push({materialId:src.materialId, questionId:src.id, subject:src.subject || "", chapter:src.chapter || "", section:src.section || "",
+        subunit:src.subunit || "", problemNumber:src.problemNumber || "", kind:src.kind || "", selected, correct:selected === src.answer,
+        reviewKey:("rv:" + deliveryId).slice(0, 80)});
+    });
+    return rows;
+  }
+
+  // Catalog metadata (no bodies) → chapter / section / subunit outline with counts, in catalog order.
+  function outline(meta) {
+    const chapters = new Map();
+    for (const q of meta || []) {
+      const c = q.chapter || "（章なし）", s = q.section || "（節なし）", u = q.subunit || "（小単元なし）";
+      if (!chapters.has(c)) chapters.set(c, {name:c, count:0, sections:new Map()});
+      const ch = chapters.get(c); ch.count++;
+      if (!ch.sections.has(s)) ch.sections.set(s, {name:s, count:0, subunits:new Map()});
+      const se = ch.sections.get(s); se.count++;
+      se.subunits.set(u, (se.subunits.get(u) || 0) + 1);
+    }
+    return [...chapters.values()].map(c => ({name:c.name, count:c.count, sections:[...c.sections.values()].map(s => ({name:s.name, count:s.count,
+      subunits:[...s.subunits].map(([name, count]) => ({name, count}))}))}));
+  }
+  // 出題形式: variants made from the same original share its ID (same structure and solution method).
+  const familyOf = q => q.originalId ? "o:" + q.originalId : "q:" + q.id;
+  function filterBank(meta, f = {}) {
+    return (meta || []).filter(q => (!f.chapter || (q.chapter || "（章なし）") === f.chapter) && (!f.section || (q.section || "（節なし）") === f.section)
+      && (!f.subunit || (q.subunit || "（小単元なし）") === f.subunit) && (!f.kind || q.kind === f.kind) && (!f.family || familyOf(q) === f.family));
+  }
+  // Random choice of n questions: different 出題形式 first, recently delivered questions last. rand: () → [0, 1).
+  function pickRandom(pool, n, {exclude = new Set(), rand = Math.random} = {}) {
+    const shuffled = [...(pool || [])];
+    for (let i = shuffled.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]; }
+    const picked = [], ids = new Set(), families = new Set();
+    const take = q => { picked.push(q); ids.add(q.id); families.add(familyOf(q)); };
+    for (const pass of [q => !exclude.has(q.id) && !families.has(familyOf(q)), q => !exclude.has(q.id), () => true])
+      for (const q of shuffled) { if (picked.length >= n) break; if (!ids.has(q.id) && pass(q)) take(q); }
+    return picked;
+  }
+
   // Deadline of one attempt: the earlier of (start + minutes) and the end of the delivery.
   function deadline(startedAt, minutes, until) {
     return Math.min(startedAt + minutes * 60000, until);
   }
 
   const api = {LABELS, LIMITS, DEFAULTS, FORMATS, ORIGINS, STATUS, numeric, normalize, check, serialize, parse, digest, segments,
-    placeholders, markBlank, grade, buildDelivery, encodeResponses, decodeResponses, summarize, deadline};
+    placeholders, markBlank, grade, buildDelivery, encodeResponses, decodeResponses, summarize, deadline,
+    bankUsable, fromBank, buildBankDelivery, bankRefs, historyRows, outline, filterBank, familyOf, pickRandom, unitName};
   if (typeof module !== "undefined") module.exports = api; else root.MathPracticeReviewCore = api;
 })(typeof window === "undefined" ? globalThis : window);

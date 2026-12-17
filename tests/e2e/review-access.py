@@ -300,6 +300,43 @@ expect(submit(students["s3"][1], students["s3"][0], str(uuid4()), seat=3), False
 expect(commit(t_token, delete(f"mpClasses/{A}/reviews/{PAST}"), delete(f"mpClasses/{A}/reviewKeys/{PAST}")), True,
        "teacher removes a delivery of own class")
 
+# --- 教材から作成: references to catalog questions only -------------------------------------------------
+def bank_row(actor, ids, n=None, **over):
+    row = {"title": "合成単元", "minutes": 5, "n": len(ids) if n is None else n, "source": "bank",
+           "refs": [{"s": "数学Ⅱ", "m": "synthetic-m", "q": r} for r in ids], "until": at(timedelta(hours=1)), "createdBy": actor}
+    row.update(over)
+    return row
+
+
+def bank_deliver(token, actor, cid, did, ids, **over):
+    return commit(token, put(f"mpClasses/{cid}/reviews/{did}", bank_row(actor, ids, **over), ("from", "createdAt")))
+
+
+DB = str(uuid4())
+expect(bank_deliver(t_token, t_uid, A, DB, ["q1", "q2"]), True, "teacher delivers 2 catalog questions by reference (no key document)")
+expect(get(f"mpClasses/{A}/reviews/{DB}", s1_token), True, "class member reads the reference delivery")
+expect(get(f"mpClasses/{A}/reviews/{DB}", students["sb"][1]), False, "student of another class cannot read it")
+expect(bank_deliver(t_token, t_uid, A, str(uuid4()), ["q1"], questions=[{"stem": "本文"}]), False,
+       "a reference delivery cannot carry question bodies")
+expect(bank_deliver(t_token, t_uid, A, str(uuid4()), ["q1"], answers=["0"]), False, "a reference delivery cannot carry answers")
+expect(bank_deliver(t_token, t_uid, A, str(uuid4()), ["q1"], source="items"), False, "the source must be the catalog")
+expect(bank_deliver(t_token, t_uid, A, str(uuid4()), ["q1"], n=2), False, "the question count must match the references")
+expect(bank_deliver(t_token, t_uid, A, str(uuid4()), [f"q{i}" for i in range(11)]), False, "at most 10 questions")
+expect(bank_deliver(t_token, t_uid, A, str(uuid4()), [""]), False, "an empty question ID is refused")
+expect(bank_deliver(t_token, t_uid, A, str(uuid4()), ["q1"], refs=[{"s": "数学Ⅱ", "m": "m", "q": "q1", "text": "本文"}]), False,
+       "a reference has only subject, material and question ID")
+expect(bank_deliver(t_token, t_uid, A, str(uuid4()), ["q1"], refs=["q1"]), False, "a reference is a map")
+expect(bank_deliver(t_token, t_uid, A, str(uuid4()), ["q1"], minutes=61), False, "reference delivery: minutes must be 1-60")
+expect(bank_deliver(t_token, t_uid, A, str(uuid4()), ["q1"], until=at(timedelta(days=15))), False, "reference delivery: at most 14 days")
+expect(bank_deliver(t2_token, t2_uid, A, str(uuid4()), ["q1"]), False, "teacher of another class cannot deliver references to class A")
+expect(bank_deliver(s1_token, s1_uid, A, str(uuid4()), ["q1"]), False, "student cannot deliver references")
+expect(bank_deliver(t_token, t_uid, OFF, str(uuid4()), ["q1"]), False, "no reference delivery to an inactive class")
+expect(bank_deliver(t_token, t_uid, A, DB, ["q3"]), False, "a reference delivery cannot be overwritten")
+expect(submit(students["s2"][1], students["s2"][0], DB, seat=2), True, "a class member submits once to a reference delivery")
+expect(submit(students["s2"][1], students["s2"][0], DB, seat=2), False, "a second submission is refused")
+expect(end(t_token, A, DB), True, "teacher ends a reference delivery early")
+expect(commit(t_token, delete(f"mpClasses/{A}/reviews/{DB}")), True, "teacher removes the reference delivery")
+
 # Emergency stop closes the studio for teachers and students alike (administrators keep access).
 seed("mpSettings/access", {"paused": True})
 expect(get(f"mpReviewItems/{I1}", t_token), False, "emergency stop: teacher cannot read items")

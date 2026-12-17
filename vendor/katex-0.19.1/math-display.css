@@ -1,0 +1,11 @@
+/* Formula-level scrolling only when a long expression exceeds a narrow card.
+ * Leave room for italic glyph bearings and over-arrow accents. */
+.mp-katex-preview {
+  display: inline-block;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  vertical-align: middle;
+  padding: .2em .14em;
+}
+.mp-katex-preview .katex { font-size: 1.10em; }
