@@ -181,6 +181,25 @@ const CLASS_SIZE = 40;
     ok("the other challenge is still running", !(await events(classes[0]).doc(idB).get()).get("endedAt"));
     results.push("ending one challenge refuses new starts there only");
 
+    // Wrong-answer lives are immutable and captured on the claim; early finishes are ranked normally.
+    const lifeId=randomUUID();
+    for (const wrongLimit of [-1, 11, 1.5, "2"]) {
+      await assert.rejects(events(classes[0]).doc(randomUUID()).set(event({wrongLimit})), {code:"permission-denied"});
+    }
+    await events(classes[0]).doc(lifeId).set(event({wrongLimit:2}));
+    await assert.rejects(events(classes[0]).doc(lifeId).update({wrongLimit:3,updatedAt:stamp(),updatedBy:cred(T).uid}),{code:"permission-denied"});
+    const life=claimOf(0,classes[0],lifeId,"daily",10), lifeRef=clients[0].doc("mpWeeklyClaims/"+life.id);
+    await assert.rejects(lifeRef.set(life.body),{code:"permission-denied"});
+    await assert.rejects(lifeRef.set({...life.body,wrongLimit:3}),{code:"permission-denied"});
+    await lifeRef.set({...life.body,wrongLimit:2});
+    await assert.rejects(lifeRef.update({score:1,answered:4,elapsedMs:20000,finishedAt:stamp()}),{code:"permission-denied"});
+    const lifeBatch=clients[0].batch();
+    lifeBatch.update(lifeRef,{score:1,answered:3,elapsedMs:20000,finishedAt:stamp()});
+    lifeBatch.set(clients[0].collection("mpClasses/"+classes[0]+"/weeklyEvents/"+lifeId+"/boards/"+life.period+"/scores").doc(life.body.rankId),
+      {seat:life.body.seat,score:1,n:10,elapsedMs:20000,sortKey:weekly.sortKey(1,20000)});
+    await lifeBatch.commit();
+    ok("wrong-answer life limit permits early finish and rejects excess errors", (await lifeRef.get()).get("answered")===3);
+
     // A delivery made before this version (weekly/event + mpWeeklyDaily + weeklyScores) still works.
     const legacyId = randomUUID(), legacyClass = classes[classes.length - 1], li = (classes.length - 1) * CLASS_SIZE;
     await teacher.doc("mpClasses/" + legacyClass + "/weekly/event").set({id: legacyId, scopes: [weekly.scope(synthetic[0])], n: 10, min: 10, lock: 5,

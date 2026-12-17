@@ -357,6 +357,7 @@ async function run(browser, name, viewport, classId) {
     await weeklyPreview.locator("[data-title]").fill(title);
     await weeklyPreview.locator("[data-comment]").fill(comment);
     await weeklyPreview.locator("[data-attempts]").selectOption(attempts);
+    await weeklyPreview.locator("[data-wrong-limit]").fill(attempts==="daily"?"0":"2");
     await weeklyPreview.locator("[data-subject]").selectOption("数学A");
     await weeklyPreview.locator("[data-destinations] input").evaluateAll((inputs,id)=>inputs.forEach(input=>{input.checked=input.value===id;input.dispatchEvent(new Event("change",{bubbles:true}));}),classId);
     await weeklyPreview.locator("[data-units] input").first().check();
@@ -686,7 +687,32 @@ async function run(browser, name, viewport, classId) {
     await weeklyCard(W1).getByRole("button",{name:"受験を始める"}).count()===0);
   check(`${name}: the other challenge of the class is still open to start`,
     await weeklyCard(W2).getByRole("button",{name:"受験を始める"}).count()===1);
-  await s.page.locator(".weekly-setup [data-close]").click();
+  // The second delivery has two lives. The synthetic choice 0 is always incorrect.
+  await weeklyCard(W2).getByRole("button",{name:"受験を始める"}).click();
+  await s.page.waitForSelector("#practice-view:not(.hidden)");
+  await s.page.getByText(/残りライフ 2/).waitFor();
+  await s.page.locator("#question-choices button").filter({has:s.page.locator("span:text-is('0')")}).click();
+  await s.page.waitForFunction(()=>!document.querySelector("#check-answer").disabled,null,{timeout:15000});
+  await s.page.click("#check-answer");
+  await s.page.getByText(/残りライフ 1/).waitFor();
+  await s.page.click("#next-question");
+  await s.page.reload();
+  await s.page.waitForFunction(()=>window.mathPracticeFirebase?.auth?.currentUser);
+  await s.page.click("[data-role=student]");
+  await s.page.waitForSelector("#student-view:not(.hidden)");
+  if(await learnerWeekly().isHidden()) await s.page.locator("details.student-extra > summary").click();
+  await learnerWeekly().click();
+  await weeklyCard(W2).getByRole("button",{name:"受験を再開する"}).click();
+  await s.page.getByText(/残りライフ 1/).waitFor();
+  await s.page.locator("#question-choices button").filter({has:s.page.locator("span:text-is('0')")}).click();
+  await s.page.waitForFunction(()=>!document.querySelector("#check-answer").disabled,null,{timeout:15000});
+  await s.page.click("#check-answer");
+  await finish.getByText(/ライフがなくなったため終了/).waitFor();
+  await finish.getByText("結果を保存しました。").waitFor();
+  check(`${name}: Weekly life limit survives reload and auto-finishes after two wrong answers`,
+    /間違えた問題 2問/.test(await finish.locator(".weekly-wrong h3").textContent()) &&
+    /正答数0 \/ 10/.test((await finish.locator(".weekly-finish-stats > div").first().textContent()).trim()));
+  await finish.getByRole("button",{name:"ホームに戻る"}).click();
 
   // Teacher dashboard: Weekly Challenge settings dialog still opens.
   const back = t.page.locator("#teacher-view:not(.hidden) [data-back]");

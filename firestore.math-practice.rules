@@ -116,13 +116,14 @@ service cloud.firestore {
         function member() { return student() && account().get('classId', '') == classId; }
         function validEvent() {
           return ev().keys().hasOnly(['title','comment','scopes','n','min','lock','attempts','from','until',
-                                      'createdAt','updatedAt','updatedBy','endedAt'])
+                                      'createdAt','updatedAt','updatedBy','endedAt','wrongLimit'])
             && ev().keys().hasAll(['title','comment','scopes','n','min','lock','attempts','from','until',
                                    'createdAt','updatedAt','updatedBy'])
             && nonempty(ev().title, 40) && ev().comment is string && ev().comment.size() <= 300
             && ev().scopes is list && ev().scopes.size() >= 1 && ev().scopes.size() <= 100
             && ev().n in [10,30,50] && ev().min is int && ev().min >= 1 && ev().min <= 180
             && ev().lock in [5,10] && ev().min * 60 > ev().lock * ev().n
+            && ev().get('wrongLimit', 0) is int && ev().get('wrongLimit', 0) >= 0 && ev().get('wrongLimit', 0) <= ev().n
             && ev().attempts in ['daily','once']
             && ev().from is timestamp && ev().until is timestamp && ev().until > ev().from
             && ev().until <= ev().from + duration.value(32, 'd')
@@ -426,20 +427,21 @@ service cloud.firestore {
       allow get: if weeklyEnabled() && student() && (resource == null || resource.data.uid == request.auth.uid);
       allow list: if weeklyEnabled() && request.query.limit <= 200 && manages(resource.data.classId);
       allow create: if weeklyEnabled() && classMember() && validDay()
-        && row().keys().hasOnly(['uid','classId','eventId','period','day','n','seat','rankId','startedAt'])
+        && row().keys().hasOnly(['uid','classId','eventId','period','day','n','seat','rankId','startedAt','wrongLimit'])
         && row().eventId is string && row().eventId.matches('^[0-9a-f-]{36}$')
         && row().period == (event().attempts == 'once' ? 'all' : string(row().day))
         && id == row().eventId + '_' + row().period + '_' + request.auth.uid
         && row().startedAt == request.time && row().rankId.matches('^[0-9a-f-]{36}$')
         && row().seat is int && row().seat == account().get('number', 0)
-        && row().n == event().n && !('endedAt' in event())
+        && row().n == event().n && row().get('wrongLimit', 0) is int && row().get('wrongLimit', 0) == event().get('wrongLimit', 0) && !('endedAt' in event())
         && request.time >= event().from && request.time < event().until;
       allow update: if weeklyEnabled() && classMember() && resource.data.uid == request.auth.uid
         && !('finishedAt' in resource.data)
         && row().diff(resource.data).affectedKeys().hasOnly(['finishedAt','score','answered','elapsedMs'])
         && row().finishedAt == request.time && row().elapsedMs is int && row().elapsedMs >= 0 && row().elapsedMs <= 10800000
         && row().answered is int && row().score is int
-        && row().score >= 0 && row().score <= row().answered && row().answered <= resource.data.n;
+        && row().score >= 0 && row().score <= row().answered && row().answered <= resource.data.n
+        && (resource.data.get('wrongLimit', 0) == 0 || row().answered - row().score <= resource.data.wrongLimit);
     }
     match /mathPracticeQuestions/{id} {
       allow read, create, update, delete: if staff();
