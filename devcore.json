@@ -7,7 +7,8 @@
   "publicUrl": "https://bbmathteacher.github.io/Math-practice/",
   "updatedAt": "2026-12-18",
   "features": [
-    {"id":"private-bank-preflight","title":"非公開登録前のオフライン検査・文書件数予算","implemented":true,"verified":true,"released":false,"evidence":"合成1,368問を含むローカル12/12（tests/private-bank-preflight.test.cjs）。エミュレータ予算試験はCI待ち。本番操作なし。"},
+    {"id":"private-bank-gateway","title":"非公開登録専用窓口（候補）","implemented":true,"verified":true,"released":false,"evidence":"合成13/13、実パッケージ1,368問の事前検査合格。実認証・本番配置は未検証。"},
+    {"id":"private-bank-preflight","title":"非公開登録前のオフライン検査・文書件数予算","implemented":true,"verified":true,"released":false,"evidence":"合成1,368問を含むローカル12/12（tests/private-bank-preflight.test.cjs）。全CI3/3（50173360894）、main統合 b2d3475。本番データ操作なし。"},
     {"id":"staff-chapter-registration-count","title":"教材管理：章別の登録数と配信数を分離","implemented":true,"verified":true,"released":true,"evidence":"単体5/5・全CI3/3（49992861397）・Pages 49993619500成功（82e7568）。本番管理画面でベクトル登録1,368問・公開設定0・配信0を確認。Rules・データ変更なし。"},
     {"id":"auth-roles","title":"生徒・教員・管理者の入口分離と役割確認","implemented":true,"verified":false,"released":true,"evidence":"2026-12-08〜09 のコミット群。自動テスト・検証記録なし（本番）。GitHub Pages「pages build and deployment」成功（run 48220984335, 2026-12-09, ed47ba7）"},
     {"id":"materials-sync","title":"教材・問題の Firestore 同期と公開設定","implemented":true,"verified":true,"released":true,"evidence":"エミュレータ E2E 58/58（docs/e2e-2026-12-07/results.json、2026-12-07 時点の版）。GitHub Pages「pages build and deployment」成功（run 48220984335, 2026-12-09, ed47ba7）"},
@@ -105,10 +106,10 @@
   ],
   "tests": {
     "lastRunAt": "2026-12-18",
-    "passed": 12,
+    "passed": 25,
     "failed": 0,
     "skipped": 0,
-    "source": "今回の対象：非公開登録事前検査の合成単体12件。全体CI未確認。既存単体103件＋migration・ブラウザ9シナリオ、全3ジョブ合格（49970608405）は前回記録。"
+    "source": "今回の対象：非公開登録事前検査12件＋登録窓口13件。実認証・全体CI未確認。前回全CI3/3は50173360894。"
   },
   "deploy": {
     "status": "success",
