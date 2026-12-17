@@ -53,14 +53,14 @@
     }).join("");
   }
   // Preserve supplied reasoning and only emphasize explicitly labeled parts.
-  function explanation(text, format) {
+  function explanation(text, format, renderText = render) {
     const label = /^(方針|解法|途中式|計算|ポイント|注意|別解|答え|正解)[：:]\s*(.*)$/;
     return String(text ?? "").split(/\r?\n/).map(line => {
       if (!line.trim()) return '<div class="explanation-break" aria-hidden="true"></div>';
       const match = label.exec(line);
       return match
-        ? '<p class="explanation-line"><b>' + match[1] + '：</b>' + render(match[2], format) + '</p>'
-        : '<p class="explanation-line">' + render(line, format) + '</p>';
+        ? '<p class="explanation-line"><b>' + match[1] + '：</b>' + renderText(match[2], format) + '</p>'
+        : '<p class="explanation-line">' + renderText(line, format) + '</p>';
     }).join("");
   }
   // One-line text for lists and history (no markup).
@@ -71,6 +71,123 @@
       .replace(/\\(?:vec|overrightarrow)\{([^{}]*)\}/g, "$1\u20d7").replace(/([\^_])\{([^{}]*)\}/g, (_, op, x) => op + (/[^A-Za-z0-9]/.test(x) ? "(" + x + ")" : x));
     return s.replace(/\\(alpha|beta|omega|theta|pm|cdot|times|div|le|ge|ne)/g, (_, k) => SYMBOLS[k]).replace(/\\(left|right)/g, "").replace(/\\(sin|cos|tan)\b/g, "$1").replace(/\\[,! ]/g, " ").replace(/[{}]/g, "").replace(/\s+/g, " ").trim();
   }
-  root.MathPracticeMath = { render, plain, explanation };
-  if (typeof module !== "undefined") module.exports = { render, plain, explanation };
+  const legacy = { render, plain, explanation };
+  root.MathPracticeMath = legacy;
+  if (typeof module !== "undefined") module.exports = legacy;
+
+  // Node/import checks always use the established renderer. Browsers progressively
+  // upgrade *visible* math only. No extra script/style/font downloads on a plain page,
+  // and no re-render of a question, answer button, form or student response.
+  if (!root.document || !root.IntersectionObserver || !root.MutationObserver ||
+      new URLSearchParams(root.location.search).get("mathRenderer") === "legacy") return;
+  const doc = root.document;
+  const scriptURL = doc.currentScript?.src;
+  if (!scriptURL) return; // compatibility with inline/embedded consumers
+  const base = new URL(".", scriptURL);
+  if (base.origin !== root.location.origin) return;
+  const marker = "data-mp-math-pending";
+  const selector = "span[" + marker + "]";
+  let state = "idle", observer, mutations, engine;
+  const tracked = new Set(), near = new Set();
+  function untrack(node) {
+    near.delete(node);
+    if (tracked.delete(node)) observer?.unobserve(node);
+  }
+  function eachMarker(node, fn) {
+    if (node.nodeType !== 1 && node.nodeType !== 11) return;
+    if (node.matches?.(selector)) fn(node);
+    node.querySelectorAll?.(selector).forEach(fn);
+  }
+  function upgrade(node) {
+    if (!node.isConnected || !node.hasAttribute(marker)) { untrack(node); return; }
+    const source = node.getAttribute(marker);
+    node.removeAttribute(marker);
+    untrack(node);
+    try { node.innerHTML = engine.render("$" + source + "$", "texlite1"); }
+    catch (_) { /* Retain the escaped legacy content on failure. */ }
+  }
+  function fail() {
+    state = "failed";
+    observer?.disconnect();
+    mutations?.disconnect();
+    for (const node of tracked) node.removeAttribute(marker);
+    near.clear(); tracked.clear();
+  }
+  function asset(path, kind) {
+    return new Promise((resolve, reject) => {
+      const node = doc.createElement(kind === "css" ? "link" : "script");
+      const url = new URL(path, base).href;
+      if (kind === "css") { node.rel = "stylesheet"; node.href = url; }
+      else { node.async = true; node.src = url; }
+      let timeout;
+      const settle = (ok) => {
+        root.clearTimeout(timeout);
+        node.onload = node.onerror = null;
+        if (ok) resolve();
+        else { node.remove(); reject(new Error("math asset unavailable")); }
+      };
+      node.onload = () => settle(true);
+      node.onerror = () => settle(false);
+      timeout = root.setTimeout(() => settle(false), 8000);
+      doc.head.append(node);
+    });
+  }
+  function load() {
+    if (state !== "idle") return;
+    state = "loading";
+    const vend = "vendor/katex-0.19.1/";
+    Promise.all([
+      asset(vend + "katex.min.js", "js"),
+      asset(vend + "katex.min.css", "css"),
+      asset(vend + "math-display.css", "css"),
+      asset("math-katex-renderer.js?v=1", "js")
+    ]).then(() => {
+      if (root.katex?.version !== "0.19.1") throw Error("math asset version");
+      engine = root.MathPracticeKatex.create(root.katex, legacy);
+      state = "ready";
+      [...near].forEach(upgrade);
+    }).catch(fail);
+  }
+  function track(node) {
+    if (!node.isConnected || tracked.has(node)) return;
+    if (state === "failed") { node.removeAttribute(marker); return; }
+    tracked.add(node);
+    observer.observe(node);
+  }
+  function monitor() {
+    if (observer || state === "failed") return;
+    observer = new root.IntersectionObserver(entries => {
+      for (const entry of entries) {
+        const node = entry.target;
+        if (!tracked.has(node) || !node.isConnected) { untrack(node); continue; }
+        if (!entry.isIntersecting) { near.delete(node); continue; }
+        near.add(node);
+        if (state === "ready") upgrade(node);
+        else load();
+      }
+    }, { rootMargin: "120px" });
+    mutations = new root.MutationObserver(records => {
+      // Unobserve detached nodes to avoid retaining discarded question DOM.
+      for (const record of records) for (const node of record.removedNodes) eachMarker(node, untrack);
+      for (const record of records) for (const node of record.addedNodes) eachMarker(node, track);
+    });
+    mutations.observe(doc.documentElement, { childList: true, subtree: true });
+    doc.querySelectorAll(selector).forEach(track);
+  }
+  function deferred(text, format) {
+    if (state === "failed" || format !== "texlite1") return render(text, format);
+    const parts = String(text ?? "").split("$");
+    if (parts.length < 3 || parts.length % 2 === 0) return render(text, format);
+    monitor();
+    return parts.map((part, i) => {
+      if (!(i % 2)) return render(part, format);
+      const fallback = render("$" + part + "$", format);
+      if (!part.trim() || part.length > 4096 || /[\r\n]/.test(part)) return fallback;
+      return '<span ' + marker + '="' + esc(part) + '">' + fallback + '</span>';
+    }).join("");
+  }
+  root.MathPracticeMath = {
+    render: deferred, plain,
+    explanation: (text, format) => explanation(text, format, deferred)
+  };
 })(typeof window !== "undefined" ? window : globalThis);

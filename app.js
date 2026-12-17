@@ -367,6 +367,29 @@
     $("next-question").classList.remove("hidden");
   }
 
+  // 5min Review on catalog questions (review-studio.js): the submitted answers also become ordinary learning
+  // records (practiceMode "review5"), so 苦手克服・間隔反復・カルテ・class status use them with no new collection.
+  // Same device queue as practice: up to five answers per write, sent now because the attempt is over.
+  function recordReview(rows) {
+    if (cloudRole !== "student" || preview || !outbox || !cloudUser || !Array.isArray(rows)) return 0;
+    const titles = new Map(data.materials.map(m => [m.id, m.title || ""]));
+    let added = 0;
+    for (const row of rows.slice(0, 10)) {
+      const id = crypto.randomUUID();
+      const record = {id, date: today(), materialId: row.materialId, materialTitle: titles.get(row.materialId) || "", questionId: row.questionId,
+        subject: row.subject || "", chapter: row.chapter || "", section: row.section || "未分類", subunit: row.subunit || "未分類",
+        problemNumber: row.problemNumber || "", kind: row.kind || "未分類", correct: row.correct === true, selected: row.selected,
+        practiceMode: "review5", reviewKey: row.reviewKey || "", answeredAt: Date.now()};
+      try { outbox.add(record); } catch { break; }
+      studentHistory.set(id, {...record, uid: cloudUser.uid, pending: true, localTime: true, createdAt: stampOf(record.answeredAt),
+        questionText: row.questionText || ""});
+      added++;
+    }
+    if (added) { refreshHistory(); syncAnswers({all: true}); }
+    return added;
+  }
+  window.MathPracticeRecordReview = recordReview;
+
   // Sends queued answers (five per record; everything when `all`). Never throws.
   let lastSyncError = null;
   async function syncAnswers({all = false} = {}) {
@@ -1079,7 +1102,7 @@
     for(const h of filtered){const q=data.questions.find(q=>q.id===h.questionId),k=JSON.stringify([normalizeSubject(h.subject||q?.subject||"数学A"),h.chapter||q?.chapter||"未分類",h.section||q?.section||"未分類",h.subunit||q?.subunit||"未分類"]);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(h);}
     const bar=(p)=>'<div style="height:8px;background:#e3ebf5;border-radius:8px"><div style="height:8px;border-radius:8px;background:'+(p<50?"#d46b6b":"#3978bd")+';width:'+p+'%"></div></div>';
     const days=Array.from({length:7},(_,i)=>new Date(Date.parse(today())-(6-i)*86400000).toISOString().slice(0,10));
-    return '<div class="stats-grid"><article class="stat-card">累計回答<strong>'+total.n+'</strong></article><article class="stat-card">正解<strong>'+total.c+'</strong></article><article class="stat-card">正答率<strong>'+(total.p===null?"—":total.p+"%")+'</strong></article></div><h3>直近7日間</h3>'+days.map(d=>{const a=stats08(filtered.filter(h=>h.date===d));return '<div style="margin:8px 0">'+d.slice(5)+' · '+a.n+'問 · '+(a.p===null?"未演習":a.p+"%")+(a.n?bar(a.p):"")+'</div>';}).join("")+'<h3>小単元別の正答率</h3>'+([...groups].sort((a,b)=>stats08(a[1]).p-stats08(b[1]).p).map(([k,hs])=>{const [sub,ch,sec,u]=JSON.parse(k),a=stats08(hs);return '<div style="padding:10px 0;border-bottom:1px solid #e3ebf5"><small>'+escapeHTML(sub+" / "+ch+" / "+sec)+'</small><div><strong>'+escapeHTML(u)+'</strong> · '+a.c+'/'+a.n+'問 · '+a.p+'%</div>'+bar(a.p)+(a.n<5?'<small>回答数が少ないため参考値</small>':"")+'</div>';}).join("")||'<p>まだ学習記録がありません。</p>')+'<h3>取り組み別</h3>'+[["normal","フリー演習"],["spaced","間隔反復"],["retry","解き直し"],["daily5","5分チャレンジ"],["weak","苦手克服"],["unitTest","確認テスト"]].map(([k,n])=>{const a=stats08(filtered.filter(h=>(h.practiceMode||"normal")===k));return '<p>'+n+' · '+a.n+'問 · '+(a.p===null?"—":a.p+"%")+'</p>';}).join("");
+    return '<div class="stats-grid"><article class="stat-card">累計回答<strong>'+total.n+'</strong></article><article class="stat-card">正解<strong>'+total.c+'</strong></article><article class="stat-card">正答率<strong>'+(total.p===null?"—":total.p+"%")+'</strong></article></div><h3>直近7日間</h3>'+days.map(d=>{const a=stats08(filtered.filter(h=>h.date===d));return '<div style="margin:8px 0">'+d.slice(5)+' · '+a.n+'問 · '+(a.p===null?"未演習":a.p+"%")+(a.n?bar(a.p):"")+'</div>';}).join("")+'<h3>小単元別の正答率</h3>'+([...groups].sort((a,b)=>stats08(a[1]).p-stats08(b[1]).p).map(([k,hs])=>{const [sub,ch,sec,u]=JSON.parse(k),a=stats08(hs);return '<div style="padding:10px 0;border-bottom:1px solid #e3ebf5"><small>'+escapeHTML(sub+" / "+ch+" / "+sec)+'</small><div><strong>'+escapeHTML(u)+'</strong> · '+a.c+'/'+a.n+'問 · '+a.p+'%</div>'+bar(a.p)+(a.n<5?'<small>回答数が少ないため参考値</small>':"")+'</div>';}).join("")||'<p>まだ学習記録がありません。</p>')+'<h3>取り組み別</h3>'+[["normal","フリー演習"],["spaced","間隔反復"],["retry","解き直し"],["daily5","5分チャレンジ"],["review5","先生の5min Review"],["weak","苦手克服"],["unitTest","確認テスト"]].map(([k,n])=>{const a=stats08(filtered.filter(h=>(h.practiceMode||"normal")===k));return '<p>'+n+' · '+a.n+'問 · '+(a.p===null?"—":a.p+"%")+'</p>';}).join("");
   }
   function openKarte(rows,name){karte.innerHTML='<button type="button" class="back-link" data-k-close>閉じる ×</button><h2>学習カルテ</h2><p>'+escapeHTML(name)+'</p><label>科目 <select data-k-sub>'+opts(["全科目",...Object.keys(curriculum)])+'</select></label><div data-k-report></div>';const select=karte.querySelector("[data-k-sub]"),out=karte.querySelector("[data-k-report]");const render=()=>out.innerHTML=report08(rows,select.value);select.onchange=render;karte.querySelector("[data-k-close]").onclick=()=>karte.close();render();if(!karte.open)karte.showModal();}
   const rt08=renderTeacher,rs08=renderStudent;
@@ -1144,16 +1167,9 @@
   const scoresOf=(c,periodKey)=>weeklyEvents(c.classId).doc(c.id).collection("boards").doc(periodKey).collection("scores");
 
   async function weeklyPool(scopes) {
-    const materials=data.materials.filter(m=>m.published && (!scopes || scopes.some(k=>k[1]===m.id)));
-    const reader=bank, flat=await reader.open();
-    const rows=reader.hierarchical ? (await Promise.all(materials.map(async m=>{
-      try {return await reader.load(normalizeSubject(m.subject||m.unit),m.id);}
-      catch (error) {if(error.code==="missing-catalog-scope") return [];throw error;}
-    }))).flat() : flat;
-    const ids=new Set(materials.map(m=>m.id));
-    const keys=scopes && new Set(scopes.map(k=>JSON.stringify(k)));
-    return rows.filter(q=>q.published && ids.has(q.materialId) && (!keys || keys.has(weekly.scope(q))));
+    return (await weekly.loadPool(bank,data.materials,{scopes,normalizeSubject})).rows;
   }
+
 
   const weeklySession=key=>{
     try {return JSON.parse(localStorage.getItem(key));} catch {return null;}
@@ -1585,9 +1601,21 @@
     newTab.onclick=async()=>{
       select(newTab);pane.textContent="教材を読み込み中…";
       try {
-        const pool=await (poolPromise??=weeklyPool());
-        if(live()&&newTab.classList.contains("is-active")) {notice.textContent="";configureWeekly(pane,pool,classes,live,delivered);}
-      } catch {poolPromise=null;if(live()) pane.textContent="教材を読み込めません。通信を確認してください。";}
+        const {rows:pool,failed}=await (poolPromise??=weekly.loadPool(bank,data.materials,{allowPartial:true,normalizeSubject}));
+        if(failed.length) poolPromise=null; // Reopening the tab retries only the previously failed catalog reads.
+        if(live()&&newTab.classList.contains("is-active")) {
+          if(!pool.length) {
+            pane.textContent=failed.length?"教材を取得できませんでした。「新しく配信する」を押すと再試行できます。":"公開中の出題可能な教材がありません。教材の公開状態を確認してください。";
+            poolPromise=null;
+            return;
+          }
+          notice.textContent=failed.length?failed.length+"件の教材を取得できませんでした。読み込めた教材から配信できます。再取得は「新しく配信する」を押してください。":"";
+          configureWeekly(pane,pool,classes,live,delivered);
+        }
+      } catch(error) {
+        poolPromise=null;
+        if(live()&&newTab.classList.contains("is-active")) pane.textContent=(error.code==="permission-denied"?"教材の閲覧権限がありません。":error.code==="catalog-not-found"?"公開教材の目録が見つかりません。":"教材目録を取得できませんでした。")+"「新しく配信する」を押すと再試行できます。";
+      }
     };
     listTab.onclick();
   }
@@ -1882,7 +1910,11 @@ window.MathPracticeApp={
   dailyCount:()=>cloudReady&&["teacher","admin"].includes(cloudRole)?data.materials.filter(m=>m.published&&m.dailyChallenge?.enabled).length:null,
   ownHistory:()=>data.history.filter(h=>h.uid===cloudUser?.uid),
   dailyOptions:()=>cloudRole==="student"?dailyOptions().map(x=>({title:x.m.title,count:Math.min(x.qs.length,x.m.dailyChallenge?.count||5),done:data.history.some(h=>h.uid===cloudUser?.uid&&h.date===today()&&h.practiceMode==="daily5"&&h.materialId===x.m.id)})):[],
-  today
+  today,
+  // 5min Review「教材から作成」(review-studio.js): the session's question catalog (content-addressed, cached on the
+  // device) and the material list already loaded at sign-in. No extra reads.
+  bank:()=>cloudReady?bank:null,
+  materials:()=>cloudReady?data.materials.filter(m=>["teacher","admin"].includes(cloudRole)||m.published).map(m=>({id:m.id,title:m.title||m.id,subject:m.subject||"",published:Boolean(m.published)})):[]
 };
 renderStudent=function(){
   rsWeakOverview();

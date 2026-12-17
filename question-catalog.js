@@ -2,6 +2,9 @@
   function missingScope(message) {
     return Object.assign(new Error(message),{code:"missing-catalog-scope"});
   }
+  function unavailable(response,message) {
+    return Object.assign(new Error(message),{code:response.status===403?"permission-denied":response.status===404?"catalog-not-found":"catalog-unavailable"});
+  }
   const shaPattern = /^[a-f0-9]{64}$/;
   function descriptors(rows) {
     if (!Array.isArray(rows)) throw new Error("Invalid catalog directory");
@@ -20,11 +23,11 @@
     const bankApi = typeof module !== "undefined" ? require("./question-bank.js") : root.MathPracticeQuestionBank;
     const rootURL = new URL("manifest.json", base);
     const response = await fetcher(rootURL, {cache:"no-cache"});
-    if (!response.ok) throw new Error("Catalog unavailable");
+    if (!response.ok) throw unavailable(response,"Catalog unavailable");
     const manifest = await response.json();
     if (manifest?.schemaVersion === 2) {
       const bank = bankApi.create(base, {subtle, fetcher: (url, options) =>
-        url.href === rootURL.href ? Promise.resolve(Response.json(manifest)) : fetcher(url, options)});
+        url.href === rootURL.href ? Promise.resolve(new Response(JSON.stringify(manifest), {headers:{"Content-Type":"application/json"}})) : fetcher(url, options)});
       return {version:2, questions:await bank.open(), bank};
     }
     if (manifest?.schemaVersion !== 3) throw new Error("Invalid catalog format");
@@ -42,7 +45,7 @@
         const url = new URL("index/" + hash + ".json",base);
         pending.set(hash, (async () => {
           const res = await fetcher(url, {cache:failed.has(hash) ? "reload" : "force-cache"});
-          if (!res.ok) throw new Error("Catalog page unavailable");
+          if (!res.ok) throw unavailable(res,"Catalog page unavailable");
           const bytes = await res.arrayBuffer();
           const digest = [...new Uint8Array(await subtle.digest("SHA-256",bytes))]
             .map(byte=>byte.toString(16).padStart(2,"0")).join("");
@@ -82,7 +85,7 @@
       const bank = bankApi.create(base, {
         subtle, decodedUnits, cacheScope:entry.sha256,
         fetcher: (url, options) => url.href === rootURL.href
-          ? Promise.resolve(Response.json(page)) : fetcher(url, options)
+          ? Promise.resolve(new Response(JSON.stringify(page), {headers:{"Content-Type":"application/json"}})) : fetcher(url, options)
       });
       return {questions:await bank.open(), bank};
     }

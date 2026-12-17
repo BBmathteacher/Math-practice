@@ -141,3 +141,24 @@ test("a material loads whatever spelling of the subject the document and the rel
   assert.equal(normalizeSubject("数学Ⅱ"),"数学Ⅱ");
   assert.equal(normalizeSubject("数学A"),"数学A");
 });
+
+test("older Safari without static Response.json can load Weekly and flat catalogs", async () => {
+  const original = Response.json;
+  Response.json = undefined;
+  try {
+    const {create} = require("../question-catalog.js");
+    const weekly = require("../weekly-challenge.js");
+    const f = fixture(), reader = create(base, f.options);
+    const pool = await weekly.loadPool(reader, [{id:"m",subject:"数学A",published:true}], {allowPartial:true});
+    assert.deepEqual(pool.failed, []);
+    assert.deepEqual(pool.rows.map(q=>q.id), ["q"]);
+    assert.equal((await reader.questions(["q"]))[0].text,"合成問題");
+    const flat = fixture();
+    flat.files.set("/manifest.json", JSON.stringify(flat.flat));
+    const legacy = await open(base, flat.options);
+    assert.equal(legacy.version,2);
+    assert.equal((await legacy.bank.questions(["q"]))[0].id,"q");
+  } finally {
+    Response.json = original;
+  }
+});
