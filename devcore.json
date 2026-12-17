@@ -7,7 +7,7 @@
   "publicUrl": "https://bbmathteacher.github.io/Math-practice/",
   "updatedAt": "2026-12-17",
   "features": [
-    {"id":"staff-chapter-registration-count","title":"教材管理：章別の登録数と配信数を分離","implemented":true,"verified":true,"released":false,"evidence":"ローカル単体5/5合格（未配信1,368問・0と未取得・上限・権限/通信障害・旧形式）。認証付きブラウザCIと本番確認待ち。"},
+    {"id":"staff-chapter-registration-count","title":"教材管理：章別の登録数と配信数を分離","implemented":true,"verified":true,"released":true,"evidence":"単体5/5・全CI3/3（49992861397）・Pages 49993619500成功（82e7568）。本番管理画面でベクトル登録1,368問・公開設定0・配信0を確認。Rules・データ変更なし。"},
     {"id":"auth-roles","title":"生徒・教員・管理者の入口分離と役割確認","implemented":true,"verified":false,"released":true,"evidence":"2026-12-08〜09 のコミット群。自動テスト・検証記録なし（本番）。GitHub Pages「pages build and deployment」成功（run 48220984335, 2026-12-09, ed47ba7）"},
     {"id":"materials-sync","title":"教材・問題の Firestore 同期と公開設定","implemented":true,"verified":true,"released":true,"evidence":"エミュレータ E2E 58/58（docs/e2e-2026-12-07/results.json、2026-12-07 時点の版）。GitHub Pages「pages build and deployment」成功（run 48220984335, 2026-12-09, ed47ba7）"},
     {"id":"bulk-import","title":"一括登録（schemaVersion 1・2、既存 ID は上書きしない）","implemented":true,"verified":true,"released":true,"evidence":"tests/unit.test.js 7/7（2026-12-09 Dev Core 側で実行）、エミュレータ E2E 58/58（2026-12-07）。GitHub Pages「pages build and deployment」成功（run 48220984335, 2026-12-09, ed47ba7）"},
@@ -69,7 +69,7 @@
     {"id":"wif-smoke","title":"Firebase鍵なし接続","implemented":true,"verified":false,"released":false}
   ],
   "tasks": [
-    {"id":"staff-chapter-count-check","title":"教材管理の章別登録数と配信数の本番表示確認","status":"検証待ち","priority":"高","evidence":"章を開いて登録数を取得。管理画面の非公開問題は再登録不要。Rules・教材データ変更なし。"},
+    {"id":"staff-chapter-count-check","title":"教材管理の章別登録数と配信数の本番表示確認","status":"完了","priority":"高","evidence":"本番管理者画面で登録1,368問・公開設定0・配信0を確認（2026-12-17）。PR #48。"},
     {"id":"urgent-1216","title":"緊急一斉改修の本番反映：CI 合格 → 管理者確認 → Rules 適用 → PR マージ（docs/urgent-stability-weekly-2026-12-16.md）。数学Ⅱ公開完了までスクリプト更新しない","status":"検証待ち","priority":"高"},
     {"id":"review-studio-release","title":"5min Review 本番確認：テストクラスで教材から作成・写真から作成・自作の配信（管理者）","status":"検証待ち","priority":"高"},
     {"id":"scale-300","title":"300人規模の読み取り（推定5.8万〜10万回/日）を5万回以内にする（ランキング集計方式の検討）","status":"未着手","priority":"中"},
