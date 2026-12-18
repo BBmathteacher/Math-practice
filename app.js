@@ -459,6 +459,7 @@
 
   window.addEventListener("mathpractice-access-revoked", () => {
     session++;
+    weeklyState=null; weeklyStateKey="";
     loadVersion++;
     cloudReady = false;
     cloudUser = null;
@@ -482,6 +483,7 @@
   window.addEventListener("mathpractice-authenticated", async e => {
     if (e.detail?.profile?.status !== "approved") return;
     const current = ++session;
+    weeklyState=null; weeklyStateKey="";
     pendingAnswer = null;
     staffInventoryLoaded = false;
     staffHistoryLoaded = false;
@@ -671,8 +673,50 @@
     if(reviewMode==="weekly" && weeklyRun && weekly.livesExhausted(weeklyRun.challenge.wrongLimit,setResults)) {finishWeekly();return;}
     if (activeIndex + 1 < activeQuestions.length) { activeIndex++; renderQuestion(); if(reviewMode==="weekly") saveWeeklyProgress(false); $("question-text").focus(); }
     else if(reviewMode==="weekly") finishWeekly();
-    else { const mode=reviewMode; renderStudent(); show("student-view"); if (mode==="daily5") showSetResult("5分チャレンジ終了"); if(mode==="challenge10") showSetResult("10分チャレンジ終了"); if(mode==="weeklyRetry") showSetResult("解き直し終了（チャレンジの成績は変わりません）"); }
+    else { const mode=reviewMode; if (["normal","freeRetry"].includes(mode)) {finishFreePractice(mode);return;} renderStudent(); show("student-view"); if (mode==="daily5") showSetResult("5分チャレンジ終了"); if(mode==="challenge10") showSetResult("10分チャレンジ終了"); if(mode==="weeklyRetry") showSetResult("解き直し終了（チャレンジの成績は変わりません）"); }
   });
+  function finishFreePractice(mode) {
+    const rows = setResults.slice();
+    const questions = activeQuestions.slice();
+    const pool = data.questions.filter(q => q.published && data.materials.some(m => m.id === q.materialId && m.published));
+    const pairs = window.MathPracticeRetry.plan(rows, questions, pool);
+    const n = rows.length, correct = rows.filter(r => r.correct).length;
+    const count = pairs.reduce((sum, pair) => sum + 1 + Number(Boolean(pair.similar)), 0);
+    const missing = pairs.filter(pair => !pair.similar).length;
+    const current = session;
+    show("student-view");
+    renderStudent();
+    const dialog = document.createElement("dialog");
+    dialog.className = "editor-dialog free-result";
+    dialog.innerHTML = '<header class="free-result-head"><span>演習完了</span><h2>' + (mode === "freeRetry" ? "再挑戦の結果" : "フリー演習の結果") + '</h2><p>' + (n && n === correct ? "全問正解！" : "おつかれさま！") + '</p></header>'
+      + '<div class="free-result-metrics"><div><small>回答数</small><strong>' + n + '</strong></div><div><small>正解</small><strong>' + correct + '</strong></div><div><small>正答率</small><strong>' + (n ? Math.round(correct / n * 100) + '%' : '—') + '</strong></div></div>'
+      + (pairs.length ? '<section class="free-result-review"><h3>間違えた問題を確認</h3><p>模範解答を確認してから、同じ問題とその類題に再挑戦できます。</p>' + pairs.map(({question:q}, i) =>
+        '<details><summary>誤答 ' + (i + 1) + '　模範解答を見る</summary><div class="retry-question">' + richHTML(q,q.text) + figureHTML(q)
+        + '</div><div class="retry-solution"><b>正解： </b>' + richHTML(q,q.choices[Number(q.answer)]) + window.MathPracticeMath.explanation(q.explanation || "解説はまだ登録されていません。", q.mathFormat) + '</div></details>').join('') + '</section>' : '')
+      + (missing ? '<p class="auth-note">' + missing + '問は同じ系統の公開類題がないため、同じ問題だけに再挑戦します。</p>' : '')
+      + '<p class="auth-note" role="status" data-retry-status></p><div class="free-result-actions"><button type="button" class="secondary-button" data-home>学習ホームへ</button>'
+      + (count ? '<button type="button" class="primary-button" data-retry>再挑戦する（' + count + '問） →</button>' : '') + '</div>';
+    document.body.append(dialog);
+    dialog.querySelector("[data-home]").onclick = () => dialog.close();
+    dialog.addEventListener("close", () => dialog.remove(), {once:true});
+    const retry = dialog.querySelector("[data-retry]");
+    if (retry) retry.onclick = async () => {
+      retry.disabled = true;
+      const close = dialog.querySelector("[data-home]");
+      close.disabled = true;
+      dialog.querySelector("[data-retry-status]").textContent = "再挑戦の問題を準備中…";
+      // Reuse the authorized catalog loader, not a new read per question.
+      const targets = pairs.flatMap(pair => [pair.question, ...(pair.similar ? [pair.similar] : [])]);
+      if (current === session && dialog.open && await startReview(targets, "freeRetry")) {
+        if (dialog.open) dialog.close();
+      } else if (dialog.open) {
+        retry.disabled = false; close.disabled = false;
+        dialog.querySelector("[data-retry-status]").textContent = "問題を取得できません。通信を確認して再試行してください。";
+      }
+    };
+    dialog.addEventListener("cancel", event => { if (retry?.disabled) event.preventDefault(); });
+    dialog.showModal();
+  }
   function showSetResult(title) {
     const rows = setResults.slice(), n = rows.length, c = rows.filter(r => r.correct).length;
     const units = new Map();
@@ -1086,7 +1130,8 @@
   function dailyOptions(){return data.materials.filter(m=>m.published&&m.dailyChallenge?.enabled).map(m=>({m,qs:publishedQuestions(m.id).filter(q=>m.dailyChallenge.units.includes(q.subunit||"未分類"))})).filter(x=>x.qs.length);}
   function stopDaily(){clearInterval(dailyTimer);dailyTimer=null;clock.hidden=true;dailyDeadline=0;}
   function tickDaily(){if(!["daily5","challenge10"].includes(reviewMode)||$("practice-view").classList.contains("hidden")){stopDaily();return;}const left=Math.max(0,Math.ceil((dailyDeadline-Date.now())/1000));clock.textContent="残り "+Math.floor(left/60)+":"+String(left%60).padStart(2,"0");if(!left){const title=reviewMode==="challenge10"?"10分経過":"5分経過！";stopDaily();show("student-view");renderStudent();showSetResult(title);reviewMode="normal";}}
-  function renderDaily(){const card=reviewCard("授業前5分チャレンジ");if(!card)return;const options=dailyOptions(),done=new Set(data.history.filter(h=>h.uid===cloudUser?.uid&&h.date===today()&&h.practiceMode==="daily5").map(h=>h.materialId));const available=options.filter(x=>!done.has(x.m.id));const b=card.querySelector("button");card.querySelector(".material-tag").textContent=available.length?"最大5分":options.length?"取り組み済み":"未配信";b.disabled=!available.length;b.textContent=available.length?"チャレンジ開始":options.length?"取り組み済み":"未配信";b.onclick=async()=>{if(!cloudReady||cloudRole!=="student")return;const x=available.length===1?available[0]:available[Number(prompt(available.map((x,i)=>(i+1)+": "+x.m.title).join("\\n")))-1];if(!x)return;/* Random order, then questions last answered wrong first, unseen next, last answered right last. */const qs=x.qs.slice();for(let i=qs.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[qs[i],qs[j]]=[qs[j],qs[i]];}const last=new Map();for(const h of data.history){if(h.uid!==cloudUser?.uid)continue;const t=Number.isFinite(h.answeredAt)?h.answeredAt:h.createdAt?.toMillis?.()||0;if(!last.has(h.questionId)||t>=last.get(h.questionId).t)last.set(h.questionId,{t,correct:h.correct});}const rank=q=>{const h=last.get(q.id);return !h?1:h.correct?2:0;};qs.sort((a,b)=>rank(a)-rank(b));stopDaily();if(!await startReview(qs.slice(0,x.m.dailyChallenge.count),"daily5"))return;dailyDeadline=Date.now()+300000;clock.hidden=false;tickDaily();dailyTimer=setInterval(tickDaily,250);};}
+  let launchDaily;
+  function renderDaily(){const card=reviewCard("授業前5分チャレンジ");if(!card)return;const options=dailyOptions(),done=new Set(data.history.filter(h=>h.uid===cloudUser?.uid&&h.date===today()&&h.practiceMode==="daily5").map(h=>h.materialId));const available=options.filter(x=>!done.has(x.m.id));const b=card.querySelector("button");card.querySelector(".material-tag").textContent=available.length?"最大5分":options.length?"取り組み済み":"未配信";b.disabled=!available.length;b.textContent=available.length?"チャレンジ開始":options.length?"取り組み済み":"未配信";b.onclick=()=>launchDaily();launchDaily=async(materialId)=>{if(!cloudReady||cloudRole!=="student")return;const x=materialId?available.find(x=>x.m.id===materialId):available.length===1?available[0]:available[Number(prompt(available.map((x,i)=>(i+1)+": "+x.m.title).join("\\n")))-1];if(!x)return;/* Random order, then questions last answered wrong first, unseen next, last answered right last. */const qs=x.qs.slice();for(let i=qs.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[qs[i],qs[j]]=[qs[j],qs[i]];}const last=new Map();for(const h of data.history){if(h.uid!==cloudUser?.uid)continue;const t=Number.isFinite(h.answeredAt)?h.answeredAt:h.createdAt?.toMillis?.()||0;if(!last.has(h.questionId)||t>=last.get(h.questionId).t)last.set(h.questionId,{t,correct:h.correct});}const rank=q=>{const h=last.get(q.id);return !h?1:h.correct?2:0;};qs.sort((a,b)=>rank(a)-rank(b));stopDaily();if(!await startReview(qs.slice(0,x.m.dailyChallenge.count),"daily5"))return;dailyDeadline=Date.now()+300000;clock.hidden=false;tickDaily();dailyTimer=setInterval(tickDaily,250);};}
   const rt06=renderTeacher,rs06=renderStudent,show06=show;
   renderTeacher=function(){rt06();if(["teacher","admin"].includes(cloudRole))dailySettings();};
   renderStudent=function(){rs06();if(cloudRole==="student")renderDaily();};
@@ -1413,7 +1458,7 @@
   }
 
   // ---- Student: list of the class's challenges ----
-  async function openWeeklyStudent(body,live) {
+  async function openWeeklyStudent(body,live,focusId) {
     const user=cloudUser, classId=window.mathPracticeProfile?.classId;
     if(preview || !classId) {body.textContent="正式クラスの生徒が参加できます。";return;}
     const today=weekly.day();
@@ -1423,8 +1468,13 @@
     body.replaceChildren();
     if(!challenges.length) {body.append(el("p",{textContent:"配信中のチャレンジはありません。"}));return;}
     const list=el("div",{className:"weekly-list"});
-    challenges.forEach((c,i)=>list.append(challengeCard(c,claims[i],body,live,today)));
+    challenges.forEach((c,i)=>{
+      const card=challengeCard(c,claims[i],body,live,today);
+      if (c.id===focusId) {card.classList.add("weekly-focused"); card.tabIndex=-1;}
+      list.append(card);
+    });
     body.append(list);
+    list.querySelector(".weekly-focused")?.focus();
     weeklyStatusFrom(challenges,claims);
   }
   function challengeCard(c,claim,body,live,today) {
@@ -1621,7 +1671,8 @@
     save();
   }
 
-  async function weeklyOpen() {
+  async function weeklyOpen(eventOrId) {
+    const focusId=typeof eventOrId==="string"?eventOrId:null;
     if(!cloudReady || weeklyDialog.open) return;
     const current=session, reader=bank;
     const teacher=["teacher","admin"].includes(cloudRole);
@@ -1632,7 +1683,7 @@
     body.textContent="読み込み中…";
     weeklyDialog.showModal();
     try {
-      if(!teacher) {await openWeeklyStudent(body,live);return;}
+      if(!teacher) {await openWeeklyStudent(body,live,focusId);return;}
       const classes=await weeklyClasses();
       if(live()) teacherWeekly(body,classes,live);
     } catch(error) {
@@ -1920,9 +1971,9 @@
     const now=Date.now();
     const list=challenges.map((c,i)=>{
       const claim=claims[i];
-      if(claim?.finishedAt) return {title:c.title,state:"受験済み",score:claim.score,n:claim.answered};
-      if(claim) return {title:c.title,state:"受験中"};
-      if(!c.endedAt&&now>=c.from&&now<c.until) return {title:c.title,state:"未受験",n:c.n,min:c.min,attempts:c.attempts};
+      if(claim?.finishedAt) return {id:c.id,title:c.title,state:"受験済み",score:claim.score,n:claim.answered};
+      if(claim) return {id:c.id,title:c.title,state:"受験中"};
+      if(!c.endedAt&&now>=c.from&&now<c.until) return {id:c.id,title:c.title,state:"未受験",n:c.n,min:c.min,attempts:c.attempts};
       return null;
     }).filter(Boolean);
     const first=list.find(x=>x.state==="未受験")||list.find(x=>x.state==="受験中")||list[0];
@@ -1932,34 +1983,36 @@
   }
   async function weeklyStatusFor(force){
     const classId=window.mathPracticeProfile?.classId, uid=cloudUser?.uid;
-    if(preview||cloudRole!=="student"||!classId||!uid) return null;
-    const day=weekly.day(), key=uid+":"+classId+":"+day;
+    if(preview) return weeklyState={state:"教員の試用",list:[]};
+    if(cloudRole!=="student"||!classId||!uid) return null;
+    const current=session, day=weekly.day(), key=uid+":"+classId+":"+day;
     if(!force&&weeklyStateKey===key&&weeklyState) return weeklyState;
     weeklyStateKey=key;weeklyState={state:"確認中",list:[]};
     try {
-      const challenges=(await weeklyChallenges(classId)).filter(c=>!c.endedAt&&c.from<=Date.now());
+      const challenges=(await weeklyChallenges(classId,{fresh:Boolean(force)})).filter(c=>!c.endedAt&&c.from<=Date.now());
       const claims=await Promise.all(challenges.map(c=>claimRefOf(c,uid,day).get().then(s=>s.data()||null)));
+      if(current!==session)return null;
       return weeklyStatusFrom(challenges,claims);
-    } catch(error) {weeklyState={state:error?.code==="permission-denied"?"準備中":"未確認",list:[]};}
+    } catch(error) {if(current!==session)return null;weeklyState={state:error?.code==="permission-denied"?"準備中":"未確認",list:[]};}
     window.dispatchEvent(new Event("mathpractice-weekly-status"));
     return weeklyState;
   }
-  window.MathPracticeWeeklyStatus={get:()=>weeklyState,refresh:weeklyStatusFor};
+  window.MathPracticeWeeklyStatus={get:()=>weeklyState,refresh:weeklyStatusFor,open:weeklyOpen};
   document.querySelectorAll(".material-card").forEach(card=>{
     if(card.querySelector("h3")?.textContent!=="ウィークリーチャレンジ") return;
     if(!weeklyAvailable) return;
     const tag=card.querySelector(".material-tag");
-    if(tag) tag.textContent="配信中の課題";
+    if(tag) tag.textContent="配信確認中";
     const button=card.querySelector("button");
     if(!button) return;
     button.disabled=false;
-    button.textContent=card.closest("#student-view")?"参加する":"配信・ランキング";
+    button.textContent=card.closest("#student-view")?"チャレンジ一覧を見る":"配信・ランキング";
     button.onclick=weeklyOpen;
   });
   save();
 
 // Recent weak-unit overview; no destructive history migration.
-const weakOverview=document.createElement("section");weakOverview.className="panel";weakOverview.style.cssText="padding:16px;margin:12px 0";$("student-history").closest("details").before(weakOverview);
+const weakOverview=document.createElement("section");weakOverview.className="panel learning-progress-card";weakOverview.style.cssText="padding:16px;margin:12px 0";$("student-history").closest("details").before(weakOverview);
 function renderWeakOverview(){
  const cutoff=new Date(today()+"T00:00:00Z");cutoff.setUTCDate(cutoff.getUTCDate()-13);const from=cutoff.toISOString().slice(0,10);
  const own=data.history.filter(h=>h.uid===cloudUser?.uid),recent=own.filter(h=>h.date>=from&&h.date<=today()),groups=new Map();
@@ -1967,7 +2020,7 @@ function renderWeakOverview(){
  const aggregate=window.MathPracticeAggregate?.aggregate(own)[0];
  const week=new Date(today()+"T00:00:00Z");week.setUTCDate(week.getUTCDate()-((week.getUTCDay()+6)%7));const weekStart=week.toISOString().slice(0,10);
  for(const h of recent){const k=JSON.stringify([h.subject,h.chapter,h.section,h.subunit]);const g=groups.get(k)||{n:0,c:0};g.n++;g.c+=h.correct?1:0;groups.set(k,g);}
- weakOverview.replaceChildren();const title=document.createElement("h3");title.textContent="フリー演習・苦手演習の進捗";weakOverview.append(title);const counts=document.createElement("p");counts.textContent="今日 "+(aggregate?.days[today()]?.free??0)+"問 ／ 今週 "+Object.entries(aggregate?.days||{}).filter(([d])=>d>=weekStart&&d<=today()).reduce((n,[,v])=>n+v.free,0)+"問 ／ 累計 "+(aggregate?.total.free??0)+"問";weakOverview.append(counts);
+ weakOverview.replaceChildren();const title=document.createElement("h3");title.textContent="フリー演習・苦手演習の進捗";weakOverview.append(title);const counts=document.createElement("div");counts.className="learning-progress-metrics";for(const [label,n] of [["今日",aggregate?.days[today()]?.free??0],["今週",Object.entries(aggregate?.days||{}).filter(([d])=>d>=weekStart&&d<=today()).reduce((n,[,v])=>n+v.free,0)],["累計",aggregate?.total.free??0]]) { const item=document.createElement("div");item.innerHTML='<small>'+label+'</small><strong>'+n+'<span> 問</span></strong>';counts.append(item); }weakOverview.append(counts);
  const w=weakOptions(),seen=new Set();for(const g of w.ranked){if(seen.has(g.name))continue;seen.add(g.name);const p=document.createElement("p");p.textContent=g.name+"：克服進捗 "+g.progress+"/3日";weakOverview.append(p);if(seen.size===3)break;}
  if(!seen.size){const p=document.createElement("p");p.textContent="現在、苦手演習の対象はありません。";weakOverview.append(p);}
 }
@@ -1976,7 +2029,8 @@ const rsWeakOverview=renderStudent;
 window.MathPracticeApp={
   dailyCount:()=>cloudReady&&["teacher","admin"].includes(cloudRole)?data.materials.filter(m=>m.published&&m.dailyChallenge?.enabled).length:null,
   ownHistory:()=>data.history.filter(h=>h.uid===cloudUser?.uid),
-  dailyOptions:()=>cloudRole==="student"?dailyOptions().map(x=>({title:x.m.title,count:Math.min(x.qs.length,x.m.dailyChallenge?.count||5),done:data.history.some(h=>h.uid===cloudUser?.uid&&h.date===today()&&h.practiceMode==="daily5"&&h.materialId===x.m.id)})):[],
+  dailyOptions:()=>cloudRole==="student"?dailyOptions().map(x=>({id:x.m.id,title:x.m.title,count:Math.min(x.qs.length,x.m.dailyChallenge?.count||5),done:data.history.some(h=>h.uid===cloudUser?.uid&&h.date===today()&&h.practiceMode==="daily5"&&h.materialId===x.m.id)})):[],
+  openDaily:id=>launchDaily?.(id),
   today,
   // 5min Review「教材から作成」(review-studio.js): the session's question catalog (content-addressed, cached on the
   // device) and the material list already loaded at sign-in. No extra reads.

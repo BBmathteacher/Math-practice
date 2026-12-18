@@ -1,0 +1,47 @@
+// Group first-answer statistics. One earliest event per student/material/question (not one per session).
+// Retried/review-only first observations are excluded rather than being called an unseen first attempt.
+(function(root) {
+  "use strict";
+  const reviewModes = new Set(["freeRetry", "weeklyRetry", "retry", "spaced", "weak"]);
+  const key = (...parts) => JSON.stringify(parts);
+  function make(classId) { return {version:1,classId,cursor:0,first:{},complete:false}; }
+  function add(state, documentId, data, studentKey = uid => uid) {
+    if (!data || data.classId !== state.classId || !data.uid || !/^\d{4}-\d{2}-\d{2}$/.test(data.date||"")) return;
+    const created = data.createdAt?.toMillis?.() ?? (typeof data.createdAt==="number"?data.createdAt:0);
+    if (!Number.isFinite(created)) return;
+    const answers = data.v===2 && Array.isArray(data.answers) ? data.answers : [{...data,id:documentId}];
+    const who = studentKey(data.uid);
+    for (const a of answers) {
+      if (!a.id || !a.materialId || !a.questionId || typeof a.correct !== "boolean") continue;
+      const at = Number.isFinite(a.answeredAt) ? a.answeredAt : created;
+      const k = key(who,a.materialId,a.questionId), id=String(a.id), old = state.first[k];
+      if (old && (old[0]<at || (old[0]===at && old[1]<=id))) continue;
+      // Store neither email, answer text, selected answer, nor student name. Keep only the minimum needed
+      // to replace a first answer when an older offline answer arrives later.
+      state.first[k] = [at,id,data.date.slice(0,7),a.subject||"",a.chapter||"",a.section||"",a.subunit||"",a.problemNumber||"",Number(a.correct),Number(reviewModes.has(a.practiceMode))];
+    }
+    state.cursor=Math.max(state.cursor,created);
+  }
+  function report(state) {
+    const questions=new Map(), units=new Map(), months=new Map();
+    let n=0,ok=0,excluded=0;
+    const bump=(map,k,fields,c)=>{const v=map.get(k)||{...fields,n:0,correct:0};v.n++;v.correct+=c;map.set(k,v);};
+    for (const [k,v] of Object.entries(state.first)) {
+      const [,materialId,questionId]=JSON.parse(k);
+      const [,,month,subject,chapter,section,subunit,problemNumber,c,skip]=v;
+      if (skip) {excluded++;continue;}
+      const scope={materialId,subject,chapter,section,subunit};
+      bump(questions,key(materialId,questionId),{...scope,questionId,problemNumber},c);
+      bump(units,key(materialId,subject,chapter,section,subunit),scope,c);
+      bump(months,key(month,materialId,subject,chapter,section,subunit),{month,...scope},c);
+      n++;ok+=c;
+    }
+    const rows = map => [...map.values()].sort((a,b)=>a.n-b.n||JSON.stringify(a).localeCompare(JSON.stringify(b)));
+    return {schemaVersion:1,classId:state.classId,complete:state.complete,throughCommitMillis:state.cursor,
+      definition:"first-recorded-answer-per-student-material-question; review-only-first-excluded",n,correct:ok,excluded,
+      questions:rows(questions),units:rows(units),months:rows(months)};
+  }
+  const api={make,add,report};
+  root.MathPracticeFirstAccuracy=api;
+  if(typeof module!=="undefined") module.exports=api;
+})(globalThis);
