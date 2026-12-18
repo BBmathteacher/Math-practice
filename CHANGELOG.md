@@ -184,3 +184,5 @@
 - Persist login and wait for Firebase session restoration before prompting
 - Publish v0.37 account navigation scripts
 - Separate student preview data scope from authenticated teacher permissions
+
+- 2026-12-19: 非公開登録専用窓口に単一ランナー用オフライン事前検査・日次件数予約クライアントを追加（合成試験5件）。本番未配置。
