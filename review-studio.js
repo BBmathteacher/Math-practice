@@ -589,7 +589,7 @@
     const {question} = core.fromBank(q);
     const toggle = el("button", {type:"button", className:(picked ? "secondary-button" : "primary-button") + " compact", textContent:picked ? "外す" : "選ぶ"});
     toggle.onclick = () => onToggle(q);
-    const head = el("div", {className:"rv-cand-head"}, el("small", {textContent:[core.unitName(q), q.kind].filter(Boolean).join("・")}), extra || null, toggle);
+    const head = el("div", {className:"rv-cand-head"}, el("small", {textContent:[core.unitName(q), q.kind, q.problemNumber].filter(Boolean).join("・")}), extra || null, toggle);
     const stem = math(q.text, "div", question.mathFormat);
     stem.classList.add("rv-cand-text");
     const choices = el("ul", {className:"rv-cand-choices"}, q.choices.map((c, k) => el("li", {}, el("span", {className:"rv-choice-no", textContent:"①②③④⑤⑥"[k] + " "}), math(c, "span", question.mathFormat))));
@@ -724,7 +724,7 @@
       const want = Math.max(0, settings.limit() - T.tray.length) || settings.limit();
       const chosen = core.pickRandom(pool.filter(q => !T.tray.some(x => x.id === q.id)), want, {exclude:recent});
       await show(chosen);
-      if (T.tray.length + T.shown.length <= settings.limit()) { trayAdd(T.shown); settings.redraw(); redrawCards(); }
+      if (pane.isConnected && T.shown && T.tray.length + T.shown.length <= settings.limit()) { trayAdd(T.shown); settings.redraw(); redrawCards(); }
     };
     browse.onclick = () => { browseOffset=Math.min(PAGE,pool.length); return show(pool.slice(0,browseOffset),false,true); };
     more.onclick = () => { const start=browseOffset; browseOffset=Math.min(pool.length,start+PAGE); return show(pool.slice(start,browseOffset),false,true); };
