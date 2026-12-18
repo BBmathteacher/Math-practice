@@ -224,7 +224,7 @@ async function main() {
     check("student: delivery shown on the menu", /E2E/.test(await card.textContent()));
     check("student: task list shows the delivery", /先生の5min/.test(await s.page.locator("#student-tasks").textContent()));
     await resetOps(s.page);
-    await card.locator(".primary-button").click();
+    await s.page.locator("#student-tasks button.rv-task").click();
     const run = s.page.locator("dialog.rv-run");
     await run.waitFor();
     check("student: timer shows about 5 minutes", /残り [45]:/.test(await run.locator(".rv-clock").textContent()));
