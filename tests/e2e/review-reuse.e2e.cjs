@@ -188,7 +188,7 @@ async function main() {
     await pane.locator(".rv-tray-row button").first().click();
     check("bank: removing a question frees the slot", (await t.page.locator(".rv-tray-row").count()) === 1 && await pane.locator("button:text-is('配信する')").isDisabled());
     await pane.locator("button:text-is('問題を見て選ぶ')").click();
-    await t.page.waitForFunction(() => document.querySelectorAll(".rv-cand").length >= 8);
+    await t.page.waitForFunction(() => document.querySelectorAll(".rv-cand").length === 5);
     const free = pane.locator(".rv-cand:not(.is-picked)").first();
     await free.locator("button:text-is('選ぶ')").click();
     check("bank: choosing by hand fills the tray", (await t.page.locator(".rv-tray-row").count()) === 2 && !(await pane.locator("button:text-is('配信する')").isDisabled()));
@@ -271,7 +271,7 @@ async function main() {
     check("results: student row by seat", /^5/.test(await t.page.locator(".rv-table tbody tr").first().textContent()));
 
     // ---- Teacher (PC): 写真から作成 ---------------------------------------------------------------------
-    await t.page.click(".rv-tabs button:text-is('写真から作成')");
+    await t.page.click(".rv-tabs button:text-is('写真・データから作成')");
     await resetOps(t.page);
     await pane.getByLabel("問題の写真を撮る・選ぶ").setInputFiles({name: "photo.png", mimeType: "image/png", buffer: PNG});
     await t.page.locator(".rv-photo img").waitFor();
@@ -323,7 +323,7 @@ async function main() {
     await tp.page.waitForFunction(() => document.querySelectorAll(".rv-tray-row").length === 2);
     check("phone: 教材から作成 has no horizontal overflow", await noOverflow(tp.page));
     await shot(tp.page, "teacher-bank-phone");
-    await tp.page.click(".rv-tabs button:text-is('写真から作成')");
+    await tp.page.click(".rv-tabs button:text-is('写真・データから作成')");
     await tp.page.getByLabel("問題文（主要な部分）").waitFor();
     check("phone: 写真から作成 has no horizontal overflow", await noOverflow(tp.page));
     check("phone: camera input offered", await tp.page.getByLabel("問題の写真を撮る・選ぶ").getAttribute("capture") === "environment");

@@ -90,7 +90,7 @@
   function resultView(questions, key, responses) {
     const graded = core.grade(key, responses);
     const total = graded.reduce((n, g) => n + g.total, 0), ok = graded.reduce((n, g) => n + g.correct, 0);
-    const wrap = el("div", {className:"rv-results"}, el("p", {className:"rv-score", textContent:"正解 " + ok + " / " + total + " 欄"}));
+    const wrap = el("div", {className:"rv-results"}, el("p", {className:"rv-score", textContent:"正解 " + ok + " / " + total + " 欄"}), window.MathPracticeGrade?.stamp(ok,total));
     questions.forEach((q, i) => {
       const section = questionView(q, i, {values:responses[i], disabled:true});
       const list = el("ul", {className:"rv-marks"});
@@ -188,7 +188,7 @@
     renderTeacher();
   }
   function tabs() {
-    const names = [["bank", "教材から作成"], ["photo", "写真から作成"], ["list", "教材一覧"], ["edit", T.editing?.id ? "編集" : "新規作成"], ["deliver", "クラス配信"], ["results", "配信と結果"]];
+    const names = [["bank", "教材から作成"], ["photo", "写真・データから作成"], ["list", "教材一覧"], ["edit", T.editing?.id ? "編集" : "新規作成"], ["deliver", "クラス配信"], ["results", "配信と結果"]];
     return el("div", {className:"rv-tabs", role:"tablist"}, names.map(([k, label]) => {
       const b = el("button", {type:"button", role:"tab", className:"tab-button" + (T.tab === k ? " active" : ""), "aria-selected":String(T.tab === k), textContent:label});
       b.onclick = () => { if (T.tab === "photo" && k !== "photo") dropPhoto(); T.tab = k; renderTeacher(); };
@@ -553,7 +553,7 @@
   const isBank = d => d?.source === "bank";
 
   function materialChoices() {
-    const list = (app()?.materials?.() || []).filter(m => m.id);
+    const list = (app()?.materials?.() || []).filter(m => m.id && m.published);
     const subjects = [...new Set(list.map(m => m.subject || "（教科なし）"))];
     return {list, subjects};
   }
@@ -567,7 +567,7 @@
       const rows = list.filter(m => (m.subject || "（教科なし）") === subject.value);
       material.replaceChildren(...rows.map(m => el("option", {value:m.id, textContent:m.title + (m.published ? "" : "（非公開）"), selected:T.scope?.materialId === m.id})));
     };
-    const changed = () => { T.scope = {subject:subject.value, materialId:material.value}; store.set(scopeKey(), T.scope); T.filter2 = {}; onChange(T.scope); };
+    const changed = () => { T.scope = {subject:subject.value, materialId:material.value}; store.set(scopeKey(), T.scope); T.filter2 = {}; T.shown = null; T.browsing = false; onChange(T.scope); };
     subject.onchange = () => { fill(); changed(); };
     material.onchange = changed;
     fill();
@@ -680,6 +680,7 @@
     let meta;
     try { meta = await loadScope(T.scope); }
     catch (error) { info.textContent = scopeError(error); info.className = "rv-warn"; return; }
+    if (!pane.isConnected) return;
     const tree = core.outline(meta), f = T.filter2;
     const sel = (label, value, options, key) => {
       const s = el("select", {"aria-label":label}, el("option", {value:"", textContent:"すべて"}), options.map(([v, t]) => el("option", {value:v, textContent:t, selected:value === v})));
@@ -689,14 +690,12 @@
     const chapter = tree.find(c => c.name === f.chapter), section = chapter?.sections.find(x => x.name === f.section);
     const kinds = [...new Set(meta.map(q => q.kind).filter(Boolean))];
     const scoped = core.filterBank(meta, {...f, family:""});
-    const families = new Map();
-    for (const q of scoped) { const k = core.familyOf(q); if (!families.has(k)) families.set(k, {q, n:0}); families.get(k).n++; }
+    const families = core.groupFamilies(scoped);
     add(filters,
       sel("章", f.chapter, tree.map(c => [c.name, c.name + "（" + c.count + "）"]), "chapter"),
       sel("節", f.section, (chapter?.sections || []).map(x => [x.name, x.name + "（" + x.count + "）"]), "section"),
       sel("小単元", f.subunit, (section?.subunits || []).map(x => [x.name, x.name + "（" + x.count + "）"]), "subunit"),
-      sel("出題形式", f.family, [...families].filter(([, v]) => v.n > 1 || v.q.originalId).slice(0, 200)
-        .map(([k, v]) => [k, [v.q.subunit, v.q.problemNumber || v.q.originalId].filter(Boolean).join(" ") + "の類題（" + v.n + "）"]), "family"),
+      sel("出題形式", f.family, families.map(({key,representative:q,rows},i) => [key, [q.subunit || "形式", q.problemNumber || (i+1)].join(" ") + "（" + rows.length + "問）"]), "family"),
       kinds.length > 1 ? sel("種類", f.kind, kinds.map(k => [k, k]), "kind") : null);
     const pool = core.filterBank(meta, f);
     info.textContent = "条件に合う問題 " + pool.length + "問（全 " + meta.length + "問）。「ランダムに選ぶ」は異なる出題形式から選び、このクラスに最近配信した問題を後回しにします。";
@@ -704,16 +703,18 @@
     const browse = el("button", {type:"button", className:"secondary-button", textContent:"問題を見て選ぶ"});
     const more = el("button", {type:"button", className:"secondary-button compact", textContent:"さらに表示"});
     random.disabled = browse.disabled = !pool.length;
-    const PAGE = 12;
+    const PAGE = 5;
+    let browseOffset=0;
     async function show(rows, append, browsing) {
       tools.querySelectorAll("button").forEach(b => { b.disabled = true; });
       try {
         const bodies = (await catalog().questions(rows.map(q => q.id))).filter(core.bankUsable);
+        if (!pane.isConnected) return;
         T.shown = append ? [...(T.shown || []), ...bodies] : bodies;
         redrawCards();
       } catch (error) { info.textContent = "問題を読み込めませんでした（" + (error.message || error.code) + "）。"; }
       tools.querySelectorAll("button").forEach(b => { b.disabled = false; });
-      more.hidden = !(browsing && T.shown && T.shown.length < pool.length);
+      more.hidden = !(browsing && T.shown && browseOffset < pool.length);
       T.browsing = Boolean(browsing);
     }
     random.onclick = async () => {
@@ -723,13 +724,40 @@
       const want = Math.max(0, settings.limit() - T.tray.length) || settings.limit();
       const chosen = core.pickRandom(pool.filter(q => !T.tray.some(x => x.id === q.id)), want, {exclude:recent});
       await show(chosen);
-      if (T.tray.length + T.shown.length <= settings.limit()) { trayAdd(T.shown); settings.redraw(); redrawCards(); }
+      if (pane.isConnected && T.shown && T.tray.length + T.shown.length <= settings.limit()) { trayAdd(T.shown); settings.redraw(); redrawCards(); }
     };
-    browse.onclick = () => show(pool.slice(0, PAGE), false, true);
-    more.onclick = () => show(pool.slice(T.shown.length, T.shown.length + PAGE), true, true);
+    browse.onclick = () => { browseOffset=Math.min(PAGE,pool.length); return show(pool.slice(0,browseOffset),false,true); };
+    more.onclick = () => { const start=browseOffset; browseOffset=Math.min(pool.length,start+PAGE); return show(pool.slice(start,browseOffset),false,true); };
+    more.textContent="次の候補";
+    const types=el("section",{className:"rv-type-picker"});
+    const search=el("input",{type:"search",placeholder:"単元・形式を検索","aria-label":"出題形式を検索"});
+    const groupList=el("div",{className:"rv-type-list"});
+    const prev=el("button",{type:"button",className:"secondary-button compact",textContent:"前の形式"});
+    const next=el("button",{type:"button",className:"secondary-button compact",textContent:"次の形式"});
+    let groupOffset=0;
+    const groupPage=12;
+    function groupsDraw(){
+      const term=search.value.trim().toLowerCase();
+      const rows=core.groupFamilies(pool).map((g,i)=>({...g,label:[g.representative.subunit||"形式",g.representative.problemNumber||String(i+1)].join(" ")}))
+        .filter(g=>!term||g.label.toLowerCase().includes(term));
+      const buttons=rows.slice(groupOffset,groupOffset+groupPage).map(g=>{
+        const b=el("button",{type:"button",className:"secondary-button compact",textContent:g.label+"（"+g.rows.length+"問）"});
+        b.onclick=async()=>{f.family=g.key;T.shown=null;T.browsing=false;renderTeacher();};
+        return b;
+      });
+      groupList.replaceChildren(...buttons);prev.disabled=groupOffset===0;next.disabled=groupOffset+groupPage>=rows.length;
+    }
+    search.oninput=()=>{groupOffset=0;groupsDraw();};
+    prev.onclick=()=>{groupOffset=Math.max(0,groupOffset-groupPage);groupsDraw();};
+    next.onclick=()=>{groupOffset+=groupPage;groupsDraw();};
+    if(!f.family){types.append(el("h3",{textContent:"出題形式から絞る"}),search,groupList,el("div",{className:"rv-actions"},prev,next)); tools.before(types);groupsDraw();}
+    else {const preview=el("button",{type:"button",className:"secondary-button",textContent:"代表問題を表示"});preview.onclick=()=>{browseOffset=1;return show(pool.slice(0,1),false,true);};tools.append(preview);}
+    const swap=el("button",{type:"button",className:"secondary-button compact",textContent:"候補を入れ替える"});
+    swap.disabled=!pool.length;swap.onclick=()=>show(core.pickRandom(pool.filter(q=>!T.tray.some(x=>x.id===q.id)),5),false,false);
+    tools.append(swap);
     more.hidden = true;
     tools.append(random, browse, more);
-    if (T.shown) { redrawCards(); more.hidden = !(T.browsing && T.shown.length < pool.length); }
+    if (T.shown) { redrawCards(); more.hidden = true; }
   }
 
   // 写真から作成: the photo stays on this device (object URL, revoked on leaving). The search uses the text the
@@ -751,7 +779,7 @@
     const tray = el("section", {className:"rv-tray"});
     const drawPhoto = () => photo.replaceChildren(...(P.url ? [el("img", {src:P.url, alt:"撮影した問題（この端末だけに表示）"}),
       el("small", {textContent:"写真はこの端末の画面に表示するだけで、保存・送信しません。"})] : []));
-    camera.onchange = () => { dropPhoto(); const file = camera.files[0]; if (file) P.url = URL.createObjectURL(file); camera.value = ""; drawPhoto(); };
+    camera.onchange = () => { dropPhoto(); const file = camera.files[0]; if (file) {P.url = URL.createObjectURL(file); P.results=null;P.problems=[];P.text=text.value="";P.explanation=method.value="";results.replaceChildren();problems.replaceChildren();status.textContent="写真を選択しました。自動OCRは未接続です。問題文を入力するか、SPECTRA解析JSONを読み込んでください。";} camera.value = ""; drawPhoto(); };
     const drawProblems = () => problems.replaceChildren(...(P.problems || []).map(p => {
       const b = el("button", {type:"button", className:"secondary-button compact", textContent:p.label});
       b.onclick = () => { text.value = P.text = p.text.slice(0, 6000); method.value = P.explanation = p.explanation.slice(0, 300); };
@@ -762,7 +790,7 @@
       if (!file) return;
       try {
         if (file.size > 2e6) throw Error("ファイルが大きすぎます（2MBまで）。");
-        P.problems = match.fromSpectra(await file.text());
+        P.results=null; results.replaceChildren(); P.problems = match.fromSpectra(await file.text());
         text.value = P.text = P.problems[0].text; method.value = P.explanation = P.problems[0].explanation.slice(0, 300);
         status.textContent = "BB SPECTRA の解析結果から " + P.problems.length + "問を読み取りました。対象の問題を選び、文面を確認してから検索してください。";
         drawProblems();
@@ -829,7 +857,7 @@
       } catch (error) { status.textContent = scopeError(error); }
       go.disabled = false;
     };
-    pane.append(el("p", {className:"auth-note", textContent:"① 問題を撮影（または画像を選択）② 問題文の主な部分を入力（BB SPECTRA の解析結果JSONがあれば読み込み）③ 候補から選んで配信。"}),
+    pane.append(el("p", {className:"auth-note", textContent:"写真またはSPECTRA解析JSON → 文面の確認 → 類題選択・配信"}),
       el("div", {className:"rv-photo-input"}, el("label", {className:"rv-field"}, el("span", {textContent:"写真（この端末だけで表示）"}), camera),
         el("label", {className:"rv-field"}, el("span", {textContent:"BB SPECTRA の解析結果（任意）"}), json)),
       photo, problems, picker.node, el("label", {className:"rv-field rv-wide"}, el("span", {textContent:"問題文（式・条件・求めるもの）"}), text),

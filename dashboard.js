@@ -88,6 +88,7 @@
     // Cards that cannot be used yet are not shown in a row of "準備中" buttons.
     document.querySelectorAll("#student-view .student-mode").forEach(card => {
       const button = card.querySelector("button");
+      if(card.dataset.mode==="exam"||card.dataset.mode==="detective")return;
       card.hidden = Boolean(button && button.disabled && /準備中/.test(button.textContent));
     });
     const extra = document.querySelector("#student-view .student-extra");

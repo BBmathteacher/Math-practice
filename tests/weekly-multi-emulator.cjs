@@ -200,6 +200,26 @@ const CLASS_SIZE = 40;
     await lifeBatch.commit();
     ok("wrong-answer life limit permits early finish and rejects excess errors", (await lifeRef.get()).get("answered")===3);
 
+    // Opt-in aggregate ranking: completion and projection must be atomic and mapping cannot be stolen.
+    await db.doc("mpSettings/weeklyRelease").set({enabled:true,aggregateRanking:true});
+    const aggId=randomUUID();await events(classes[0]).doc(aggId).set(event({aggregateRanking:true}));
+    const a0=claimOf(0,classes[0],aggId,"daily",10), ar=s0.doc("mpWeeklyClaims/"+a0.id);
+    await ar.set(a0.body);
+    const res={seat:a0.body.seat,score:7,elapsedMs:33000};
+    const path="mpClasses/"+classes[0]+"/weeklyEvents/"+aggId;
+    const map=s0.doc(path+"/aggregateMembers/"+cred(0).uid), rid=randomUUID(), projection=s0.doc(path+"/aggregateScores/"+rid);
+    await assert.rejects(ar.update({score:7,answered:10,elapsedMs:33000,finishedAt:stamp()}),{code:"permission-denied"});
+    const ab=s0.batch();ab.set(map,{rankId:rid});ab.set(projection,{...weekly.nextAggregate(null,res,a0.period),updatedAt:stamp()});
+    ab.update(ar,{score:7,answered:10,elapsedMs:33000,finishedAt:stamp()});
+    ab.set(s0.doc(path+"/boards/"+a0.period+"/scores/"+a0.body.rankId),{...res,n:10,sortKey:weekly.sortKey(7,33000)});
+    await ab.commit();
+    ok("aggregate new completion is atomic",(await projection.get()).data().cumulative===7);
+    await assert.rejects(projection.update({cumulative:14,updatedAt:stamp()}),{code:"permission-denied"});
+    await assert.rejects(clients[1].doc(path+"/aggregateMembers/"+cred(1).uid).set({rankId:rid}),{code:"permission-denied"});
+    await assert.rejects(clients[1].doc(path+"/aggregateMembers/"+cred(0).uid).get(),{code:"permission-denied"});
+    await assert.rejects(outsider.doc(path+"/aggregateScores/"+rid).get(),{code:"permission-denied"});
+    ok("aggregate mapping private, other class denied, double-count refused",true);
+
     // A delivery made before this version (weekly/event + mpWeeklyDaily + weeklyScores) still works.
     const legacyId = randomUUID(), legacyClass = classes[classes.length - 1], li = (classes.length - 1) * CLASS_SIZE;
     await teacher.doc("mpClasses/" + legacyClass + "/weekly/event").set({id: legacyId, scopes: [weekly.scope(synthetic[0])], n: 10, min: 10, lock: 5,
@@ -211,6 +231,34 @@ const CLASS_SIZE = 40;
     lb.set(clients[li].doc("mpClasses/" + legacyClass + "/weeklyScores/" + lrank), {day, seat: li % CLASS_SIZE + 1, score: 7, elapsedMs: 70000});
     await lb.commit();
     ok("the earlier single delivery per class keeps working", (await teacher.doc("mpClasses/" + legacyClass + "/weekly/event").get()).exists);
+
+    // Exam plan: draft hidden, question selectors locked by server, previous mission achievement opens next.
+    const examPath="mpClasses/"+classes[0]+"/examPlans/"+randomUUID();
+    const pRef=teacher.doc(examPath),m1=randomUUID(),m2=randomUUID();
+    const mission=(unlock,previous)=>({materialId:"synthetic",scope:"synthetic",count:5,target:80,unlock,previous,open:false,opensAt:ts(now-1000)});
+    const summaries=[{id:m1,title:"Day 1",unlock:"manual",previous:"",open:false,opensAt:ts(now-1000)},{id:m2,title:"Day 2",unlock:"previous",previous:m1,open:false,opensAt:ts(now-1000)}];
+    const xb=teacher.batch();
+    xb.set(pRef,{title:"Synthetic exam",subject:"数学A",examDate:"2026-12-31",from:ts(now-1000),until:ts(now+86400000),published:false,missionIds:[m1,m2],missions:summaries,updatedAt:stamp()});
+    xb.set(pRef.collection("missions").doc(m1),mission("manual",""));
+    xb.set(pRef.collection("missions").doc(m2),mission("previous",m1));
+    await xb.commit();
+    await assert.rejects(s0.doc(examPath).get(),{code:"permission-denied"});
+    await pRef.update({published:true,updatedAt:stamp()});
+    ok("published exam metadata available",(await s0.doc(examPath).get()).exists);
+    const studentM1=s0.doc(examPath+"/missions/"+m1),studentM2=s0.doc(examPath+"/missions/"+m2);
+    await assert.rejects(studentM1.get(),{code:"permission-denied"});
+    const openB=teacher.batch();openB.update(pRef,{missions:[{...summaries[0],open:true},summaries[1]],updatedAt:stamp()});openB.update(pRef.collection("missions").doc(m1),{open:true});await openB.commit();
+    ok("manual unlock grants access",(await studentM1.get()).exists);
+    await assert.rejects(studentM2.get(),{code:"permission-denied"});
+    const progressRef=s0.doc(examPath+"/progress/"+cred(0).uid+"_"+m1);
+    const data={uid:cred(0).uid,missionId:m1,attemptId:randomUUID(),correct:4,n:5,best:4,attempts:1,passed:true,updatedAt:stamp()};
+    await assert.rejects(progressRef.set({...data,correct:1}),{code:"permission-denied"});
+    await progressRef.set(data);
+    ok("previous achievement unlocks next",(await studentM2.get()).exists);
+    await assert.rejects(progressRef.set({...data,attempts:2,updatedAt:stamp()}),{code:"permission-denied"});
+    await assert.rejects(outsider.doc(examPath).get(),{code:"permission-denied"});
+    await assert.rejects(clients[1].doc(examPath+"/progress/"+cred(0).uid+"_"+m1).get(),{code:"permission-denied"});
+    ok("progress is private, forged and repeated results denied",true);
 
     // Emergency stop and switching Weekly off refuse everything for students.
     await db.doc("mpSettings/access").set({paused: true});

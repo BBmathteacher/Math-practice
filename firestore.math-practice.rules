@@ -59,8 +59,9 @@ service cloud.firestore {
     match /mpSettings/weeklyRelease {
       allow get: if signedIn();
       allow create, update: if admin()
-        && request.resource.data.keys().hasOnly(['enabled', 'updatedAt', 'updatedBy'])
+        && request.resource.data.keys().hasOnly(['enabled', 'updatedAt', 'updatedBy', 'aggregateRanking'])
         && request.resource.data.enabled is bool
+        && request.resource.data.get('aggregateRanking', false) is bool
         && request.resource.data.updatedAt == request.time
         && request.resource.data.updatedBy == request.auth.uid;
     }
@@ -77,6 +78,64 @@ service cloud.firestore {
         && row().schoolYear is int && row().schoolYear >= 2020 && row().schoolYear <= 2100
         && classId.matches('^' + string(row().schoolYear) + '-.*')
         && row().active is bool && row().updatedAt == request.time;
+      // Teacher-created exam plans. Metadata may be read by class members after publication; the selectors of
+      // locked missions are separate documents and cannot be fetched before their unlock condition.
+      match /examPlans/{planId} {
+        function plan() { return get(/databases/$(database)/documents/mpClasses/$(classId)/examPlans/$(planId)).data; }
+        function activePlan() { let p = plan(); return p.published && p.from <= request.time && request.time < p.until; }
+        function mission(mid) { return get(/databases/$(database)/documents/mpClasses/$(classId)/examPlans/$(planId)/missions/$(mid)).data; }
+        function unlocked(m) {
+          return (m.unlock == 'manual' && m.open)
+            || (m.unlock == 'scheduled' && m.opensAt <= request.time)
+            || (m.unlock == 'previous' && get(/databases/$(database)/documents/mpClasses/$(classId)/examPlans/$(planId)/progress/$(request.auth.uid + '_' + m.previous)).data.passed == true);
+        }
+        function validPlan() {
+          let p = request.resource.data;
+          return p.keys().hasOnly(['title','subject','examDate','from','until','published','missionIds','missions','updatedAt'])
+            && nonempty(p.title,80) && nonempty(p.subject,20) && p.examDate is string && p.examDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+            && p.from is timestamp && p.until is timestamp && p.until > p.from
+            && p.published is bool && p.missionIds is list && p.missionIds.size() >= 1 && p.missionIds.size() <= 12 && p.missionIds.toSet().size() == p.missionIds.size()
+            && p.missions is list && p.missions.size() == p.missionIds.size() && p.updatedAt == request.time;
+        }
+        allow get: if activeClass(classId) && (manages(classId) || (inClass(classId) && resource.data.published));
+        allow list: if activeClass(classId) && request.query.limit <= 20 && (manages(classId) || (inClass(classId) && resource.data.published));
+        allow create: if manages(classId) && activeClass(classId) && validPlan() && !request.resource.data.published;
+        allow update: if manages(classId) && activeClass(classId) && validPlan()
+          && (!resource.data.published || (request.resource.data.published && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['missions','updatedAt'])));
+        match /missions/{mid} {
+          function m() { return request.resource.data; }
+          function validMission() { return m().keys().hasOnly(['materialId','scope','count','target','unlock','open','opensAt','previous'])
+            && nonempty(m().materialId,160) && nonempty(m().scope,1000) && m().count is int && m().count >= 1 && m().count <= 50
+            && m().target is int && m().target >= 1 && m().target <= 100 && m().unlock in ['manual','scheduled','previous'] && m().open is bool
+            && m().opensAt is timestamp && m().previous is string; }
+          allow get: if activeClass(classId) && (manages(classId) || (inClass(classId) && activePlan() && mid in plan().missionIds && unlocked(resource.data)));
+          allow list: if manages(classId) && request.query.limit <= 12;
+          allow create: if manages(classId) && activeClass(classId) && validMission()
+            && !getAfter(/databases/$(database)/documents/mpClasses/$(classId)/examPlans/$(planId)).data.published
+            && mid in getAfter(/databases/$(database)/documents/mpClasses/$(classId)/examPlans/$(planId)).data.missionIds;
+          allow update: if manages(classId) && activeClass(classId) && validMission()
+            && (!plan().published || (mid in plan().missionIds && resource.data.unlock == 'manual' && m().open && m().diff(resource.data).affectedKeys().hasOnly(['open'])));
+          allow delete: if manages(classId) && !plan().published;
+        }
+        match /progress/{id} {
+          function r() { return request.resource.data; }
+          function commonProgress() {
+            let m = mission(r().missionId);
+            return inClass(classId) && activeClass(classId) && activePlan() && r().missionId in plan().missionIds && unlocked(m)
+              && r().keys().hasOnly(['uid','missionId','attemptId','correct','n','best','attempts','passed','updatedAt'])
+              && r().uid == request.auth.uid && id == r().uid + '_' + r().missionId
+              && r().attemptId is string && r().attemptId.matches('^[0-9a-f-]{36}$')
+              && r().n == m.count && r().correct is int && r().correct >= 0 && r().correct <= r().n
+              && r().updatedAt == request.time;
+          }
+          allow get: if activeClass(classId) && (manages(classId) || (inClass(classId) && id.matches('^' + request.auth.uid + '_[0-9a-f-]{36}$')));
+          allow list: if activeClass(classId) && request.query.limit <= 200 && (manages(classId) || (inClass(classId) && resource.data.uid == request.auth.uid));
+          allow create: if commonProgress() && r().attempts == 1 && r().best == r().correct && r().passed == (r().correct * 100 >= mission(r().missionId).target * r().n);
+          allow update: if commonProgress() && r().attemptId != resource.data.attemptId && r().attempts == resource.data.attempts + 1
+            && r().best == (r().correct > resource.data.best ? r().correct : resource.data.best)
+            && r().passed == (resource.data.passed || r().correct * 100 >= mission(r().missionId).target * r().n);
+        }
+      }
       // A class event contains unit selectors only. Problem bodies stay in the approved catalog.
       match /weekly/event {
         function event() { return request.resource.data; }
@@ -116,7 +175,7 @@ service cloud.firestore {
         function member() { return student() && account().get('classId', '') == classId; }
         function validEvent() {
           return ev().keys().hasOnly(['title','comment','scopes','n','min','lock','attempts','from','until',
-                                      'createdAt','updatedAt','updatedBy','endedAt','wrongLimit'])
+                                      'createdAt','updatedAt','updatedBy','endedAt','wrongLimit','aggregateRanking'])
             && ev().keys().hasAll(['title','comment','scopes','n','min','lock','attempts','from','until',
                                    'createdAt','updatedAt','updatedBy'])
             && nonempty(ev().title, 40) && ev().comment is string && ev().comment.size() <= 300
@@ -124,6 +183,7 @@ service cloud.firestore {
             && ev().n in [10,30,50] && ev().min is int && ev().min >= 1 && ev().min <= 180
             && ev().lock in [5,10] && ev().min * 60 > ev().lock * ev().n
             && ev().get('wrongLimit', 0) is int && ev().get('wrongLimit', 0) >= 0 && ev().get('wrongLimit', 0) <= ev().n
+            && ev().get('aggregateRanking', false) is bool
             && ev().attempts in ['daily','once']
             && ev().from is timestamp && ev().until is timestamp && ev().until > ev().from
             && ev().until <= ev().from + duration.value(32, 'd')
@@ -133,7 +193,7 @@ service cloud.firestore {
         allow list: if weeklyEnabled() && request.query.limit <= 20 && activeClass(classId) && (manages(classId) || member());
         allow create: if weeklyEnabled() && manages(classId) && activeClass(classId)
           && eventId.matches('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')
-          && validEvent() && !('endedAt' in ev()) && ev().createdAt == request.time && ev().until > request.time;
+          && validEvent() && (!ev().get('aggregateRanking', false) || get(/databases/$(database)/documents/mpSettings/weeklyRelease).data.get('aggregateRanking', false)) && !('endedAt' in ev()) && ev().createdAt == request.time && ev().until > request.time;
         // While running: only the title, the comment and the end of the period change (the range, the number of
         // questions and the attempt rule stay, so results of one challenge remain comparable). Or end it now.
         allow update: if weeklyEnabled() && manages(classId) && !('endedAt' in resource.data) && validEvent()
@@ -141,6 +201,41 @@ service cloud.firestore {
                && ev().diff(resource.data).affectedKeys().hasOnly(['title','comment','until','updatedAt','updatedBy']))
             || (ev().endedAt == request.time
                && ev().diff(resource.data).affectedKeys().hasOnly(['endedAt','updatedAt','updatedBy'])));
+
+        // Random participant mapping: only the member can read it. Public projection never contains UID.
+        match /aggregateMembers/{uid} {
+          allow get: if weeklyEnabled() && member() && request.auth.uid == uid;
+          allow create: if weeklyEnabled() && member() && request.auth.uid == uid
+            && get(/databases/$(database)/documents/mpClasses/$(classId)/weeklyEvents/$(eventId)).data.get('aggregateRanking', false)
+            && request.resource.data.keys().hasOnly(['rankId'])
+            && request.resource.data.rankId is string && request.resource.data.rankId.matches('^[0-9a-f-]{36}$')
+            && !exists(/databases/$(database)/documents/mpClasses/$(classId)/weeklyEvents/$(eventId)/aggregateScores/$(request.resource.data.rankId))
+            && getAfter(/databases/$(database)/documents/mpClasses/$(classId)/weeklyEvents/$(eventId)/aggregateScores/$(request.resource.data.rankId)).data.updatedAt == request.time;
+        }
+        match /aggregateScores/{rankId} {
+          function score() { return request.resource.data; }
+          function claim() { return getAfter(/databases/$(database)/documents/mpWeeklyClaims/$(eventId + '_' + score().period + '_' + request.auth.uid)).data; }
+          function key(c) { return c.score * 100000000 + (99999999 - c.elapsedMs); }
+          function commonScore() {
+            let c = claim();
+            return weeklyEnabled() && activeClass(classId) && member()
+              && get(/databases/$(database)/documents/mpClasses/$(classId)/weeklyEvents/$(eventId)).data.get('aggregateRanking', false)
+              && getAfter(/databases/$(database)/documents/mpClasses/$(classId)/weeklyEvents/$(eventId)/aggregateMembers/$(request.auth.uid)).data.rankId == rankId
+              && score().keys().hasOnly(['seat','score','elapsedMs','sortKey','cumulative','attempts','period','updatedAt'])
+              && score().period is string && c.classId == classId && c.eventId == eventId && c.uid == request.auth.uid
+              && c.finishedAt == request.time && score().updatedAt == request.time && score().seat == c.seat
+              && score().sortKey == key(score());
+          }
+          allow get: if weeklyEnabled() && activeClass(classId) && (manages(classId) || member());
+          allow list: if weeklyEnabled() && activeClass(classId) && request.query.limit <= 60 && (manages(classId) || member());
+          allow create: if commonScore() && score().attempts == 1 && score().cumulative == claim().score
+            && score().score == claim().score && score().elapsedMs == claim().elapsedMs;
+          allow update: if commonScore() && score().period != resource.data.period
+            && score().attempts == resource.data.attempts + 1 && score().cumulative == resource.data.cumulative + claim().score
+            && (key(claim()) > resource.data.sortKey
+              ? score().score == claim().score && score().elapsedMs == claim().elapsedMs
+              : score().score == resource.data.score && score().elapsedMs == resource.data.elapsedMs);
+        }
 
         // Ranking projection of one challenge period (period = JST day number, or 'all' for one attempt).
         // Seat number only; derived from the student's own claim in the same batch.
@@ -455,8 +550,14 @@ service cloud.firestore {
         && row().seat is int && row().seat == account().get('number', 0)
         && row().n == event().n && row().get('wrongLimit', 0) is int && row().get('wrongLimit', 0) == event().get('wrongLimit', 0) && !('endedAt' in event())
         && request.time >= event().from && request.time < event().until;
+      function projected() {
+        let rank = getAfter(/databases/$(database)/documents/mpClasses/$(row().classId)/weeklyEvents/$(row().eventId)/aggregateMembers/$(request.auth.uid)).data.rankId;
+        let v = getAfter(/databases/$(database)/documents/mpClasses/$(row().classId)/weeklyEvents/$(row().eventId)/aggregateScores/$(rank)).data;
+        return v.updatedAt == request.time && v.period == row().period;
+      }
       allow update: if weeklyEnabled() && classMember() && resource.data.uid == request.auth.uid
         && !('finishedAt' in resource.data)
+        && (!event().get('aggregateRanking', false) || projected())
         && row().diff(resource.data).affectedKeys().hasOnly(['finishedAt','score','answered','elapsedMs'])
         && row().finishedAt == request.time && row().elapsedMs is int && row().elapsedMs >= 0 && row().elapsedMs <= 10800000
         && row().answered is int && row().score is int

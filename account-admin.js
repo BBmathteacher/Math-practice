@@ -506,7 +506,7 @@
       body.append(el("tr", {className:"account-row status-" + row.status + (row.status === "pending" ? " is-pending" : "")},
         el("td", {className:"col-pick"}, pick),
         el("td", {className:"col-number", textContent:String(row.number)}),
-        el("td", {className:"col-name"}, el("strong", {textContent:row.name || "（氏名未登録）"})),
+        el("td", {className:"col-name"}, row.status === "pending" ? el("strong", {textContent:row.name || "（氏名未登録）"}) : el("button", {type:"button",className:"link-button",textContent:row.name || "（氏名未登録）",onclick:()=>openIndividual(row)})),
         el("td", {className:"col-status"}, el("span", {className:"status-pill status-" + row.status, textContent:STATUS[row.status] || row.status})),
         el("td", {className:"col-n", textContent:week ? String(s?.n || 0) : "—"}),
         el("td", {className:"col-rate", textContent:week ? pct(s?.ok || 0, s?.n || 0) : "—"}),
@@ -665,6 +665,52 @@
   const firstAccuracy = new Map();
   window.addEventListener("mathpractice-authenticated", () => firstAccuracy.clear());
   window.addEventListener("mathpractice-access-revoked", () => firstAccuracy.clear());
+  // Only the selected student's records are queried; 500 documents per explicit action.
+  // No permanent personal history cache. Close/switch/logout invalidates in-flight responses.
+  let individualDialog=null;
+  function closeIndividual(){ if(individualDialog?.open)individualDialog.close(); individualDialog=null; }
+  window.addEventListener("mathpractice-authenticated",closeIndividual);
+  window.addEventListener("mathpractice-access-revoked",closeIndividual);
+  classSelect.addEventListener("change",closeIndividual);
+  function openIndividual(row) {
+    if(!ctx || row.classId!==classSelect.value || !roster.some(r=>r.uid===row.uid)) return;
+    closeIndividual();
+    const lib=window.MathPracticeFirstAccuracy, state=lib.individual(), current=version, classId=classSelect.value;
+    const dialog=el("dialog",{className:"editor-dialog individual-karte"});
+    individualDialog=dialog;
+    const note=el("p",{role:"status",className:"auth-note"}), out=el("div",{}),
+      next=el("button",{type:"button",className:"primary-button",textContent:"学習記録を取得"}),
+      close=el("button",{type:"button",className:"secondary-button",textContent:"閉じる"});
+    let cursor=null, complete=false, pages=0;
+    const valid=()=>individualDialog===dialog&&dialog.open&&version===current&&classSelect.value===classId;
+    close.onclick=()=>dialog.close();
+    dialog.addEventListener("close",()=>{if(individualDialog===dialog)individualDialog=null;dialog.remove();},{once:true});
+    async function load(){
+      if(!valid()||complete)return;
+      next.disabled=true;note.textContent="読み込み中…";
+      try {
+        let q=ctx.db.collection("mathPracticeAttempts").where("classId","==",classId).where("uid","==",row.uid).orderBy("createdAt").orderBy(firebase.firestore.FieldPath.documentId());
+        if(cursor)q=q.startAfter(cursor);
+        const snap=await q.limit(500).get({source:"server"});
+        if(!valid())return;
+        for(const doc of snap.docs)lib.addIndividual(state,doc.id,doc.data());
+        if(snap.size)cursor=snap.docs.at(-1);
+        complete=snap.size<500;pages++;
+        const a=lib.individualReport(state);
+        note.textContent=complete?"担当クラスの送信済み全記録を集計しました。":"取得途中です。全期間の数値は取得完了後に表示します。";
+        if(complete)out.replaceChildren(el("div",{className:"kpi-row compact"},
+          kpi("演習数",a.total+"問","全回答"),kpi("全体正答率",pct(a.correct,a.total),a.correct+" / "+a.total+"問"),
+          kpi("初回正答率",pct(a.firstCorrect,a.first),a.firstCorrect+" / "+a.first+"問"),
+          kpi("誤答克服率",pct(a.recovered,a.wrong),a.recovered+" / "+a.wrong+"問")));
+        next.hidden=complete;next.textContent="続きを取得（最大500件）";
+      } catch { if(valid())note.textContent="取得できませんでした。接続・権限・索引を確認してください。"; }
+      finally{if(valid())next.disabled=false;}
+    }
+    next.onclick=load;
+    dialog.append(el("h2",{textContent:"個人学習カルテ"}),el("p",{textContent:row.number+"番 "+(row.name||"")}),
+      el("p",{className:"auth-note",textContent:"初回正答率は同じ問題の最初の回答のみ（復習から始まる記録は除外）。克服率は初回不正解の問題のうち、後日または再挑戦で同じ問題に正解した割合。分母0は—。"}),note,out,el("div",{className:"dialog-actions"},close,next));
+    document.body.append(dialog);dialog.showModal();load();
+  }
   function firstAccuracyPanel() {
     const classId=classSelect.value, key=ctx?.user?.uid+":"+classId;
     const lib=window.MathPracticeFirstAccuracy, panel=el("section",{className:"analysis-block first-accuracy-panel"});
@@ -786,7 +832,7 @@
       });
       const body = el("tbody", {}, ...rows.map(({row, s, weak}) => {
         const open = el("button", {type:"button", className:"link-button", textContent:row.name || "（氏名未登録）"});
-        open.onclick = () => renderAnalysis(target, days, row.uid);
+        open.onclick = () => openIndividual(row);
         return el("tr", {className:s.n ? "" : "is-idle"}, el("td", {textContent:String(row.number)}), el("td", {}, open),
           el("td", {textContent:String(s.n)}), el("td", {}, s.n ? bar(s.ok / s.n, s.ok / s.n < 0.5 ? "low" : s.ok / s.n < 0.7 ? "mid" : "high") : null,
             el("span", {textContent:" " + pct(s.ok, s.n)})),
@@ -805,9 +851,9 @@
     const classHost = host("admin-classes-host"), systemHost = host("admin-system-host");
     const gate = ctx.db.collection("mpSettings").doc("access");
     const weeklyFlag = ctx.db.collection("mpSettings").doc("weeklyRelease");
-    let paused = false, weeklyOn = null;
+    let paused = false, weeklyOn = null, aggregateRanking = false;
     try { paused = (await gate.get({source:"server"})).data()?.paused === true; } catch {}
-    try { weeklyOn = (await weeklyFlag.get({source:"server"})).data()?.enabled === true; } catch {}
+    try { const flag=(await weeklyFlag.get({source:"server"})).data();weeklyOn=flag?.enabled===true;aggregateRanking=flag?.aggregateRanking===true; } catch {}
     const stop = el("button", {type:"button", className:paused ? "primary-button" : "secondary-button danger-button",
       textContent:paused ? "緊急停止を解除する" : "緊急停止（生徒・教員の利用を止める）"});
     stop.onclick = async () => {
@@ -824,8 +870,16 @@
       const next = !weeklyOn;
       if (!confirm(next ? "全授業集団で Weekly Challenge の配信・受験を有効にします。よろしいですか？" : "Weekly Challenge の配信・受験を停止します（結果は残ります）。よろしいですか？")) return;
       weekly.disabled = true;
-      try { await weeklyFlag.set({enabled:next, updatedAt:stamp(), updatedBy:actor()}); }
+      try { await weeklyFlag.set({enabled:next, ...(aggregateRanking?{aggregateRanking:true}:{}), updatedAt:stamp(), updatedBy:actor()}); }
       catch { alert("変更できませんでした。最新の Rules が適用されているか確認してください。"); }
+      renderClassAdmin();
+    };
+    const rankingToggle=el("button",{type:"button",className:"secondary-button",textContent:aggregateRanking?"新規配信の期間ランキングを停止":"新規配信の期間ランキングを有効化",disabled:weeklyOn!==true});
+    rankingToggle.onclick=async()=>{
+      if(!confirm("最新のRulesが適用済みであることを確認してください。既存配信は変更しません。新規配信の期間ランキング設定を変更しますか？"))return;
+      rankingToggle.disabled=true;
+      try{await weeklyFlag.set({enabled:weeklyOn,aggregateRanking:!aggregateRanking,updatedAt:stamp(),updatedBy:actor()});}
+      catch{alert("設定できませんでした。Rulesの適用状況を確認してください。");}
       renderClassAdmin();
     };
     const year = el("input", {type:"number", min:2020, max:2100, value:new Date().getFullYear() + (new Date().getMonth() >= 2 ? 0 : -1)});
@@ -877,7 +931,7 @@
           el("thead", {}, el("tr", {}, ...["表示名","ID","年度","申請","操作"].map(h => el("th", {textContent:h})))), el("tbody", {}, ...rows)))));
     if (systemHost) systemHost.replaceChildren(
       el("section", {className:"panel admin-block"}, el("h3", {textContent:"Weekly Challenge"}),
-        el("p", {className:"auth-note", textContent:weeklyOn === null ? "状態を取得できません（Rules 更新前の可能性があります）。" : weeklyOn ? "有効：教員が授業集団へ配信でき、生徒は1日1回受験できます。" : "停止中：教員の配信と生徒の受験はできません。"}), weekly),
+        el("p", {className:"auth-note", textContent:weeklyOn === null ? "状態を取得できません（Rules 更新前の可能性があります）。" : weeklyOn ? "有効：教員が授業集団へ配信でき、生徒は1日1回受験できます。" : "停止中：教員の配信と生徒の受験はできません。"}), weekly,rankingToggle),
       el("section", {className:"panel admin-block danger-zone"}, el("h3", {textContent:"緊急停止"}),
         el("p", {className:"auth-note", textContent:paused ? "現在、緊急停止中です。管理者以外は利用できません。" : "通常運用中です。問題の漏えいなど緊急時のみ使用します。"}), stop),
       el("section", {className:"panel admin-block"}, el("h3", {textContent:"年度更新"}),

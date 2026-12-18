@@ -107,6 +107,15 @@
       return {...row,rank:r};
     });
   }
+  // One compact event projection per random participant ID. This is written atomically with the daily claim.
+  // Daily eligibility is unchanged. Old events without this projection remain daily-only.
+  function nextAggregate(old, result, period) {
+    if(old?.period===period)throw Error("already projected");
+    const best=!old||sortKey(result.score,result.elapsedMs)>old.sortKey;
+    return {seat:result.seat,score:best?result.score:old.score,elapsedMs:best?result.elapsedMs:old.elapsedMs,
+      sortKey:best?sortKey(result.score,result.elapsedMs):old.sortKey,cumulative:(old?.cumulative||0)+result.score,
+      attempts:(old?.attempts||0)+1,period};
+  }
   // Teacher summary from the claims of one challenge period (participants, finished, average accuracy).
   function summary(claims) {
     const done=claims.filter(c=>c.finishedAt);
@@ -140,7 +149,7 @@
   }
 
   const api={DAY,day,dateKey,startOf,scope,draw,loadPool,permute,period,claimId,sortKey,clean,cleanComment,validateEvent,state,millis,
-    rank,summary,wrongItems,time,autoRefresh,wrongLimit,wrongCount,livesLeft,livesExhausted,lifeLabel,TITLE_MAX,COMMENT_MAX,COUNTS,LOCKS,ATTEMPTS};
+    rank,summary,nextAggregate,wrongItems,time,autoRefresh,wrongLimit,wrongCount,livesLeft,livesExhausted,lifeLabel,TITLE_MAX,COMMENT_MAX,COUNTS,LOCKS,ATTEMPTS};
   if(typeof module!=="undefined") module.exports=api;
   else root.MathPracticeWeekly=api;
 })(typeof window==="undefined"?globalThis:window);
