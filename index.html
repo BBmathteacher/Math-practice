@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=classroom-refresh-1218">
+  <link rel="stylesheet" href="styles.css?v=classroom-refresh-1218b">
 <style>#title-banner.title-banner{width:100%;max-width:960px;height:auto;max-height:none;aspect-ratio:auto;background:none;padding:0;border:0;overflow:hidden}#title-banner.title-banner img{display:block;width:100%;height:auto;max-height:none;object-fit:contain}#welcome-view .role-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}#welcome-view .role-card{display:block;padding:0;min-height:0;height:auto;aspect-ratio:auto;border:0;background:transparent;overflow:hidden;border-radius:14px}#welcome-view .role-art{display:block;width:100%;height:auto}#welcome-view .role-card:focus-visible{outline:3px solid #245cc2;outline-offset:4px}@media(max-width:640px){#welcome-view .role-grid{grid-template-columns:1fr}}</style><style>body:has(#welcome-view:not(.hidden)) .app-shell{width:100%;max-width:1600px;padding-inline:clamp(12px,2vw,28px);box-sizing:border-box}body:has(#welcome-view:not(.hidden)) #title-banner.title-banner,body:has(#welcome-view:not(.hidden)) #welcome-view,body:has(#welcome-view:not(.hidden)) #welcome-view .role-grid{width:100%;max-width:none;margin-inline:auto}body:has(#welcome-view:not(.hidden)) main{max-width:none;width:100%}#welcome-view .role-grid{align-items:stretch}#welcome-view .role-art{height:100%;object-fit:contain}</style><style>#title-banner.title-banner,.trial-page .trial-banner{display:block;width:100%;max-width:none;height:auto;max-height:none;aspect-ratio:auto;margin:8px auto 16px;padding:0;background:none;border:0}.trial-page .app-shell,body .app-shell{width:100%;max-width:1600px;box-sizing:border-box;padding-inline:clamp(12px,2vw,28px)}#title-banner.title-banner img,.trial-page .trial-banner img{display:block;width:100%;height:auto;max-height:none;object-fit:contain}</style><style>
 .admin-settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:16px 0;align-items:start}
 .admin-setting-card{background:#fff;border:1px solid #dce5ef;border-radius:14px;overflow:hidden;min-width:0}
@@ -38,28 +38,20 @@
 #student-view .streak-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;padding:10px 12px;background:white;border:1px solid #dce5ef;border-radius:14px;margin:0 0 18px}
 #student-view .streak-day{display:flex;align-items:center;justify-content:center;min-height:36px;background:#edf2f8;border-radius:8px;color:#405873;font-size:14px;font-weight:700}
 #student-view .streak-day.done{background:#d9f5e8;color:#126b49}
-#student-view .student-modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-#student-view .student-mode{padding:16px 18px;min-height:0;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
-#student-view .student-mode h3,#student-view .student-display-label{font-size:18px;line-height:1.4;margin:0}
-#student-view .student-mode p{font-size:14px;margin:0 0 4px;line-height:1.5}
-#student-view .student-mode button{margin-top:auto}
+
 #student-view .student-mode-label{display:none}
 #student-view .section-heading{margin:20px 0 10px}
-@media(max-width:600px){#student-view .stats-grid{gap:6px}#student-view .stat-card{padding:10px 7px}#student-view .stat-card strong{font-size:22px}#student-view .stat-card span,#student-view .stat-card small{font-size:11px}#student-view .streak-week{gap:4px;padding:7px}#student-view .streak-day{font-size:12px;min-height:32px}#student-view .student-modes{gap:8px}#student-view .student-mode{padding:12px 10px}#student-view .student-mode h3,#student-view .student-display-label{font-size:15px}#student-view .student-mode p{font-size:12px}#student-view .student-mode button{width:100%;font-size:12px;padding:8px 5px}}
+@media(max-width:600px){#student-view .stats-grid{gap:6px}#student-view .stat-card{padding:10px 7px}#student-view .stat-card strong{font-size:22px}#student-view .stat-card span,#student-view .stat-card small{font-size:11px}#student-view .streak-week{gap:4px;padding:7px}#student-view .streak-day{font-size:12px;min-height:32px}}
 </style><style>
 #student-view{width:100%;max-width:1100px!important;box-sizing:border-box;padding-inline:clamp(10px,2vw,24px);font-family:"Noto Sans JP","Yu Gothic UI",Meiryo,system-ui,sans-serif}
-#student-view .student-modes>.student-mode{grid-column:auto!important;min-height:0!important;padding:14px 16px!important;gap:6px!important}
-#student-view .student-mode button{width:auto;min-height:36px;padding:8px 16px}
-#student-view .student-mode .material-tag{font-size:11px;padding:3px 7px}
-#student-view .student-mode h3,#student-view .student-display-label{font-size:17px;font-weight:700}
-#student-view .student-mode p{font-size:13px}
+
 #student-view #student-materials,#student-view #material-count{display:none!important}
 #student-view #student-free-settings[hidden]{display:none!important}
 #student-view #student-free-settings{margin:12px 0;padding:18px!important}
 #student-view #student-free-settings select,#student-view #student-free-settings input[type=number]{font:inherit;border:1px solid #c9d6e8;border-radius:8px;padding:8px;background:white;color:#142e50}
 #student-view #student-free-settings [data-f=units]{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px!important}
 #student-view #student-free-settings [data-f=units] label{font-size:14px;padding:7px;background:#f1f5fa;border-radius:7px}
-@media(max-width:600px){#student-view .student-modes>.student-mode{padding:10px!important}#student-view .student-mode h3,#student-view .student-display-label{font-size:14px}#student-view .student-mode button{width:100%;padding:7px 4px}#student-view #student-free-settings [data-f=units]{grid-template-columns:1fr}}
+@media(max-width:600px){#student-view #student-free-settings [data-f=units]{grid-template-columns:1fr}}
 </style></head>
 <body>
   <div class="app-shell">
@@ -97,16 +89,16 @@
         </div>
         <div class="student-overview">
           <section class="panel student-trend-panel"><div class="mini-head"><h3>直近14日の演習</h3><small id="student-trend-note"></small></div><div id="student-trend" class="trend student-trend" role="img" aria-label="直近14日の演習数"></div><div id="streak-week" class="streak-week" aria-label="直近7日間の取り組み"></div></section>
-          <section class="panel student-tasks-panel"><div class="mini-head"><h3>配信中の課題</h3></div><div id="student-tasks" class="task-list"><p class="auth-note">確認中…</p></div></section>
+          <section class="panel student-tasks-panel"><div class="mini-head"><h3>配信中の課題</h3><button id="student-tasks-refresh" type="button" class="secondary-button compact">更新</button></div><div id="student-tasks" class="task-list"><p class="auth-note">確認中…</p></div></section>
         </div>
 <div class="section-heading"><h2>演習メニュー</h2></div>
 <div class="material-grid student-modes">
-<article class="material-card student-mode" data-mode="free"><span class="material-tag">自由に学習</span><span class="student-mode-label">01 / PRACTICE</span><h3>フリー演習</h3><p>好きな単元を選んで演習</p><button class="primary-button" onclick="document.getElementById('student-materials').scrollIntoView({block:'start'})">教材を選ぶ</button></article>
-<article class="material-card student-mode" data-mode="weak"><span class="material-tag">準備中</span><span class="student-mode-label">02 / REVIEW</span><h3 class="student-original-label">今日の苦手克服</h3><strong class="student-display-label">苦手克服</strong><p>間違えた問題を復習</p><button class="secondary-button" disabled>準備中</button></article>
-<article class="material-card student-mode" data-mode="timed"><span class="material-tag">準備中</span><span class="student-mode-label">03 / CHALLENGE</span><h3>10分チャレンジ</h3><p>短時間で集中演習</p><button class="secondary-button" disabled>準備中</button></article>
-<article class="material-card student-mode" data-mode="daily"><span class="material-tag">準備中</span><span class="student-mode-label">04 / DAILY</span><h3 class="student-original-label">授業前5分チャレンジ</h3><strong class="student-display-label">5min Review</strong><p>授業前の復習</p><button class="secondary-button" disabled>準備中</button></article>
-<article class="material-card student-mode" data-mode="weekly"><span class="material-tag">準備中</span><span class="student-mode-label">05 / WEEKLY</span><h3>ウィークリーチャレンジ</h3><p>毎日の挑戦・ランキング</p><button class="secondary-button" disabled>準備中</button></article>
-</div><details class="student-extra"><summary>その他の学習・復習</summary><div class="material-grid student-modes"><article class="material-card student-mode" data-mode="spaced"><span class="material-tag">準備中</span><span class="student-mode-label">REVIEW</span><h3>間隔反復トレーニング</h3><p>忘れる前に復習</p><button class="secondary-button" disabled>準備中</button></article><article class="material-card student-mode" data-mode="retry"><span class="material-tag">準備中</span><span class="student-mode-label">RETRY</span><h3>今日の解き直し</h3><p>今日の誤答を確認</p><button class="secondary-button" disabled>準備中</button></article><article class="material-card student-mode" data-mode="test"><span class="material-tag">準備中</span><span class="student-mode-label">TEST</span><h3>単元確認テスト</h3><p>理解度を確認</p><button class="secondary-button" disabled>準備中</button></article><article class="material-card student-mode" data-mode="search"><span class="material-tag">準備中</span><span class="student-mode-label">SEARCH</span><h3>写真から問題検索</h3><p>写真から問題を探す</p><button class="secondary-button" disabled>準備中</button></article><article class="material-card student-mode" data-mode="record"><span class="material-tag">準備中</span><span class="student-mode-label">RECORD</span><h3>学習カルテ</h3><p>学習の記録</p><button class="secondary-button" disabled>準備中</button></article></div></details><div hidden><span id="material-count">公開教材 0件</span></div>
+<article class="material-card student-mode" data-mode="free"><span class="mode-icon" aria-hidden="true">✎</span><span class="material-tag">自由に学習</span><span class="student-mode-label">01 / PRACTICE</span><h3>フリー演習</h3><p>好きな単元を選んで演習</p><button class="primary-button" onclick="document.getElementById('student-materials').scrollIntoView({block:'start'})">教材を選ぶ</button></article>
+<article class="material-card student-mode" data-mode="weak"><span class="mode-icon" aria-hidden="true">↻</span><span class="material-tag">準備中</span><span class="student-mode-label">02 / REVIEW</span><h3 class="student-original-label">今日の苦手克服</h3><strong class="student-display-label">苦手克服</strong><p>間違えた問題を復習</p><button class="secondary-button" disabled>準備中</button></article>
+<article class="material-card student-mode" data-mode="timed"><span class="mode-icon" aria-hidden="true">⏱</span><span class="material-tag">準備中</span><span class="student-mode-label">03 / CHALLENGE</span><h3>10分チャレンジ</h3><p>短時間で集中演習</p><button class="secondary-button" disabled>準備中</button></article>
+<article class="material-card student-mode" data-mode="daily"><span class="mode-icon" aria-hidden="true">✓</span><span class="material-tag">準備中</span><span class="student-mode-label">04 / DAILY</span><h3 class="student-original-label">授業前5分チャレンジ</h3><strong class="student-display-label">5min Review</strong><p>授業前の復習</p><button class="secondary-button" disabled>準備中</button></article>
+<article class="material-card student-mode" data-mode="weekly"><span class="mode-icon" aria-hidden="true">★</span><span class="material-tag">準備中</span><span class="student-mode-label">05 / WEEKLY</span><h3>ウィークリーチャレンジ</h3><p>毎日の挑戦・ランキング</p><button class="secondary-button" disabled>準備中</button></article>
+</div><details class="student-extra"><summary>その他の学習・復習</summary><div class="material-grid student-modes"><article class="material-card student-mode" data-mode="spaced"><span class="mode-icon" aria-hidden="true">↗</span><span class="material-tag">準備中</span><span class="student-mode-label">REVIEW</span><h3>間隔反復トレーニング</h3><p>忘れる前に復習</p><button class="secondary-button" disabled>準備中</button></article><article class="material-card student-mode" data-mode="retry"><span class="mode-icon" aria-hidden="true">↺</span><span class="material-tag">準備中</span><span class="student-mode-label">RETRY</span><h3>今日の解き直し</h3><p>今日の誤答を確認</p><button class="secondary-button" disabled>準備中</button></article><article class="material-card student-mode" data-mode="test"><span class="mode-icon" aria-hidden="true">✓</span><span class="material-tag">準備中</span><span class="student-mode-label">TEST</span><h3>単元確認テスト</h3><p>理解度を確認</p><button class="secondary-button" disabled>準備中</button></article><article class="material-card student-mode" data-mode="search"><span class="mode-icon" aria-hidden="true">⌕</span><span class="material-tag">準備中</span><span class="student-mode-label">SEARCH</span><h3>写真から問題検索</h3><p>写真から問題を探す</p><button class="secondary-button" disabled>準備中</button></article><article class="material-card student-mode" data-mode="record"><span class="mode-icon" aria-hidden="true">▤</span><span class="material-tag">準備中</span><span class="student-mode-label">RECORD</span><h3>学習カルテ</h3><p>学習の記録</p><button class="secondary-button" disabled>準備中</button></article></div></details><div hidden><span id="material-count">公開教材 0件</span></div>
         <button type="button" id="retry-catalog" class="secondary-button" hidden>教材目録を再取得</button>
         <div id="student-materials" class="material-grid"></div>
         <div class="section-heading history-heading"><div><h2>学習履歴</h2></div></div>
@@ -277,10 +269,10 @@
 <script src="weekly-challenge.js?v=weekly-life-1217"></script>
 <script src="staff-inventory.js?v=1"></script>
 <script src="practice-retry.js?v=1"></script>
-<script src="app.js?v=classroom-refresh-1218"></script>
-<script src="dashboard.js?v=classroom-refresh-1218"></script>
+<script src="app.js?v=classroom-refresh-1218b"></script>
+<script src="dashboard.js?v=classroom-refresh-1218b"></script>
 <script src="review-studio-core.js?v=3"></script>
 <script src="review-match.js?v=1"></script>
-<script src="review-studio.js?v=classroom-refresh-1218"></script>
+<script src="review-studio.js?v=classroom-refresh-1218b"></script>
 </body>
 </html>

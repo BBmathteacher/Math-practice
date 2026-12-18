@@ -45,8 +45,8 @@ async function main() {
   let app;
   try {
     const existing=fs.existsSync(statePath);
-    const cp=existing?JSON.parse(statePath.endsWith(".gz")?zlib.gunzipSync(fs.readFileSync(statePath)).toString("utf8"):fs.readFileSync(statePath,"utf8")):{secret:crypto.randomBytes(32).toString("hex"),state:core.make(classId)};
-    if(cp.state?.classId!==classId||cp.state?.version!==1||!cp.secret)throw Error("Checkpoint/class mismatch");
+    const cp=existing?JSON.parse(statePath.endsWith(".gz")?zlib.gunzipSync(fs.readFileSync(statePath)).toString("utf8"):fs.readFileSync(statePath,"utf8")):{project:a.project,secret:crypto.randomBytes(32).toString("hex"),state:core.make(classId)};
+    if(cp.project!==a.project||cp.state?.classId!==classId||cp.state?.version!==1||!cp.secret)throw Error("Checkpoint/class mismatch");
     const conn=connect(a.project);app=conn.app;
     const {Timestamp}=require("firebase-admin/firestore");
     const stats=await collect(conn.db,Timestamp,cp.state,uid=>crypto.createHmac("sha256",cp.secret).update(uid).digest("hex"),max);

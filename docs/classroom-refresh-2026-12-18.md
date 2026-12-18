@@ -2,7 +2,7 @@
 
 ## Student / teacher workflow
 - Student menu colors are keyed by mode rather than card position; the teacher-delivered review stays distinct.
-- The task panel has interactive buttons for Weekly, legacy daily exercise and teacher 5min Review. A Weekly task opens the matching challenge and highlights it, but still requires the existing start/resume action. No change to claims, grading, timers or access policy.
+- The task panel has interactive buttons for Weekly, legacy daily exercise and teacher 5min Review. A Weekly task opens the matching challenge and highlights it, but still requires the existing start/resume action. The manual update button refreshes newly delivered tasks without continuous background polling. No change to claims, grading, timers or access policy.
 - Finishing a free practice set displays a result, each wrong question's model answer and a retry action. A wrong question is paired with a published same-material variant sharing originalId. Prefer questions not seen in the set, then other valid family members. If none exists, only the exact question is included and the shortfall is shown. Retry is recorded as freeRetry via the same queue; returning via the existing back link still leaves practice.
 - Roster rows use true table rows, including a horizontal scroll on narrow devices. No name/seat or account writes were changed.
 
@@ -21,7 +21,7 @@ node scripts/collect-first-accuracy.cjs --project pc-challenge-7245a \
   --class CLASS_ID --state "$HOME/mp-private-stats/class.state.json.gz" \
   --out "$HOME/mp-private-stats/class.first-accuracy.json" --max-docs 2000
 ```
-Repeat until complete=true; future runs read from the overlapping server-created timestamp and are idempotent. A budget-limited scan resumes by exact timestamp plus document ID. A report with complete=false is incomplete and must not be used for test design. The default cap is 2,000 documents/run, up to 10,000 explicitly, plus one billed read for an empty query at a page boundary; actual reads depend on class records and the overlap. Five answers per v2 document remain unchanged. No retention/deletion policy changes. Before unattended operations, confirm indexes, actual reads, appropriate storage, backup, and approved service identity. Do not enable a production job automatically until these checks pass.
+Repeat until complete=true; future runs read from the overlapping server-created timestamp and are idempotent. A budget-limited scan resumes by exact timestamp plus document ID. A report with complete=false is incomplete and must not be used for test design. The default cap is 2,000 documents/run, up to 10,000 explicitly, plus an empty-query read at a page boundary. This is a document-read cap, not a billing estimate; index-entry reads and the actual overlap also matter. Five answers per v2 document remain unchanged. No retention/deletion policy changes. Before unattended operations, confirm indexes, actual reads, appropriate storage, backup, and approved service identity. Do not enable a production job automatically until these checks pass.
 
 ## Verification
 - Offline unit tests cover pairing, no-variant and two-member cases, repeated attempts, late records, tie resolution, class separation and bounded pagination.

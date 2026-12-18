@@ -130,6 +130,11 @@
     if (tag) tag.textContent = weekly?.state || "配信確認中";
   }
   window.addEventListener("mathpractice-weekly-status", renderTasks);
+  $("student-tasks-refresh")?.addEventListener("click", async event => {
+    const button=event.currentTarget; button.disabled=true;button.textContent="確認中…";
+    try {await Promise.allSettled([window.MathPracticeWeeklyStatus?.refresh(true),window.MathPracticeReviewStudio?.refreshStudentTasks?.()]);}
+    finally {button.disabled=false;button.textContent="更新";renderTasks();}
+  });
 
   window.MathPracticeDashboard = {open, close, refreshAnalysis, renderStudentHome, refreshTasks:renderTasks};
 })();

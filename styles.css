@@ -652,6 +652,8 @@ footer{font-size:12px;color:#8090a6;text-align:center;padding:18px 0}
 #student-view [data-mode="daily"]{--mode:#7854b3;--tint:#f1ecfc;--deep:#5e3f94}
 #student-view [data-mode="weekly"]{--mode:#5645b9;--tint:#efedff;--deep:#40309c}
 #student-view > .student-modes .student-mode:not(#student-review-card),#student-view .student-extra .student-mode{border-top-color:var(--mode)}
+#student-view .student-mode .mode-icon{position:absolute;top:15px;right:16px;width:38px;height:38px;display:grid;place-items:center;font-size:22px;font-weight:800;background:var(--mode);color:#fff;border-radius:12px;box-shadow:0 4px 10px color-mix(in srgb,var(--mode),transparent 70%)}
+#student-view .student-mode:not(#student-review-card) .material-tag{max-width:calc(100% - 47px)}
 #student-view .student-mode .material-tag {background:var(--tint);color:var(--deep);border:1px solid currentColor;font-size:12px;max-width:100%;overflow-wrap:anywhere}
 #student-view .student-mode h3,#student-view .student-mode .student-display-label{font-size:clamp(18px,2vw,23px);font-weight:800;color:#173452;margin:2px 0;line-height:1.42;overflow-wrap:anywhere}
 #student-view .student-mode p{font-size:14px;color:#53667e;line-height:1.55;margin:0 0 8px}
@@ -716,3 +718,5 @@ footer{font-size:12px;color:#8090a6;text-align:center;padding:18px 0}
 .free-result-actions button{min-height:44px;font-weight:800}
 @media(max-width:620px){#student-view > .student-modes{grid-template-columns:1fr;gap:12px}#student-view .student-mode{min-height:155px;padding:15px!important}#student-view .student-mode h3,#student-view .student-mode .student-display-label{font-size:19px}#student-view .student-extra .student-modes{grid-template-columns:1fr} .learning-progress-metrics{gap:6px}.learning-progress-metrics>div{padding:9px}.learning-progress-metrics strong{font-size:22px}.free-result-actions button{flex:1 1 180px}}
 @media(prefers-reduced-motion:reduce){#student-view .student-mode button{transition:none!important}}
+#student-view #student-tasks-refresh{background:#e9f1fc;border:1px solid #c5d6ee;color:#234d7e;font-size:12px;font-weight:800;padding:6px 10px;min-height:34px}
+#student-view #student-tasks-refresh:disabled{opacity:.6}

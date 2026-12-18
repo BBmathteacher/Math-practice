@@ -1107,5 +1107,5 @@
     dashboard.renderStudentHome = function () { base.apply(this, arguments); if (session?.viewRole === "student") renderStudent(); };
   }
 
-  window.MathPracticeReviewStudio = {openTeacher, renderStudent, previewItems, _state:{T, S}};
+  window.MathPracticeReviewStudio = {openTeacher, renderStudent, previewItems, refreshStudentTasks:async()=>{if(session?.viewRole!=="student"||session.preview)return;S.state=null;await renderStudent();}, _state:{T, S}};
 })();

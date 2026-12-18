@@ -1989,7 +1989,7 @@
     if(!force&&weeklyStateKey===key&&weeklyState) return weeklyState;
     weeklyStateKey=key;weeklyState={state:"確認中",list:[]};
     try {
-      const challenges=(await weeklyChallenges(classId)).filter(c=>!c.endedAt&&c.from<=Date.now());
+      const challenges=(await weeklyChallenges(classId,{fresh:Boolean(force)})).filter(c=>!c.endedAt&&c.from<=Date.now());
       const claims=await Promise.all(challenges.map(c=>claimRefOf(c,uid,day).get().then(s=>s.data()||null)));
       if(current!==session)return null;
       return weeklyStatusFrom(challenges,claims);

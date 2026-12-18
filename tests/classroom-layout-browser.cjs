@@ -30,6 +30,8 @@ const root=path.resolve(__dirname,"..");
    assert.equal(await page.evaluate(()=>window.clicked),"legacy");
    const card=page.locator("#student-view [data-mode=weekly] button");
    assert.ok(await card.evaluate(b=>getComputedStyle(b).backgroundImage.includes("gradient")&&b.getBoundingClientRect().height>=44));
+   assert.ok(await page.locator("#student-review-card").evaluate(el=>Math.abs(el.getBoundingClientRect().width-el.parentElement.getBoundingClientRect().width)<2));
+   if(width===390)assert.equal(await page.locator("#student-view > .student-modes").evaluate(el=>getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/).length),1);
    assert.ok(await page.evaluate(()=>document.querySelector("#student-view").scrollWidth<=document.querySelector("#student-view").clientWidth+1));
    if(process.env.SHOT_DIR)await page.screenshot({path:path.join(process.env.SHOT_DIR,"student-"+width+".png"),fullPage:true});
    await page.evaluate(()=>{
