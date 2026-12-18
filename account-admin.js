@@ -660,6 +660,59 @@
     outer.append(el("span", {className:"bar-fill", style:"width:" + Math.round(Math.max(0, Math.min(1, rate)) * 100) + "%"}));
     return outer;
   }
+  // First-answer analysis is opt-in and paged so teaching activity never triggers an unbounded history read.
+  // Only aggregated counts may be exported. The long-term private checkpoint is maintained by the operator CLI.
+  const firstAccuracy = new Map();
+  window.addEventListener("mathpractice-authenticated", () => firstAccuracy.clear());
+  window.addEventListener("mathpractice-access-revoked", () => firstAccuracy.clear());
+  function firstAccuracyPanel() {
+    const classId=classSelect.value, key=ctx?.user?.uid+":"+classId;
+    const lib=window.MathPracticeFirstAccuracy, panel=el("section",{className:"analysis-block first-accuracy-panel"});
+    if (!classId || !lib) return panel;
+    const holder=firstAccuracy.get(key)||{state:lib.make(classId),loading:false};
+    firstAccuracy.set(key,holder);
+    const note=el("p",{className:"auth-note",role:"status"});
+    const load=el("button",{type:"button",className:"primary-button compact",textContent:"初回正答率を取得"});
+    const download=el("button",{type:"button",className:"secondary-button compact",textContent:"集計JSONを保存",disabled:true});
+    const out=el("div",{});
+    const draw=()=>{
+      const a=lib.report(holder.state);
+      load.disabled=holder.loading;download.disabled=holder.loading||!a.complete||!a.n;
+      load.textContent=a.complete?"新しい記録を確認":a.throughCommitMillis?"続きを取得（最大500件）":"初回正答率を取得（最大500件）";
+      note.textContent=holder.loading?"取得中…":a.complete?"送信済みの全期間を集計済み。再挑戦から始まった記録は除外。":"未完了：全期間の初回正答率は取得完了後に表示します。";
+      out.replaceChildren();
+      if(!a.complete) return;
+      out.append(el("div",{className:"kpi-row compact"},kpi("初回回答数",a.n+"問","生徒×問題ごとに1回"),kpi("初回正答率",pct(a.correct,a.n),"再挑戦は加算しない")));
+      const units=a.units.slice().sort((x,y)=>x.correct/x.n-y.correct/y.n||y.n-x.n).slice(0,15);
+      if(units.length)out.append(el("div",{className:"unit-list"},...units.map(u=>el("div",{className:"unit-row"},el("span",{className:"unit-name",textContent:[u.subject,u.subunit].filter(Boolean).join("｜")}),bar(u.correct/u.n),el("span",{textContent:pct(u.correct,u.n)+"（"+u.n+"問）"})))));
+    };
+    load.onclick=async()=>{
+      if(holder.loading)return;
+      const current=version;holder.loading=true;draw();
+      try{
+        const db=ctx.db, T=firebase.firestore.Timestamp, state=holder.state;
+        let q=db.collection("mathPracticeAttempts").where("classId","==",classId).orderBy("createdAt").orderBy(firebase.firestore.FieldPath.documentId());
+        q=holder.resume?q.startAfter(holder.resume[0],holder.resume[1]):q.where("createdAt",">=",T.fromMillis(Math.max(0,state.cursor-300000)));
+        const snap=await q.limit(500).get({source:"server"});
+        if(current!==version||firstAccuracy.get(key)!==holder)return;
+        for(const doc of snap.docs)lib.add(state,doc.id,doc.data());
+        state.complete=snap.size<500;
+        holder.resume=state.complete?null:[snap.docs.at(-1).data().createdAt,snap.docs.at(-1).id];
+      }catch {note.textContent="取得できませんでした。接続・索引・権限を確認してください。";load.disabled=false;holder.loading=false;return;}
+      finally {holder.loading=false;}
+      if(current===version)draw();
+    };
+    download.onclick=()=>{
+      if(!holder.state.complete)return;
+      const file=new Blob([JSON.stringify(lib.report(holder.state))],{type:"application/json"});
+      const url=URL.createObjectURL(file),a=el("a",{href:url,download:"first-accuracy-"+today()+".json"});
+      a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    };
+    panel.append(el("h4",{textContent:"集団別・初回正答率（定期テスト作成用）"}),
+      el("p",{className:"auth-note",textContent:"同じ生徒の同じ問題は最初の記録1回だけ。問題・単元・月別の件数と正答数をJSONに保存します。未送信分は次回取得時に反映。"}),
+      el("div",{className:"account-controls"},load,download),note,out);
+    draw();return panel;
+  }
   function renderAnalysis(target, days, onlyUid) {
     if (!target) return;
     const t = today(), from = shiftDay(t, -(days - 1));
@@ -677,6 +730,7 @@
     };
     head.append(el("strong", {textContent:className(classSelect.value) + " の学習状況"}), pick, load);
     const parts = [head, note];
+    if (!onlyUid && classSelect.value) parts.push(firstAccuracyPanel());
     if (!classSelect.value) { target.replaceChildren(el("p", {className:"empty-state", textContent:"授業集団を選択してください。"})); return; }
     if (!covered || recordsState !== "ready") {
       note.textContent = recordsState === "loading" ? "読み込み中…" : "この期間の記録はまだこの端末にありません。「この期間を読み込む」を押すと、送信済みの学習記録を取得します（2回目以降は新しい記録だけを取得）。";

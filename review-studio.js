@@ -973,10 +973,12 @@
       card.querySelector("p").textContent = "教員は「5min Review」の教材作成画面から生徒画面を確認できます。";
       return;
     }
+    const current = session;
     let s;
     try { s = await studentState(); }
     catch { tag.textContent = "読み込めません"; button.disabled = false; button.textContent = "再読み込み"; button.onclick = () => { S.state = null; renderStudent(); }; return; }
-    if (s.none || (!s.open && !s.submitted && !s.delivery)) { tag.textContent = "配信なし"; button.disabled = true; button.textContent = "配信なし"; return; }
+    if (current !== session) return;
+    if (s.none || (!s.open && !s.submitted && !s.delivery)) { $("student-tasks")?.querySelector(".rv-task")?.remove(); window.MathPracticeDashboard?.refreshTasks?.(); tag.textContent = "配信なし"; button.disabled = true; button.textContent = "配信なし"; return; }
     const d = s.delivery;
     card.querySelector("p").textContent = d.title + "（" + d.n + "問・" + d.minutes + "分）";
     if (s.submitted) { tag.textContent = "提出済み"; button.disabled = false; button.textContent = "結果を見る"; button.onclick = () => openResult(d); }
@@ -986,10 +988,12 @@
   }
   function renderTask(s) {
     const host = $("student-tasks");
-    if (!host || !s?.delivery || !s.open) return;
+    if (!host) return;
     host.querySelector(".rv-task")?.remove();
-    const row = el("div", {className:"task rv-task" + (s.submitted ? " is-done" : "")}, el("span", {className:"task-kind", textContent:"先生の5min"}),
-      el("strong", {textContent:s.delivery.title}), el("small", {textContent:s.submitted ? "提出済み" : s.delivery.n + "問・" + s.delivery.minutes + "分・" + fmt(s.delivery.until) + "まで"}));
+    if (!s?.delivery || !s.open) {window.MathPracticeDashboard?.refreshTasks?.();return;}
+    const row = el("button", {type:"button", className:"task task-action rv-task" + (s.submitted ? " is-done" : "")}, el("span", {className:"task-kind", textContent:"先生の5min"}),
+      el("strong", {textContent:s.delivery.title}), el("small", {textContent:s.submitted ? "提出済み" : s.delivery.n + "問・" + s.delivery.minutes + "分・" + fmt(s.delivery.until) + "まで"}), el("span", {className:"task-cta", textContent:s.submitted ? "結果を見る →" : "取り組む →"}));
+    row.onclick = () => s.submitted ? openResult(s.delivery) : startAttempt(s.delivery);
     host.querySelector(".auth-note")?.remove();
     host.prepend(row);
   }

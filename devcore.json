@@ -7,6 +7,8 @@
   "publicUrl": "https://bbmathteacher.github.io/Math-practice/",
   "updatedAt": "2026-12-18",
   "features": [
+    {"id":"classroom-refresh-1218","title":"生徒ホーム・名簿・配信課題導線とフリー演習終了時の誤答＋類題再挑戦","implemented":true,"verified":false,"released":false,"evidence":"ローカル再挑戦単体合格。ブラウザ/エミュレータCI待ち。"},
+    {"id":"cohort-first-accuracy","title":"集団別初回正答率・集計JSON・差分収集CLI","implemented":true,"verified":false,"released":false,"evidence":"合成単体6/6（再挑戦を含む）。本番定期収集未設定、元記録維持。"},
     {"id":"private-bank-preflight","title":"非公開登録前のオフライン検査・文書件数予算","implemented":true,"verified":true,"released":false,"evidence":"合成1,368問を含むローカル12/12（tests/private-bank-preflight.test.cjs）。エミュレータ予算試験はCI待ち。本番操作なし。"},
     {"id":"staff-chapter-registration-count","title":"教材管理：章別の登録数と配信数を分離","implemented":true,"verified":true,"released":true,"evidence":"単体5/5・全CI3/3（49992861397）・Pages 49993619500成功（82e7568）。本番管理画面でベクトル登録1,368問・公開設定0・配信0を確認。Rules・データ変更なし。"},
     {"id":"auth-roles","title":"生徒・教員・管理者の入口分離と役割確認","implemented":true,"verified":false,"released":true,"evidence":"2026-12-08〜09 のコミット群。自動テスト・検証記録なし（本番）。GitHub Pages「pages build and deployment」成功（run 48220984335, 2026-12-09, ed47ba7）"},

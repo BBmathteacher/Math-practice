@@ -44,7 +44,8 @@
   });
   const dateLine = $("dash-date");
   if (dateLine) dateLine.textContent = new Date().toLocaleDateString("ja-JP", {timeZone:"Asia/Tokyo", year:"numeric", month:"long", day:"numeric", weekday:"short"});
-  window.addEventListener("mathpractice-authenticated", close);
+  window.addEventListener("mathpractice-authenticated", () => {close(); $("student-tasks")?.replaceChildren();});
+  window.addEventListener("mathpractice-access-revoked", () => $("student-tasks")?.replaceChildren());
 
   // ---- Administrator home tiles ------------------------------------------------------------------
   document.querySelectorAll("[data-go]").forEach(tile => tile.addEventListener("click", () => {
@@ -97,30 +98,38 @@
     if (!host || !app) return;
     const items = [];
     for (const task of app.dailyOptions()) {
-      items.push(el("div", {className:"task" + (task.done ? " is-done" : "")},
-        el("span", {className:"task-kind", textContent:"5min Review"}),
+      const row = el("button", {type:"button", className:"task task-action" + (task.done ? " is-done" : ""), disabled:task.done},
+        el("span", {className:"task-kind", textContent:"5分演習"}),
         el("strong", {textContent:task.title}),
-        el("small", {textContent:task.done ? "今日は完了" : task.count + "問・5分"})));
+        el("small", {textContent:task.done ? "今日は完了" : task.count + "問・5分"}),
+        el("span", {className:"task-cta", textContent:task.done ? "完了" : "取り組む →"}));
+      row.onclick = () => app.openDaily(task.id);
+      items.push(row);
     }
-    const weekly = window.MathPracticeWeeklyStatus?.get();
-    if (!weekly) window.MathPracticeWeeklyStatus?.refresh();
+    let weekly = window.MathPracticeWeeklyStatus?.get();
+    if (!weekly) {window.MathPracticeWeeklyStatus?.refresh();weekly=window.MathPracticeWeeklyStatus?.get();}
     // One entry per running challenge of the class (several can run at once).
     for (const w of weekly?.list || []) {
       const detail = w.state === "受験済み" ? w.score + "/" + w.n + "問正解"
         : w.state === "未受験" ? w.n + "問・" + w.min + "分・" + (w.attempts === "once" ? "期間中1回" : "今日1回")
         : w.state === "受験中" ? "この端末で再開できます" : "";
-      items.push(el("div", {className:"task" + (w.state === "受験済み" ? " is-done" : "")},
-        el("span", {className:"task-kind weekly", textContent:"Weekly"}),
+      const row = el("button", {type:"button", className:"task task-action" + (w.state === "受験済み" ? " is-done" : "")},
+        el("span", {className:"task-kind weekly", textContent:"Weekly Challenge"}),
         el("strong", {textContent:(w.title || "Weekly Challenge") + "　" + w.state}),
-        el("small", {textContent:detail})));
+        el("small", {textContent:detail}), el("span", {className:"task-cta", textContent:w.state==="受験済み"?"結果を見る →":w.state==="受験中"?"再開する →":"参加する →"}));
+      row.onclick = () => window.MathPracticeWeeklyStatus?.open(w.id);
+      items.push(row);
     }
-    host.replaceChildren(...(items.length ? items : [el("p", {className:"auth-note", textContent:"現在配信中の課題はありません。フリー演習で学習を進めましょう。"})]));
+    const review = host.querySelector(".rv-task");
+    if (review) items.unshift(review);
+    const emptyText = !weekly || weekly.state==="確認中" ? "配信状況を確認中…" : ["未確認","準備中"].includes(weekly.state) ? "Weeklyの配信状況を確認できません。チャレンジ一覧をご確認ください。" : "現在配信中の課題はありません。";
+    host.replaceChildren(...(items.length ? items : [el("p", {className:"auth-note", textContent:emptyText})]));
     // The Weekly card on the menu shows the same state.
     const card = [...document.querySelectorAll("#student-view .student-mode")].find(c => c.querySelector("h3")?.textContent === "ウィークリーチャレンジ");
     const tag = card?.querySelector(".material-tag");
-    if (tag && weekly?.state && weekly.state !== "確認中") tag.textContent = weekly.state;
+    if (tag) tag.textContent = weekly?.state || "配信確認中";
   }
   window.addEventListener("mathpractice-weekly-status", renderTasks);
 
-  window.MathPracticeDashboard = {open, close, refreshAnalysis, renderStudentHome};
+  window.MathPracticeDashboard = {open, close, refreshAnalysis, renderStudentHome, refreshTasks:renderTasks};
 })();
