@@ -41,7 +41,36 @@
       definition:"first-recorded-answer-per-student-material-question; review-only-first-excluded",n,correct:ok,excluded,
       questions:rows(questions),units:rows(units),months:rows(months)};
   }
-  const api={make,add,report};
+  // Individual statistics use recorded answer IDs for idempotency and chronological order, including offline arrivals.
+  // Versions are separate when supplied; legacy records contain no version and cannot distinguish reused IDs.
+  function individual() { return {answers:new Map()}; }
+  function addIndividual(state, documentId, data) {
+    const list=data.v===2&&Array.isArray(data.answers)?data.answers:[{...data,id:documentId}];
+    const created=data.createdAt?.toMillis?.()??Number(data.createdAt||0);
+    for(const a of list) {
+      if(!a.id || !a.materialId || !a.questionId || typeof a.correct!=="boolean") continue;
+      const at=Number.isFinite(a.answeredAt)?a.answeredAt:created;
+      if(!Number.isFinite(at)) continue;
+      const id=String(a.id);
+      state.answers.set(id,{id,at,key:key(a.materialId,a.questionId,a.questionVersion??a.contentVersion??""),correct:a.correct,review:reviewModes.has(a.practiceMode)});
+    }
+  }
+  function individualReport(state) {
+    let total=0,correct=0,first=0,firstCorrect=0,wrong=0,recovered=0;
+    const questions=new Map();
+    for(const a of [...state.answers.values()].sort((a,b)=>a.at-b.at||a.id.localeCompare(b.id))) {
+      total++;correct+=Number(a.correct);
+      if(!questions.has(a.key)) {
+        questions.set(a.key,{eligible:!a.review,wrong:!a.correct,recovered:false});
+        if(!a.review){first++;firstCorrect+=Number(a.correct);wrong+=Number(!a.correct);}
+      } else {
+        const q=questions.get(a.key);
+        if(q.eligible&&q.wrong&&a.correct&&!q.recovered){q.recovered=true;recovered++;}
+      }
+    }
+    return {total,correct,first,firstCorrect,wrong,recovered};
+  }
+  const api={make,add,report,individual,addIndividual,individualReport};
   root.MathPracticeFirstAccuracy=api;
   if(typeof module!=="undefined") module.exports=api;
 })(globalThis);

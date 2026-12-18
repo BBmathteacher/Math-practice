@@ -578,15 +578,8 @@ async function run(browser, name, viewport, classId) {
     .every(mode => modes[mode] === "practice opened") && modes["学習カルテ"] === "dialog opened"
     && modes["ウィークリーチャレンジ"] === "dialog opened", modes);
 
-  await s.page.locator(".student-mode:has(h3:text-is('10分チャレンジ')) button").click();
-  await s.page.locator("#student-free-settings [data-f=subject]").selectOption("数学A");
-  await s.page.locator("#student-free-settings [data-f=chapter]").selectOption("場合の数と確率");
-  await s.page.locator("#student-free-settings [data-f=start]").click();
-  await s.page.waitForSelector("#practice-view:not(.hidden)");
-  check(`${name}: 10-minute mode uses the normal question view and starts a timer`,
-    await s.page.getByText(/残り (10:00|9:59)/).isVisible());
-  await s.page.click("#back-to-student");
-  await s.page.waitForSelector("#student-view:not(.hidden)");
+  check(`${name}: exam plan hidden when no teacher delivery exists`,await s.page.locator("[data-mode=exam]").isHidden());
+  check(`${name}: old ten-minute entry removed`,await s.page.locator(".student-mode:has(h3:text-is('10分チャレンジ'))").count()===0);
 
   // A real browser uses the same released bank and the server-enforced daily claim.
   const weeklyCard = title => s.page.locator(".weekly-setup .weekly-card:has(h3:text-is('"+title+"'))");
@@ -774,9 +767,11 @@ async function run(browser, name, viewport, classId) {
   check(`${name}: first-accuracy report is available for the current class`,await t.page.locator(".first-accuracy-panel button").nth(1).isEnabled());
   check(`${name}: analysis shows units and students`, (await t.page.locator("#teacher-analysis-host .unit-row").count()) >= 1, await t.page.locator("#teacher-analysis-host").textContent());
   await t.page.locator("#teacher-analysis-host .analysis-table .link-button").first().click();
-  await t.page.waitForSelector("#teacher-analysis-host .analysis-person");
+  await t.page.waitForSelector("dialog.individual-karte[open]");
+  await t.page.locator("dialog.individual-karte").getByText("誤答克服率",{exact:true}).waitFor();
   check(`${name}: individual learning view opens`, true);
   await t.page.screenshot({path: path.join(OUT, `${name}-teacher-analysis.png`), fullPage: true});
+  await t.page.locator("dialog.individual-karte").getByRole("button",{name:"閉じる",exact:true}).click();
   await t.page.click("#teacher-accounts");
   const rowMenu = () => t.page.locator("#account-panel .account-row .account-row-menu > summary").first();
   await rowMenu().click();

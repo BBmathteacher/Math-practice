@@ -214,6 +214,36 @@ const ok = (label, cond, detail) => { results.push(label); assert.ok(cond, label
   const privateConflict = register("--apply");
   ok("private import refuses conflicting existing ID", privateConflict.code === 1 && (await privateRef.get()).get("text") === "changed", privateConflict.out);
   ok("private import leaves live release untouched", (await live()).body === beforePrivate.body && (await live()).release === beforePrivate.release);
+  // Registration gateway transport, using synthetic data and a mock identity verifier only.
+  const {makeServer} = require("../scripts/private-bank-gateway.cjs");
+  const gatewayPayload = JSON.parse(packageBody.replaceAll("private-c","gateway-c"));
+  const gateRaw = Buffer.from(JSON.stringify(gatewayPayload));
+  const gateSha = require("node:crypto").createHash("sha256").update(gateRaw).digest("hex");
+  const gateRef = db.collection("mathPracticeQuestions").doc("gateway-c-1");
+  const gateMaterial = db.collection("mathPracticeMaterials").doc("gateway-c");
+  let gateConnects = 0;
+  const gate = makeServer({maxDocuments:2,allowedMaterials:new Set(["gateway-c"]),
+    authorize: async token => token === "synthetic-token", connect: async () => {
+      gateConnects++; return {db,timestamp:()=>require("firebase-admin/firestore").FieldValue.serverTimestamp()};
+    }});
+  await new Promise(resolve=>gate.listen(0,"127.0.0.1",resolve));
+  try {
+    const gatePost = (authorization,body=gateRaw,hash=gateSha) => fetch("http://127.0.0.1:"+gate.address().port+"/v1/register-private",{
+      method:"POST",headers:{authorization,"x-mp-operation":"create-private","content-type":"application/json","x-mp-sha256":hash},body});
+    const denied = await gatePost("Bearer wrong");
+    ok("gateway rejects wrong identity without DB initialization",denied.status===403 && gateConnects===0 && !(await gateRef.get()).exists);
+    const firstGate = await gatePost("Bearer synthetic-token");
+    const firstReport = await firstGate.json();
+    ok("gateway creates two non-public docs",firstGate.status===200 && firstReport.created===2 && (await gateRef.get()).get("published")===false && (await gateMaterial.get()).get("published")===false,firstReport);
+    const replayGate = await gatePost("Bearer synthetic-token");
+    const replayReport = await replayGate.json();
+    ok("gateway replay creates zero documents",replayGate.status===200 && replayReport.created===0 && replayReport.skipped===2,replayReport);
+    const altered=JSON.parse(gateRaw);altered.questions[0].text="changed";
+    const alteredRaw=Buffer.from(JSON.stringify(altered));
+    const conflictGate=await gatePost("Bearer synthetic-token",alteredRaw,require("node:crypto").createHash("sha256").update(alteredRaw).digest("hex"));
+    ok("gateway refuses conflicting ID",conflictGate.status===409 && (await gateRef.get()).get("text")===gatewayPayload.questions[0].text);
+    ok("gateway leaves live catalog untouched",(await live()).body===beforePrivate.body && (await live()).release===beforePrivate.release);
+  } finally { await new Promise(resolve=>gate.close(resolve)); }
   console.log(JSON.stringify({adminScriptChecks: results.length, passed: results.length}));
   fs.rmSync(work, {recursive: true, force: true});
   process.exit(0);

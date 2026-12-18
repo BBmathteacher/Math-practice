@@ -720,3 +720,21 @@ footer{font-size:12px;color:#8090a6;text-align:center;padding:18px 0}
 @media(prefers-reduced-motion:reduce){#student-view .student-mode button{transition:none!important}}
 #student-view #student-tasks-refresh{background:#e9f1fc;border:1px solid #c5d6ee;color:#234d7e;font-size:12px;font-weight:800;padding:6px 10px;min-height:34px}
 #student-view #student-tasks-refresh:disabled{opacity:.6}
+
+/* Compact teacher selection and on-demand student profile */
+.rv-type-picker{margin:12px 0;padding:12px;border:1px solid var(--border,#dbe3ee);border-radius:12px}
+.rv-type-picker h3{margin:0 0 8px;font-size:1rem}
+.rv-type-picker input{width:100%;margin-bottom:8px}
+.rv-type-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:6px;margin-bottom:8px}
+.rv-type-list button{text-align:left;white-space:normal}
+.individual-karte{max-width:min(680px,92vw)}
+.individual-karte .kpi-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+
+.result-grade-stamp{display:block;width:min(200px,75%);height:auto;object-fit:contain;margin:12px auto;border-radius:10px}
+
+.exam-dialog{max-width:min(780px,93vw)}
+.exam-plan,.exam-mission{border:1px solid var(--border,#dbe3ee);border-radius:12px;padding:12px;margin-top:10px}
+.exam-dialog label{display:grid;gap:4px;margin:8px 0}
+.exam-dialog input,.exam-dialog select{width:100%;min-width:0}
+.exam-mission button,.exam-plan button{margin:4px}
+.exam-mission .result-grade-stamp{width:110px;margin:8px 0}

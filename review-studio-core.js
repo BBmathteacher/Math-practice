@@ -267,6 +267,16 @@
     return (meta || []).filter(q => (!f.chapter || (q.chapter || "（章なし）") === f.chapter) && (!f.section || (q.section || "（節なし）") === f.section)
       && (!f.subunit || (q.subunit || "（小単元なし）") === f.subunit) && (!f.kind || q.kind === f.kind) && (!f.family || familyOf(q) === f.family));
   }
+  // Same type grouping across all subjects, using the catalog's stable source IDs.
+  function groupFamilies(meta) {
+    const groups=new Map();
+    for(const q of meta||[]) {
+      const key=familyOf(q);
+      if(!groups.has(key))groups.set(key,{key,representative:q,rows:[]});
+      groups.get(key).rows.push(q);
+    }
+    return [...groups.values()];
+  }
   // Random choice of n questions: different 出題形式 first, recently delivered questions last. rand: () → [0, 1).
   function pickRandom(pool, n, {exclude = new Set(), rand = Math.random} = {}) {
     const shuffled = [...(pool || [])];
@@ -285,6 +295,6 @@
 
   const api = {LABELS, LIMITS, DEFAULTS, FORMATS, ORIGINS, STATUS, numeric, normalize, check, serialize, parse, digest, segments,
     placeholders, markBlank, grade, buildDelivery, encodeResponses, decodeResponses, summarize, deadline,
-    bankUsable, fromBank, buildBankDelivery, bankRefs, historyRows, outline, filterBank, familyOf, pickRandom, unitName};
+    bankUsable, fromBank, buildBankDelivery, bankRefs, historyRows, outline, filterBank, familyOf, groupFamilies, pickRandom, unitName};
   if (typeof module !== "undefined") module.exports = api; else root.MathPracticeReviewCore = api;
 })(typeof window === "undefined" ? globalThis : window);
