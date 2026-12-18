@@ -15,6 +15,8 @@ jobs:
       - run: for f in app.js staff-inventory.js dashboard.js review-studio-core.js review-studio.js review-match.js firebase-auth.js firebase-target.js account-admin.js history-cache.js question-source.js attempt-outbox.js class-records.js learning-monthly.js question-bank-build.cjs question-bank-verify.cjs question-bank-audit.cjs scripts/publish-bank.cjs scripts/replace-subject-release.cjs scripts/prune-old-materials.cjs scripts/trial-bank-reconcile.cjs net-retry.js weekly-challenge.js scripts/ops-checkpoint.cjs tests/load/weekly-read-estimate.cjs; do node --check "$f"; done
       - name: Free-practice retry and first-accuracy regressions
         run: node --test tests/classroom-refresh.test.cjs
+      - name: Rules controlled release (offline mocks)
+        run: python3 tests/test-firebase-rules-release.py
       - name: Keyless connection check (offline)
         run: python3 tests/test-firebase-connection.py
       - name: Private bank preflight and budget (synthetic, offline)
