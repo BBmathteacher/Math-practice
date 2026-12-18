@@ -58,3 +58,11 @@ test("incremental collector respects budget and resumes tied document timestamps
   assert.equal(accuracy.report(state).correct,3);
   assert.equal(state.resume,undefined);
 });
+
+
+test("teacher accuracy labels distinguish all answers from first and recovered answers",()=>{
+  const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"../account-admin.js"),"utf8");
+  for(const label of ["本日の全体正答率","単元別・全体正答率","全体正答率","初回正答率","誤答克服率","延べ演習数"]) assert.ok(source.includes(label),label);
+  assert.ok(source.includes('"氏名","延べ演習数","全体正答率"'));
+  assert.ok(!source.includes('kpi("正答率",'));
+});
