@@ -738,3 +738,29 @@ footer{font-size:12px;color:#8090a6;text-align:center;padding:18px 0}
 .exam-dialog input,.exam-dialog select{width:100%;min-width:0}
 .exam-mission button,.exam-plan button{margin:4px}
 .exam-mission .result-grade-stamp{width:110px;margin:8px 0}
+
+/* Teacher's everyday actions: delivery and classroom administration, kept in separate groups. */
+#teacher-home-view .teacher-action-group + .teacher-action-group{margin-top:20px}
+#teacher-home-view .teacher-action-heading{color:#53627a;font-size:13px;font-weight:700;margin:0 0 9px}
+#teacher-home-view .teacher-dispatch-actions{grid-template-columns:minmax(0,1.45fr) repeat(2,minmax(0,1fr));gap:12px}
+#teacher-home-view .teacher-management-actions{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#teacher-home-view .action-card{--action-accent:#235fc3;--action-tint:#edf4ff;box-sizing:border-box;min-width:0;padding:16px!important;gap:10px;border:1px solid #dce4ef;border-top:3px solid var(--action-accent);border-radius:15px;background:#fff;box-shadow:0 4px 16px #172b4b08;align-items:stretch}
+#teacher-home-view .action-card[data-action="weekly"]{--action-accent:#8051b3;--action-tint:#f4effb}
+#teacher-home-view .action-card[data-action="exam"]{--action-accent:#117b75;--action-tint:#e8f6f4}
+#teacher-home-view .action-card[data-action="analysis"]{--action-accent:#287c59;--action-tint:#edf7f0}
+#teacher-home-view .action-card[data-action="roster"]{--action-accent:#9b650d;--action-tint:#fff5df}
+#teacher-home-view .action-title{display:flex;align-items:center;gap:10px;min-width:0}
+#teacher-home-view .action-symbol{display:grid;place-items:center;width:36px;height:36px;flex:0 0 36px;border-radius:10px;background:var(--action-tint);color:var(--action-accent);font-size:22px;font-weight:700}
+#teacher-home-view .action-card h3{font-size:16px!important;line-height:1.4;overflow-wrap:anywhere}
+#teacher-home-view .action-card p{display:block;margin:0!important;font-size:12px!important;line-height:1.6;color:#52617a}
+#teacher-home-view .action-card button{min-height:44px;white-space:normal;line-height:1.4;padding:10px 12px;max-width:100%;font-size:13px}
+#teacher-home-view .action-card .primary-button{background:var(--action-accent);box-shadow:none;color:white;width:100%}
+#teacher-home-view .action-card .secondary-button{background:var(--action-tint);color:var(--action-accent);width:100%;box-shadow:none}
+#teacher-home-view .action-card .rv-entry{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:0}
+#teacher-home-view .teacher-management-actions .action-card{display:flex;flex-direction:row;align-items:center;border-top:1px solid #dce4ef;border-left:3px solid var(--action-accent);justify-content:space-between}
+#teacher-home-view .teacher-management-actions .action-card button{width:auto;max-width:46%;margin:0;flex-shrink:0}
+#teacher-home-view .action-card.is-open{outline:2px solid var(--action-accent);outline-offset:1px}
+#student-view .detective-placeholder{--mode:#7952b3;border-top-color:#7952b3}
+#student-view .detective-placeholder button:disabled{background:#eef0f4;color:#687386;box-shadow:none;opacity:1;cursor:not-allowed}
+@media(max-width:900px){#teacher-home-view .teacher-dispatch-actions{grid-template-columns:repeat(2,minmax(0,1fr))}#teacher-home-view .teacher-dispatch-actions [data-action="review"]{grid-column:1/-1}}
+@media(max-width:600px){#teacher-home-view .teacher-dispatch-actions,#teacher-home-view .teacher-management-actions{grid-template-columns:minmax(0,1fr);gap:8px}#teacher-home-view .action-card{padding:12px!important;gap:8px}#teacher-home-view .teacher-management-actions .action-card button{max-width:48%}}

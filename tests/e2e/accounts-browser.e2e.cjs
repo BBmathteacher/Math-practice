@@ -804,6 +804,8 @@ async function run(browser, name, viewport, classId) {
   await freePanel.locator('[data-f="subject"]').selectOption("数学Ⅱ");
   await freePanel.locator('[data-f="chapter"]').selectOption("式と証明");
   await freePanel.getByText("対象 1問",{exact:true}).waitFor();
+  // Respect the catalog-to-start transition guard instead of clicking during its 600 ms lockout.
+  await s.page.waitForFunction(() => {const b=document.querySelector('#student-free-settings [data-f="start"]');return b && b.textContent==="演習開始" && Date.now()-Number(b.dataset.relabelled||0)>=600;});
   await freePanel.locator('[data-f="start"]').click();
   await s.page.waitForSelector("#practice-view:not(.hidden) .choice-button");
   await s.page.click(".choice-button[data-choice='0']");
