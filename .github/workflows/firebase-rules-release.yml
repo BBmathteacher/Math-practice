@@ -27,7 +27,7 @@ jobs:
   validate:
     if: ${{ github.repository == 'BBmathteacher/Math-practice' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     permissions:
       contents: read
     steps:
@@ -66,6 +66,15 @@ jobs:
           printf '%s\n' '{"firestore":{"rules":"mp-final-rules.rules"},"emulators":{"auth":{"host":"127.0.0.1","port":9298},"firestore":{"host":"127.0.0.1","port":8288},"ui":{"enabled":false}}}' > /tmp/mp-final-firebase.json
           "$RUNNER_TEMP/fixture-cli/node_modules/.bin/firebase" emulators:exec --config /tmp/mp-final-firebase.json --only auth,firestore --project demo-mp-final \
             "python3 '$GITHUB_WORKSPACE/tests/e2e/final-access.py' && python3 '$GITHUB_WORKSPACE/tests/e2e/account-access.py' && python3 '$GITHUB_WORKSPACE/tests/e2e/review-access.py'"
+      - name: Verify Weekly aggregate ranking and exam plan permissions (100 synthetic students)
+        if: inputs.operation == 'apply'
+        env:
+          NODE_PATH: ${{ runner.temp }}/fixture-cli/node_modules
+          WEEKLY_STUDENTS: '100'
+        run: |
+          npm install --prefix "$RUNNER_TEMP/fixture-cli" --no-audit --no-fund firebase-tools@15.39.0 firebase-admin@13 firebase@10.14.1
+          "$RUNNER_TEMP/fixture-cli/node_modules/.bin/firebase" emulators:exec --config firebase.json --only auth,firestore --project demo-math-practice \
+            "node tests/weekly-multi-emulator.cjs"
   inspect:
     needs: validate
     if: ${{ github.repository == 'BBmathteacher/Math-practice' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.operation == 'inspect' && vars.MP_RULES_INSPECT_ENABLED == 'true' }}
