@@ -321,6 +321,10 @@ async function run(browser, name, viewport, classId) {
   await t.page.click("#teacher-accounts");
   await t.page.waitForSelector("#account-panel select option[value='" + classId + "']", {state: "attached"});
   await t.page.waitForSelector("#teacher-home-view #account-panel .account-row.is-pending");
+  check(`${name}: roster is a genuine horizontal table row`, await t.page.locator("#account-panel tr.account-row").first().evaluate(row=>{
+    const cells=[...row.cells].map(c=>c.getBoundingClientRect());
+    return getComputedStyle(row).display==="table-row"&&cells[2].left>cells[1].left&&Math.abs(cells[2].top-cells[1].top)<1;
+  }));
   check(`${name}: teacher sees the class code`, (await t.page.locator("#account-panel .join-code").textContent()) === code);
   await t.page.waitForFunction(() => document.querySelectorAll("#account-panel .account-row.is-pending").length === 2);
   check(`${name}: teacher sees applicant name`, (await t.page.locator("#account-panel .account-row").first().textContent()).includes("合成 生徒" + name));
@@ -606,8 +610,9 @@ async function run(browser, name, viewport, classId) {
   await s.page.waitForSelector("#student-view:not(.hidden)");
   check(`${name}: student home lists every running challenge`,
     await s.page.waitForFunction(()=>document.querySelectorAll("#student-tasks .task-kind.weekly").length>=2,null,{timeout:15000}).then(()=>true,()=>false));
-  if (await learnerWeekly().isHidden()) await s.page.locator("details.student-extra > summary").click();
-  await learnerWeekly().click();
+  await s.page.locator("#student-tasks button.task-action").filter({hasText:W1}).click();
+  await weeklyCard(W1).waitFor();
+  check(`${name}: task button opens the matching Weekly without claiming it again`,await weeklyCard(W1).evaluate(c=>c.classList.contains("weekly-focused")));
   await weeklyCard(W1).getByRole("button",{name:"受験を再開する"}).click();
   await s.page.waitForSelector("#practice-view:not(.hidden)");
   check(`${name}: Weekly reload retains the same question and choice order`,
@@ -764,6 +769,9 @@ async function run(browser, name, viewport, classId) {
   await t.page.click("#teacher-analysis");
   await t.page.locator("#teacher-analysis-host").getByRole("button", {name: /この期間を読み込む|最新の記録を取得/}).click();
   await t.page.waitForSelector("#teacher-analysis-host .analysis-table tbody tr");
+  await t.page.locator(".first-accuracy-panel button").first().click();
+  await t.page.locator(".first-accuracy-panel").getByText("初回回答数",{exact:true}).waitFor();
+  check(`${name}: first-accuracy report is available for the current class`,await t.page.locator(".first-accuracy-panel button").nth(1).isEnabled());
   check(`${name}: analysis shows units and students`, (await t.page.locator("#teacher-analysis-host .unit-row").count()) >= 1, await t.page.locator("#teacher-analysis-host").textContent());
   await t.page.locator("#teacher-analysis-host .analysis-table .link-button").first().click();
   await t.page.waitForSelector("#teacher-analysis-host .analysis-person");
@@ -809,10 +817,36 @@ async function run(browser, name, viewport, classId) {
   check(`${name}: Math II standalone question is selectable, graded and explained`,
     /合成解説/.test(await s.page.locator("#answer-feedback").textContent()));
   await s.page.click("#next-question");
+  await s.page.waitForSelector("dialog.free-result[open]");
+  check(`${name}: completed free practice shows result and no retry for all correct`,
+    await s.page.locator("dialog.free-result [data-retry]").count()===0);
+  await s.page.locator("dialog.free-result [data-home]").click();
   // The Math II answer is sent on returning home; logging out with an unsent answer asks first (by design).
   await s.page.waitForSelector("#student-view:not(.hidden)");
   await s.page.waitForFunction(() => /すべて保存済み/.test(document.getElementById("save-status").textContent), null, {timeout: 20000});
 
+  if(name === "pc") {
+    await startFree(s.page);
+    const first=await s.page.locator("#question-text").textContent();
+    // Complete five questions with exactly two intentional errors.
+    const count=Number((await s.page.locator("#practice-progress").textContent()).split("/").pop());
+    for(let i=0;i<count;i++){
+      await s.page.click(".choice-button[data-choice='"+(i<2?1:0)+"']");
+      await s.page.click("#check-answer");
+      await s.page.waitForSelector("#next-question:not(.hidden)");
+      await s.page.click("#next-question");
+    }
+    const result=s.page.locator("dialog.free-result[open]");
+    await result.waitFor();
+    check("pc: two errors produce four retry questions", /4問/.test(await result.locator("[data-retry]").textContent()));
+    await result.locator("details summary").first().click();
+    check("pc: model solution is visible before retry",await result.locator("details[open] .retry-solution").isVisible());
+    await result.locator("[data-retry]").click();
+    await s.page.waitForSelector("#practice-view:not(.hidden)");
+    check("pc: retry begins with the exact wrong question",first===await s.page.locator("#question-text").textContent());
+    check("pc: retry session length is four", /1 \/ 4/.test(await s.page.locator("#practice-progress").textContent()));
+    await s.page.click("#back-to-student");
+  }
   if (name !== "pc") {
     await s.page.click("#auth-logout");
     await s.page.waitForLoadState("load");
