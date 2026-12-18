@@ -68,7 +68,8 @@
     {"id":"weekly-catalog-recovery","title":"Weekly教材取得・Safari互換性","implemented":true,"verified":true,"released":true,"evidence":"単体22/22・Pages 49933882098。実機未確認。"},
     {"id":"math-katex-progressive","title":"KaTeX 数式遅延描画（旧方式へのフォールバック）","implemented":true,"verified":true,"released":true,"evidence":"最新main統合後CI 3/3（49970608405）、ローカル単体103・ブラウザ9。GitHub Pages run 49971422840（2c66324）。公開ホームで新スクリプト版とWeekly/Safari修正版を確認。認証後の実機確認は未実施。"},
     {"id":"wif-smoke","title":"Firebase鍵なし接続（DBメタデータ確認のみ）","implemented":true,"verified":true,"released":true,"evidence":"GitHub Actions run 49996548639：main 手動起動、OIDC認証・メタデータ確認成功。"},
-    {"id":"weekly-life","title":"Weekly 誤答ライフ・受験中は正誤非表示","implemented":true,"verified":false,"released":false,"evidence":"前版CI合格。最新main統合後CI待ち。"}
+    {"id":"weekly-life","title":"Weekly 誤答ライフ・受験中は正誤非表示","implemented":true,"verified":false,"released":false,"evidence":"前版CI合格。最新main統合後CI待ち。"},
+    {"id":"rules-controlled-release","title":"Rules 承認付き反映の準備","implemented":true,"verified":false,"released":false,"evidence":"オフラインモック8件合格。本番操作無効。"}
   ],
   "tasks": [
     {"id":"staff-chapter-count-check","title":"教材管理の章別登録数と配信数の本番表示確認","status":"完了","priority":"高","evidence":"本番管理者画面で登録1,368問・公開設定0・配信0を確認（2026-12-17）。PR #48。"},
@@ -96,7 +97,8 @@
     {"id":"math2-duplicates","title":"数学Ⅱ 内容重複22組と QUANTUM「同値重複0」の食い違いを QUANTUM 側で確認","status":"未着手","priority":"中"},
     {"id":"mathC-vector-release","title":"数学C ベクトル 1,368問（公開候補として確定）：非公開登録済み（管理画面で全件確認）→ 教員確認（50形式・159問）→ 管理者承認後に配信版（数学A・Ⅱを含む）の公開","status":"検証待ち","priority":"中"},
     {"id":"math-katex-release-check","title":"KaTeXのiPhone/iPad実機確認","status":"検証待ち","priority":"高","evidence":"全体CI合格、本番Pages公開済。教員プレビュー等で実問題・解説・選択肢・長い数式・Weekly動作を実端末確認。障害時は ?mathRenderer=legacy。"},
-    {"id":"wif-live","title":"鍵なし接続の初回確認","status":"完了","priority":"高","evidence":"GitHub Actions run 49996548639 のOIDC認証・DBメタデータ確認ステップ成功。文書操作なし。"}
+    {"id":"wif-live","title":"鍵なし接続の初回確認","status":"完了","priority":"高","evidence":"GitHub Actions run 49996548639 のOIDC認証・DBメタデータ確認ステップ成功。文書操作なし。"},
+    {"id":"rules-live-approval","title":"Rules専用IAMと承認環境の設定・実接続","status":"検証待ち","priority":"高"}
   ],
   "bugs": [
     {"id":"no-delivery-files","title":"積み重ねのままでは問題配信ファイルがなく生徒に問題が出ない（#19で修正。最初の版の公開は未実施）","status":"fixed"},
