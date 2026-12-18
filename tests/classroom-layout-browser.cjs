@@ -12,7 +12,8 @@ const root=path.resolve(__dirname,"..");
    await page.evaluate(()=>{
     document.querySelector("#welcome-view").classList.add("hidden");
     document.querySelector("#student-view").classList.remove("hidden");
-    document.querySelector("#student-view [data-mode=timed] button").disabled=false;
+    const exam=document.querySelector("#student-view [data-mode=exam]");
+    exam.hidden=false;exam.querySelector("button").disabled=false;exam.querySelector("button").textContent="学習プランを見る";
     document.querySelector("#student-view [data-mode=weekly] button").disabled=false;
     const grid=document.querySelector("#student-view > .student-modes");
     const teacher=document.createElement("article");teacher.id="student-review-card";teacher.className="material-card student-mode rv-student-card";
