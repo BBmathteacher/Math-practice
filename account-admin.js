@@ -278,8 +278,8 @@
       kpi("登録生徒", live.length + "人", "承認待ち・停止を含む"),
       kpi("承認待ち", pending + "人", pending ? "名簿から承認できます" : "", pending ? "alert" : ""),
       kpi("本日の学習", todayPeople, note),
-      kpi("本日の演習", todayN, note),
-      kpi("本日の正答率", rate, note),
+      kpi("本日の延べ演習", todayN, note),
+      kpi("本日の全体正答率", rate, note),
       kpi("配信中の課題", tasks, taskNote));
     const tile = target.querySelector(".kpi-alert");
     if (tile) { tile.tabIndex = 0; tile.onclick = () => window.MathPracticeDashboard?.open("roster"); }
@@ -514,7 +514,7 @@
         el("td", {className:"col-actions"}, menu)));
     }
     const table = el("table", {className:"roster-table"},
-      el("thead", {}, el("tr", {}, ...["", "番号", "氏名", "状態", "今週の演習", "正答率", "最終学習", "操作"]
+      el("thead", {}, el("tr", {}, ...["", "番号", "氏名", "状態", "今週の延べ演習", "全体正答率", "最終学習", "操作"]
         .map((h, i) => el("th", {textContent:h, className:["col-pick","col-number","col-name","col-status","col-n","col-rate","col-last","col-actions"][i]})))),
       body);
     list.replaceChildren(el("div", {className:"table-scroll"}, table));
@@ -699,7 +699,7 @@
         const a=lib.individualReport(state);
         note.textContent=complete?"担当クラスの送信済み全記録を集計しました。":"取得途中です。全期間の数値は取得完了後に表示します。";
         if(complete)out.replaceChildren(el("div",{className:"kpi-row compact"},
-          kpi("演習数",a.total+"問","全回答"),kpi("全体正答率",pct(a.correct,a.total),a.correct+" / "+a.total+"問"),
+          kpi("延べ演習数",a.total+"問","全回答"),kpi("全体正答率",pct(a.correct,a.total),a.correct+" / "+a.total+"問"),
           kpi("初回正答率",pct(a.firstCorrect,a.first),a.firstCorrect+" / "+a.first+"問"),
           kpi("誤答克服率",pct(a.recovered,a.wrong),a.recovered+" / "+a.wrong+"問")));
         next.hidden=complete;next.textContent="続きを取得（最大500件）";
@@ -708,7 +708,7 @@
     }
     next.onclick=load;
     dialog.append(el("h2",{textContent:"個人学習カルテ"}),el("p",{textContent:row.number+"番 "+(row.name||"")}),
-      el("p",{className:"auth-note",textContent:"初回正答率は同じ問題の最初の回答のみ（復習から始まる記録は除外）。克服率は初回不正解の問題のうち、後日または再挑戦で同じ問題に正解した割合。分母0は—。"}),note,out,el("div",{className:"dialog-actions"},close,next));
+      el("p",{className:"auth-note",textContent:"初回正答率は同じ問題の最初の回答のみ（復習から始まる記録は除外）。誤答克服率は初回不正解の問題のうち、後日または再挑戦で同じ問題に正解した割合。分母0は—。"}),note,out,el("div",{className:"dialog-actions"},close,next));
     document.body.append(dialog);dialog.showModal();load();
   }
   function firstAccuracyPanel() {
@@ -798,23 +798,23 @@
     }
     parts.push(el("div", {className:"kpi-row compact"},
       kpi(onlyUid ? "学習日数" : "取組人数", onlyUid ? a.days.size + "日" : activeCount + "人", onlyUid ? "" : "利用可 " + people.length + "人中"),
-      kpi("演習数", n + "問", "送信済みの記録"),
-      kpi("正答率", pct(ok, n), ""),
+      kpi("延べ演習数", n + "問", "送信済みの記録"),
+      kpi("全体正答率", pct(ok, n), "再挑戦を含む全回答"),
       kpi("1人あたり", onlyUid || !activeCount ? "—" : Math.round(n / activeCount) + "問", "取組者平均")));
     // Daily trend
     const dayList = []; for (let i = days - 1; i >= 0; i--) dayList.push(shiftDay(t, -i));
     const max = Math.max(1, ...dayList.map(d => a.days.get(d)?.n || 0));
-    if (days > 1) parts.push(el("section", {className:"analysis-block"}, el("h4", {textContent:"学習推移（演習数）"}),
-      el("div", {className:"trend", role:"img", "aria-label":"日別の演習数"}, ...dayList.map(d => {
+    if (days > 1) parts.push(el("section", {className:"analysis-block"}, el("h4", {textContent:"学習推移（延べ演習数）"}),
+      el("div", {className:"trend", role:"img", "aria-label":"日別の延べ演習数"}, ...dayList.map(d => {
         const v = a.days.get(d); const h = Math.round((v?.n || 0) / max * 100);
-        return el("div", {className:"trend-col", title:d + "：" + (v?.n || 0) + "問・正答率 " + pct(v?.ok || 0, v?.n || 0)},
+        return el("div", {className:"trend-col", title:d + "：" + (v?.n || 0) + "問・全体正答率 " + pct(v?.ok || 0, v?.n || 0)},
           el("span", {className:"trend-value", textContent:v?.n ? String(v.n) : ""}),
           el("span", {className:"trend-bar", style:"height:" + h + "%"}),
           el("small", {textContent:d.slice(5).replace("-", "/")}));
       }))));
     // Unit accuracy
     const units = lib.weakUnits(a.units, onlyUid ? 1 : 5);
-    parts.push(el("section", {className:"analysis-block"}, el("h4", {textContent:"単元別正答率（低い順・" + (onlyUid ? "1問以上" : "5問以上") + "）"}),
+    parts.push(el("section", {className:"analysis-block"}, el("h4", {textContent:"単元別・全体正答率（低い順・" + (onlyUid ? "1問以上" : "5問以上") + "）"}),
       units.length ? el("div", {className:"unit-list"}, ...units.slice(0, 15).map(u => el("div", {className:"unit-row"},
         el("span", {className:"unit-name", textContent:u.label}), bar(u.rate, u.rate < 0.5 ? "low" : u.rate < 0.7 ? "mid" : "high"),
         el("span", {className:"unit-rate", textContent:pct(u.ok, u.n) + "（" + u.n + "問）"}))))
@@ -840,7 +840,7 @@
       }));
       parts.push(el("section", {className:"analysis-block"}, el("h4", {textContent:"生徒別（氏名を押すと個別の学習状況）"}),
         el("div", {className:"table-scroll"}, el("table", {className:"roster-table analysis-table"},
-          el("thead", {}, el("tr", {}, ...["番号","氏名","演習数","正答率","最終学習","苦手単元"].map(h => el("th", {textContent:h})))), body))));
+          el("thead", {}, el("tr", {}, ...["番号","氏名","延べ演習数","全体正答率","最終学習","苦手単元"].map(h => el("th", {textContent:h})))), body))));
     }
     note.textContent = "生徒の端末で未送信の解答は含みません。記録はこの端末に保存され、次回は新しい記録だけを取得します。";
     target.replaceChildren(...parts);
