@@ -5,8 +5,16 @@
   "version": "2.2.0-rc（通信安定化・Weekly 複数配信）",
   "stage": "検証待ち",
   "publicUrl": "https://bbmathteacher.github.io/Math-practice/",
-  "updatedAt": "2026-12-19T07:00:00+09:00",
+  "updatedAt": "2026-12-20T12:00:00+09:00",
   "features": [
+    {
+      "id": "catalog-chapter-keyless-publish-1220",
+      "title": "数学Ⅲの章名を教材と一致・管理スクリプトの鍵なし連携対応",
+      "implemented": true,
+      "verified": true,
+      "released": false,
+      "evidence": "数学Ⅲの章「極限」→「関数と極限」。admin-target は鍵ファイルを引き続き拒否し、鍵なし連携（external_account）だけ許可。単体5/5（tests/admin-target.test.cjs）、既存単体・管理スクリプトのエミュレータ試験合格。本番変更なし。"
+    },
     {
       "id": "combined-refresh-1218",
       "title": "5min Review選択改善・個人カルテ・SABC・Weekly期間ランキング・定期テスト対策",
