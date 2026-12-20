@@ -1,5 +1,10 @@
 # HANDOVER — Math Practice
 
+## 2026-12-20 数学Ⅲの章名・管理スクリプトの鍵なし連携
+- `app.js` のカリキュラム：数学Ⅲ「極限」→「関数と極限」。既存の公開教材・学習記録は変更しない（数学Ⅲの公開教材はまだない）。
+- `scripts/admin-target.cjs`：`GOOGLE_APPLICATION_CREDENTIALS` が鍵ファイルなら従来どおり拒否し、鍵なし連携（`type: external_account`）なら許可。試験 `tests/admin-target.test.cjs`（5件）を CI に追加。
+- 教材の登録・公開は管理者承認後に別の手順で行う。本番データ・Rules・IAM の変更なし。
+
 ## 2026-12-18 教員操作UI・Math Detective入口（#54）
 - 授業の操作を教材作成・配信／クラス・学習管理の2段に整理。既存のボタンID・データ属性・動作を維持。生徒メニューにMath Detectiveの無効ボタンだけ追加（実処理なし）。PC/タブレット/スマホのブラウザ試験に表示確認を追加。
 
