@@ -126,6 +126,14 @@ async function run(name){
   const second=await signIn();
   assert(second<MAX_FREEZE,name+": froze for "+second+" ms at the second sign-in");
   const stats=await page.evaluate(()=>window.mathPracticeBankStats);
+  if(stats.mpCatalogPages)console.log(name+" device copies: "+JSON.stringify(await page.evaluate(async()=>{
+    const o={secure:isSecureContext,caches:typeof caches,keys:null,error:null,own:null,hits:mathPracticeBankStats.cacheHits};
+    try{const c=await caches.open("mp-bank-v1");o.keys=(await c.keys()).length;
+      const r=new Request(new URL("/__mp-bank/"+"0".repeat(64),location.href).href);
+      try{await c.put(r,new Response("x",{headers:{"content-type":"application/json"}}));o.put="ok";}catch(e){o.put=String(e);}
+      const m=await c.match(r);o.own=m?await m.text():null;}catch(e){o.error=String(e);}
+    try{o.quota=await navigator.storage.estimate();}catch(e){o.quota=String(e);}
+    return o;})));
   assert.equal(stats.mpCatalogPages||0,0,"the catalog was read again");
   for(const mode of ["weak","daily","spaced","retry"]){
     const button='#student-view [data-mode='+mode+'] button';

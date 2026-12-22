@@ -100,15 +100,15 @@ test("a suspended or stopped account cannot open questions left in the device ca
   assert.equal(cache.map.size, 0);
 });
 
-test("opening every unit of a 42,903-question release does not push the catalog pages off the device", async () => {
+test("opening every unit of a 45,617-question release does not push the catalog pages off the device", async () => {
   const kept = new Map(), id = r => r.url;
   const storage = { open: async () => ({
     match: async r => kept.get(id(r)), put: async (r, body) => { kept.set(id(r), body); },
     keys: async () => [...kept.keys()].map(url => ({ url })), delete: async r => kept.delete(id(r)),
   }) };
   const cache = localCache(storage), name = n => n.toString(16).padStart(64, "0");
-  for (let n = 0; n < 66 + 772; n++) await cache.put(name(n), "body " + n); // 66 catalog pages first, then the units
+  for (let n = 0; n < 72 + 770; n++) await cache.put(name(n), "body " + n); // 72 catalog pages first, then the units
   assert.equal(await cache.get(name(0)), "body 0");
-  for (let n = 838; n < 1700; n++) await cache.put(name(n), "body " + n);
+  for (let n = 842; n < 1700; n++) await cache.put(name(n), "body " + n);
   assert.equal(kept.size, 1500, "still bounded");
 });

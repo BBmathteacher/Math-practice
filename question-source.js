@@ -4,7 +4,7 @@
 // only the small live root (mpCatalog/current) is read once per sign-in.
 (function (root) {
   const CACHE = "mp-bank-v1";
-  // Above the whole catalog plus every unit (about 840 files at 42,903 questions). With a lower limit the oldest copies,
+  // Above the whole catalog plus every unit (about 840 files at 45,617 questions). With a lower limit the oldest copies,
   // which are the catalog pages, went first, and every sign-in read the catalog again.
   const MAX_ENTRIES = 1500;
   const hashName = /(?:^|\/)(index\/)?([a-f0-9]{64})\.json$/;
