@@ -61,7 +61,7 @@ jobs:
           # The runner's Microsoft apt source can fail to verify; it is not needed for the browser.
           sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
           npm install --prefix "$RUNNER_TEMP/tools" --no-audit --no-fund firebase-tools@15.39.0 firebase-admin@13 playwright@1.63.0 firebase@10.14.1
-          "$RUNNER_TEMP/tools/node_modules/.bin/playwright" install --with-deps chromium
+          "$RUNNER_TEMP/tools/node_modules/.bin/playwright" install --with-deps chromium webkit
       - name: Lazy math rendering, layout, fallback and local assets (no Firebase)
         env:
           NODE_PATH: ${{ runner.temp }}/tools/node_modules
@@ -70,6 +70,12 @@ jobs:
         env:
           NODE_PATH: ${{ runner.temp }}/tools/node_modules
         run: node tests/classroom-layout-browser.cjs
+      - name: About 40,000 synthetic questions on a phone, Chromium and WebKit (the engine of Safari; no Firebase)
+        env:
+          NODE_PATH: ${{ runner.temp }}/tools/node_modules
+          BROWSERS: chromium,webkit
+          E2E_OUT: ${{ runner.temp }}/e2e/large-catalog
+        run: node tests/large-catalog-browser.cjs
       - name: Administrator, legacy clean-up and question release scripts (emulator)
         env:
           NODE_PATH: ${{ runner.temp }}/tools/node_modules
