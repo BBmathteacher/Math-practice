@@ -1032,7 +1032,8 @@
     root.innerHTML='<h3>'+(teacher?'単元の一括公開管理':rangeMode==='challenge10'?'10分チャレンジの設定':'フリー演習の設定')+'</h3><label>科目 <select data-f="subject">'+opts(Object.keys(curriculum))+'</select></label> <label>章 <select data-f="chapter"></select></label> <label>教材レベル <select data-f="level"><option value="beginner">初級編</option><option value="standard" selected>標準編</option><option value="advanced">上級編</option></select></label><div data-f="units" class="lesson-unit-options"></div><button type="button" data-f="all" class="secondary-button">全選択／解除</button> '+(teacher?'<button type="button" data-f="publish" class="primary-button">選択範囲を公開</button> <button type="button" data-f="unpublish" class="secondary-button">非公開にする</button>':'<div style="display:flex;flex-wrap:wrap;gap:12px;margin:12px 0"><label>出題数 <select data-f="count">'+opts(["5","10","20","30","50","100","全問"])+'</select></label></div><button type="button" data-f="start" class="primary-button">演習開始</button>')+' <span data-f="status" aria-live="polite"></span>';
     const f=k=>root.querySelector('[data-f="'+k+'"]');
     const mats=()=>data.materials.filter(m=>(teacher||m.published)&&normalizeSubject(m.subject||m.unit)===f("subject").value&&chapterOf(m)===f("chapter").value&&materialLevel(m)===f("level").value);
-    const base=()=>data.questions.filter(q=>mats().some(m=>m.id===q.materialId)&&(teacher||q.published));
+    // The chosen materials are resolved once, not once per question (30,000 questions froze the screen for seconds).
+    const base=()=>{const ids=new Set(mats().map(m=>m.id));return data.questions.filter(q=>ids.has(q.materialId)&&(teacher||q.published));};
     const key=q=>JSON.stringify([q.section||"未分類",q.subunit||"未分類"]);
     function selected(){const keys=new Set([...f("units").querySelectorAll("input:checked")].map(x=>x.value));return base().filter(q=>keys.has(key(q)));}
     function candidates(){const qs=selected();return teacher?qs:qs.filter(q=>["類題","variant","演習"].includes(q.kind));}
@@ -1168,8 +1169,9 @@
     f("save").onclick=async()=>{if(!["teacher","admin"].includes(cloudRole)||!cloudReady)return;const m=data.materials.find(m=>m.id===f("material").value),units=[...f("units").querySelectorAll("input:checked")].map(x=>x.value),count=Number(f("count").value),enabled=f("enabled").checked;if(!m||!Number.isInteger(count)||count<1||count>100||(enabled&&!units.length))return alert("範囲と問題数を確認してください");const cfg={units,count,enabled};try{await writeCloud("mathPracticeMaterials",m.id,{unitTest:cfg});m.unitTest=cfg;alert("保存しました");}catch(e){alert(e.message);}};
   }
   function weakOptions(){
- const pool=data.questions.filter(q=>q.published&&data.materials.some(m=>m.id===q.materialId&&m.published)),byId=new Map(pool.map(q=>[q.id,q]));
+ const open=new Set(data.materials.filter(m=>m.published).map(m=>m.id)),pool=data.questions.filter(q=>q.published&&open.has(q.materialId)),byId=new Map(pool.map(q=>[q.id,q]));
  const family=q=>JSON.stringify([q.materialId,q.originalId||q.problemNumber||q.id]);
+ const families=new Map();for(const q of pool){const k=family(q),rows=families.get(k);if(rows)rows.push(q);else families.set(k,[q]);}
  const cutoff=new Date(today()+"T00:00:00Z");cutoff.setUTCDate(cutoff.getUTCDate()-13);const from=cutoff.toISOString().slice(0,10);
  const own=data.history.filter(h=>h.uid===cloudUser?.uid&&h.date<=today()),groups=new Map();
  for(const h of own){const q=byId.get(h.questionId);if(!q)continue;const k=family(q);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(h);}
@@ -1184,7 +1186,7 @@
    else if(active&&new Set(practice.map(h=>h.questionId)).size>=2){progress++;if(progress>=3)active=false;}
   }
   if(!active||lastWrong<from&&!hs.some(h=>h.practiceMode==="weak"&&h.reviewKey===tag&&h.date>=from))continue;
-  const all=pool.filter(q=>family(q)===k),variants=all.filter(q=>["類題","variant"].includes(q.kind));
+  const all=families.get(k),variants=all.filter(q=>["類題","variant"].includes(q.kind));
   if(all.length<2||!variants.length)continue;
   ranked.push({k,tag,progress,seed,all,variants,lastWrong,name:all[0].subunit||"未分類",wrong:hs.filter(h=>!h.correct&&h.date>=from).length,used:new Set(hs.filter(h=>h.practiceMode==="weak"&&h.reviewKey===tag).map(h=>h.questionId))});
  }
