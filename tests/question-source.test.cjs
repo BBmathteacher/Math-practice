@@ -102,13 +102,16 @@ test("a suspended or stopped account cannot open questions left in the device ca
 
 test("opening every unit of a 45,617-question release does not push the catalog pages off the device", async () => {
   const kept = new Map(), id = r => r.url;
+  let listed = 0;
   const storage = { open: async () => ({
     match: async r => kept.get(id(r)), put: async (r, body) => { kept.set(id(r), body); },
-    keys: async () => [...kept.keys()].map(url => ({ url })), delete: async r => kept.delete(id(r)),
+    keys: async () => (listed++, [...kept.keys()]).map(url => ({ url })), delete: async r => kept.delete(id(r)),
   }) };
   const cache = localCache(storage), name = n => n.toString(16).padStart(64, "0");
   for (let n = 0; n < 72 + 770; n++) await cache.put(name(n), "body " + n); // 72 catalog pages first, then the units
   assert.equal(await cache.get(name(0)), "body 0");
   for (let n = 842; n < 1700; n++) await cache.put(name(n), "body " + n);
+  assert.ok(listed <= 1, "a write does not list every copy");
+  await cache.trim();
   assert.equal(kept.size, 1500, "still bounded");
 });
