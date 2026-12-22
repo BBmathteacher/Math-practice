@@ -132,8 +132,13 @@ async function run(name){
     const button='#student-view [data-mode='+mode+'] button';
     const state=await page.evaluate(b=>{const x=document.querySelector(b);return x?{off:x.disabled,text:x.textContent}:null;},button);
     assert(state&&!state.off,name+": "+mode+" cannot start "+JSON.stringify(state));
+    console.log(name,mode,"start",JSON.stringify(state));
     await page.evaluate(b=>document.querySelector(b).click(),button);
-    await inPractice();
+    try{await inPractice();}catch(e){
+      for(let i=0;i<4;i++){console.log(name,mode,"stuck",JSON.stringify(await page.evaluate(()=>({status:document.querySelector("#save-status")?.innerText,stats:mathPracticeBankStats,reads:__reads,
+        dlg:[...document.querySelectorAll("dialog[open]")].map(d=>d.innerText.slice(0,200)),toast:document.body.innerText.slice(0,300)}))));await page.waitForTimeout(8000);}
+      console.log(name,"direct",JSON.stringify(await page.evaluate(async()=>{const c=await caches.open("mp-bank-v1"),t=performance.now(),k=await c.keys(),t1=performance.now();const r=await Promise.race([Promise.all(k.map(x=>c.match(x).then(y=>y.text()))).then(x=>x.length),new Promise(z=>setTimeout(()=>z("timeout"),9000))]);return {keys:k.length,keysMs:t1-t,r,ms:performance.now()-t1};})));
+      console.log(name,"errors",JSON.stringify(errors));throw e;}
     await answer(1);
   }
   assert.deepEqual(errors,[]);

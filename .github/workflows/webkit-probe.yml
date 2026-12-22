@@ -1,0 +1,16 @@
+name: WebKit storage probe
+on:
+  push:
+    branches: [claude/webkit-probe]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: mkdir -p "$RUNNER_TEMP/tools" && cd "$RUNNER_TEMP/tools" && npm init -y >/dev/null && npm i playwright >/dev/null && ./node_modules/.bin/playwright install --with-deps webkit >/dev/null
+      - run: for i in 1 2 3; do NODE_PATH="$RUNNER_TEMP/tools/node_modules" BROWSERS=webkit node tests/large-catalog-browser.cjs || true; done
