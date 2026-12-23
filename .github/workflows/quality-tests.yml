@@ -9,6 +9,25 @@ on:
 permissions:
   contents: read
 jobs:
+  # Trial of docs/attempt-archive.md; not connected to the app.
+  attempt-archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: "21"}
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/tools" --no-audit --no-fund firebase-tools@15.39.0 firebase-admin@13 playwright@1
+          "$RUNNER_TEMP/tools/node_modules/.bin/playwright" install --with-deps chromium webkit
+      - env:
+          NODE_PATH: ${{ runner.temp }}/tools/node_modules
+          BROWSERS: chromium,webkit
+        run: |
+          node tests/attempt-archive-browser.cjs
+          "$RUNNER_TEMP/tools/node_modules/.bin/firebase" emulators:exec --config firebase.json --only firestore --project demo-math-practice "node tests/attempt-archive.e2e.cjs"
   regressions:
     runs-on: ubuntu-latest
     steps:
@@ -124,14 +143,6 @@ jobs:
             --project demo-math-practice "node tests/e2e/sign-out.e2e.cjs"
           "$RUNNER_TEMP/tools/node_modules/.bin/firebase" emulators:exec --config firebase.json --only auth,firestore \
             --project demo-math-practice "node tests/e2e/learning-months.e2e.cjs"
-      - name: Monthly archive of learning records, trial (browsers and emulator; not connected to the app)
-        env:
-          NODE_PATH: ${{ runner.temp }}/tools/node_modules
-          BROWSERS: chromium,webkit
-        run: |
-          node tests/attempt-archive-browser.cjs
-          "$RUNNER_TEMP/tools/node_modules/.bin/firebase" emulators:exec --config firebase.json --only auth,firestore \
-            --project demo-math-practice "node tests/attempt-archive.e2e.cjs"
       - name: Weekly class event and 40-student load (emulator)
         env:
           NODE_PATH: ${{ runner.temp }}/tools/node_modules
