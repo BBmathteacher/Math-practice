@@ -1,5 +1,8 @@
 # CHANGELOG — Math Practice
 
+## Unreleased — 月次集約の通し稽古（2026-12-24）
+- 先行運用の手順をエミュレータで通す試験 `tests/load/months-rehearsal.cjs` を追加。アプリと Rules の変更はない。
+
 ## Unreleased — 大規模総合負荷試験（2026-12-24）
 - 最大10万問・300人同時の試験を追加（`tests/load/matrix.cjs`、`load-matrix.yml`）。教材が200件を超えると一覧から欠ける不具合を修正。
 - 5min Review の自作教材（100件超）と生徒の記録（30件超）が一覧から欠ける不具合を修正。生徒の記録は新しい順に30件ずつ表示。
