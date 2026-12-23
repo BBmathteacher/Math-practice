@@ -4,12 +4,21 @@
 // only the small live root (mpCatalog/current) is read once per sign-in.
 (function (root) {
   const CACHE = "mp-bank-v1";
-  const MAX_ENTRIES = 300;
+  // Above the whole catalog plus every unit (about 840 files at 45,617 questions). With a lower limit the oldest copies,
+  // which are the catalog pages, went first, and every sign-in read the catalog again.
+  const MAX_ENTRIES = 1500;
   const hashName = /(?:^|\/)(index\/)?([a-f0-9]{64})\.json$/;
 
   function localCache(storage = root.caches) {
     if (!storage || typeof storage.open !== "function") return null;
     const key = hash => new Request(new URL("/__mp-bank/" + hash, root.location?.href || "https://mp.invalid/").href);
+    let timer = 0;
+    async function trim() {
+      try {
+        const cache = await storage.open(CACHE), keys = await cache.keys();
+        for (const old of keys.slice(0, Math.max(0, keys.length - MAX_ENTRIES))) await cache.delete(old);
+      } catch { /* the next burst tries again */ }
+    }
     return {
       async get(hash) {
         try { return await (await (await storage.open(CACHE)).match(key(hash)))?.text() ?? null; } catch { return null; }
@@ -18,10 +27,13 @@
         try {
           const cache = await storage.open(CACHE);
           await cache.put(key(hash), new Response(body, {headers: {"content-type": "application/json"}}));
-          const keys = await cache.keys();
-          for (const old of keys.slice(0, Math.max(0, keys.length - MAX_ENTRIES))) await cache.delete(old);
+          // Listing every copy is slow in Safari (350 files took 30 s when each write listed them): once after a burst.
+          clearTimeout(timer);
+          timer = setTimeout(trim, 3000);
+          timer.unref?.();
         } catch { /* quota or private mode: work without the device cache */ }
       },
+      trim,
       async remove(hash) { try { await (await storage.open(CACHE)).delete(key(hash)); } catch { /* ignore */ } },
     };
   }

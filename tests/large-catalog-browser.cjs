@@ -2,10 +2,13 @@
 //   NODE_PATH=<playwright> BROWSERS=chromium,webkit node tests/large-catalog-browser.cjs
 // Checks on a phone screen: the page never freezes after sign-in, every subject × chapter × level lists exactly its own
 // questions, and every student mode that needs no class delivery starts, shows four choices, formulas and a solution.
-const http=require("node:http"),fs=require("node:fs"),path=require("node:path"),assert=require("node:assert/strict");
+const https=require("node:https"),{execFileSync}=require("node:child_process"),os=require("node:os"),fs=require("node:fs"),path=require("node:path"),assert=require("node:assert/strict");
 const playwright=require("playwright");
 const {build,hierarchy}=require("../question-bank-build.cjs");
-const root=path.resolve(__dirname,".."),PORT=8127,ORIGIN="http://127.0.0.1:"+PORT;
+const root=path.resolve(__dirname,".."),PORT=8127,ORIGIN="https://127.0.0.1:"+PORT;
+// WebKit keeps device copies (Cache Storage) only on https pages, as in production: a throwaway certificate for this run.
+const tls=fs.mkdtempSync(path.join(os.tmpdir(),"mp-tls-"));
+execFileSync("openssl",["req","-x509","-newkey","rsa:2048","-nodes","-days","2","-subj","/CN=127.0.0.1","-keyout",tls+"/key.pem","-out",tls+"/cert.pem"],{stdio:"ignore"});
 const MAX_FREEZE=Number(process.env.MAX_FREEZE_MS||1500);
 
 // ---- synthetic catalog: 6 subjects × 3 chapters × 3 levels × 12 units × 60 questions = 38,880
@@ -54,7 +57,7 @@ F.firestore.Timestamp=TS;F.firestore.FieldValue={serverTimestamp:()=>new TS(Date
 const lists={mathPracticeMaterials:Object.fromEntries(Object.entries(docs).filter(([k])=>k.startsWith("mathPracticeMaterials/")).map(([k,v])=>[k.split("/")[1],v])),
   mathPracticeAttempts:Object.fromEntries(history.map((h,i)=>["h"+i,h]))};
 const types={".js":"text/javascript",".css":"text/css",".html":"text/html",".woff2":"font/woff2",".png":"image/png",".webp":"image/webp"};
-const server=http.createServer((req,res)=>{
+const server=https.createServer({key:fs.readFileSync(tls+"/key.pem"),cert:fs.readFileSync(tls+"/cert.pem")},(req,res)=>{
   const p=decodeURIComponent(new URL(req.url,ORIGIN).pathname),send=(s,t,b)=>{res.writeHead(s,{"Content-Type":t});res.end(b);};
   if(p.startsWith("/__db/")){const k=p.slice(6),v=k.includes("/")?docs[k]:lists[k]||{};return v?send(200,"application/json",JSON.stringify(v)):send(404,"text/plain","");}
   const file=path.join(root,p==="/"?"index.html":p);
@@ -66,8 +69,9 @@ async function run(name){
   let browser;
   try{
   const executablePath=name==="chromium"?process.env.CHROMIUM_PATH:undefined;
-  browser=await playwright[name].launch(executablePath?{executablePath,args:["--no-sandbox"]}:{});
-  const context=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:name!=="firefox",hasTouch:true});
+  // A profile on disk, as on a real device: WebKit drops Cache Storage at a reload in a private (ephemeral) context.
+  const context=browser=await playwright[name].launchPersistentContext(fs.mkdtempSync(path.join(os.tmpdir(),"mp-profile-")),{...(executablePath?{executablePath,args:["--no-sandbox"]}:{}),
+    ignoreHTTPSErrors:true,viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:name!=="firefox",hasTouch:true});
   await context.route(/gstatic\.com\/firebasejs/,r=>r.fulfill({contentType:"text/javascript",body:r.request().url().includes("app-compat")?sdk:""}));
   await context.route(/fonts\.(googleapis|gstatic)\.com/,r=>r.fulfill({contentType:"text/css",body:""}));
   const page=await context.newPage(),errors=[],shot=async n=>{if(process.env.E2E_OUT){fs.mkdirSync(process.env.E2E_OUT,{recursive:true});await page.screenshot({path:path.join(process.env.E2E_OUT,name+"-"+n+".png"),fullPage:true});}};
@@ -123,7 +127,7 @@ async function run(name){
   const second=await signIn();
   assert(second<MAX_FREEZE,name+": froze for "+second+" ms at the second sign-in");
   const stats=await page.evaluate(()=>window.mathPracticeBankStats);
-  if(name==="chromium")assert.equal(stats.mpCatalogPages||0,0,"the catalog was read again");
+  assert.equal(stats.mpCatalogPages||0,0,"the catalog was read again");
   for(const mode of ["weak","daily","spaced","retry"]){
     const button='#student-view [data-mode='+mode+'] button';
     const state=await page.evaluate(b=>{const x=document.querySelector(b);return x?{off:x.disabled,text:x.textContent}:null;},button);
