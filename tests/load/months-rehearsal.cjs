@@ -15,13 +15,19 @@ const weakView = (m, today) => { const from = jst(Date.parse(today) - 30 * DAY);
 const cellView = list => { const t = {}; for (const c of list) { const k = [c.subject, c.subunit, c.mode].join("|"); t[k] = [(t[k]?.[0] || 0) + c.n, (t[k]?.[1] || 0) + c.c]; } return Object.entries(t).sort(); };
 
 class Student {
-  constructor(user, classId, seat, book) { Object.assign(this, {user, classId, seat, rows: [], docs: 0, rand: rng(seat * 7919 + classId.length), db: open(user, book)}); }
+  constructor(user, classId, seat, book) { Object.assign(this, {user, classId, seat, rows: [], docs: 0, touched: new Map(), first: new Map(), rand: rng(seat * 7919 + classId.length), db: open(user, book)}); }
   // One record as the app stores it: up to five answers of one sitting.
   record(at) {
-    const r = this.rand, id = crypto.randomUUID(), mode = ["normal", "normal", "weak", "spaced", "daily5"][Math.floor(r() * 5)], start = Math.floor(r() * questions.length), date = jst(at);
-    const answers = Array.from({length: 5}, (_, i) => { const q = questions[(start + i) % questions.length], key = L.spacedKey(q);
+    const r = this.rand, id = crypto.randomUUID(), start = Math.floor(r() * questions.length), date = jst(at), qs = Array.from({length: 5}, (_, i) => questions[(start + i) % questions.length]);
+    let mode = ["normal", "normal", "weak", "spaced", "daily5"][Math.floor(r() * 5)];
+    // The app offers 苦手克服 only for families with a wrong answer or practice in the last 30 days, and 間隔反復 only after a first free practice.
+    if (mode === "weak" && !qs.every(q => at - this.touched.get(L.weakKey(q)) < 30 * DAY)) mode = "normal";
+    if (mode === "spaced" && !qs.every(q => this.first.has(L.spacedKey(q)))) mode = "normal";
+    const answers = qs.map((q, i) => { const key = L.spacedKey(q), correct = r() < 0.7;
+      if (mode === "normal" && !this.first.has(key)) this.first.set(key, date);
+      if (mode === "weak" || !correct) this.touched.set(L.weakKey(q), at);
       return {id: crypto.randomUUID(), questionId: q.id, materialId: q.materialId, materialTitle: "教材 " + q.materialId, subject: "数学A", chapter: "章", section: "節", subunit: "単元" + q.materialId, problemNumber: q.originalId, kind: "類題",
-        correct: r() < 0.7, selected: 0, practiceMode: mode, reviewKey: mode === "weak" ? "weak3:" + L.weakKey(q) : mode === "spaced" ? key + "|" + date + "|1" : "", answeredAt: at + i * 1000}; });
+        correct, selected: 0, practiceMode: mode, reviewKey: mode === "weak" ? "weak3:" + L.weakKey(q) : mode === "spaced" ? key + "|" + this.first.get(key) + "|" + [1, 3, 6][start % 3] : "", answeredAt: at + i * 1000}; });
     const doc = {uid: this.user.uid, classId: this.classId, studentEmail: this.user.email, date, v: 2, n: 5, ids: answers.map(a => a.id), answers, createdAt: TS.fromMillis(at + 6000)};
     this.rows.push(...Outbox.expand(id, doc)); this.docs++;
     return ["mathPracticeAttempts/" + id, doc];
