@@ -79,14 +79,21 @@ async function run(name){
     filter:"*,*::before,*::after,::backdrop{filter:none!important;backdrop-filter:none!important}",transform:"button,button:hover,button:active{transform:none!important}",
     all:"*,*::before,*::after,::backdrop{transition:none!important;animation:none!important;filter:none!important;backdrop-filter:none!important}button,button:hover,button:active{transform:none!important}"}[process.env.CSS_OFF]);
   const page=await context.newPage(),errors=[],shot=async n=>{if(process.env.E2E_OUT){fs.mkdirSync(process.env.E2E_OUT,{recursive:true});await page.screenshot({path:path.join(process.env.E2E_OUT,name+"-"+n+".png"),fullPage:true});}};
-  // A page that is being left may still be tidying its device copies (question-source.js trim); WebKit reports the stopped
-  // work as an error of the old page. Counted, and accepted only between the start of a navigation and the new document.
-  let leaving=false,left=0;
-  page.on("pageerror",e=>{if(leaving&&e.message==="Cache API operation failed: Context is stopped"){left++;return;}errors.push(e.message);console.log("STEP PAGE ERROR "+(e.name+": "+e.message+" "+(e.stack||"")).replace(/\s+/g," ").slice(0,500));});
-  page.on("dialog",d=>d.accept());
   // Where a run stopped, and whether the page died or only stopped answering.
   const t0=Date.now(),step=x=>console.log("STEP "+((Date.now()-t0)/1000).toFixed(1)+"s "+x);
   page.on("crash",()=>step("PAGE CRASHED"));
+  // A page that is being left may still be tidying its device copies (question-source.js trim); WebKit reports the stopped
+  // work as an error of the old page. Counted, and accepted only between the start of a navigation and the new document.
+  let leaving=false,left=0;
+  if(process.env.TRACE_CACHE){ // which document reports the error, and which cache operation was running
+    await context.addInitScript(()=>{const id=Math.random().toString(36).slice(2,6),say=x=>console.log("DOC "+id+" "+Math.round(performance.now())+"ms "+x);say("start");
+      addEventListener("unhandledrejection",e=>say("UNHANDLED "+e.reason));addEventListener("pagehide",()=>say("pagehide"));
+      let n=0;const wrap=(o,k)=>{const f=o[k];o[k]=function(...a){const i=++n,p=f.apply(this,a);say("cache "+k+" #"+i);p.then(()=>say("done #"+i),e=>say("REJECTED #"+i+" "+k+" "+e));return p;};};
+      if(self.Cache)for(const k of["put","keys","delete"])wrap(Cache.prototype,k);});
+    page.on("console",m=>{if(m.text().startsWith("DOC "))step(m.text());});
+  }
+  page.on("pageerror",e=>{if(leaving&&e.message==="Cache API operation failed: Context is stopped"){left++;return;}errors.push(e.message);console.log("STEP PAGE ERROR "+(e.name+": "+e.message+" "+(e.stack||"")).replace(/\s+/g," ").slice(0,500));});
+  page.on("dialog",d=>d.accept());
   const signIn=async()=>{
     step("sign in");
     leaving=true;await page.goto(ORIGIN+"/index.html",{waitUntil:"commit"});await page.evaluate(()=>1);leaving=false;await page.waitForLoadState();
