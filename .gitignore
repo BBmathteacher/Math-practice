@@ -7,3 +7,4 @@ legacy-audit/
 bank-release/
 release/
 *.report.json
+__pycache__/
