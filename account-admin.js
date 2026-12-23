@@ -193,10 +193,13 @@
   async function loadGroupCounts(current) {
     const cached = groupCache();
     const visible = classes.filter(row => ctx.viewRole === "teacher" ? true : false);
-    const targets = visible.slice(0, 12);
+    // The open class: its roster and codes are read by loadRoster() at the same time, so they are not asked twice.
+    // In saving mode the other classes show 「—」 until they are opened.
+    const more = window.MathPracticeSaver?.allows("overview") !== false;
+    const targets = visible.filter(row => row.id !== classSelect.value && (more || cached[row.id])).slice(0, 12);
     await Promise.all(targets.map(async row => {
       const hit = cached[row.id];
-      if (hit && Date.now() - hit.at < GROUP_TTL) { groupInfo.set(row.id, hit); return; }
+      if (hit && (!more || Date.now() - hit.at < GROUP_TTL)) { groupInfo.set(row.id, hit); return; }
       try {
         const [people, codes] = await Promise.all([
           ctx.db.collection("mpAccess").where("classId","==",row.id).where("role","==","student").limit(PAGE).get({source:"server"}),

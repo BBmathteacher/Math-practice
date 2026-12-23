@@ -35,8 +35,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await kit.seed("mpAccess/" + uid, {role: "student", status: "approved", classId: CLASS, number: 40, name: "計測 生徒"});
     await login(s.page, "student", "newDevice");
     const reopen = async () => { await s.page.goto(`http://127.0.0.1:${PORT}/index.html?emulator=1`); await s.page.waitForFunction(() => window.mathPracticeFirebase?.auth); };
-    await reopen(); await s.page.waitForFunction(() => mathPracticeFirebase.auth.currentUser); await login(s.page, "student", "sameDevice");
-    await s.page.click("#auth-logout"); await s.page.waitForFunction(() => !mathPracticeFirebase.auth.currentUser); await reopen();
+    await reopen(); await s.page.waitForFunction(() => window.mathPracticeFirebase?.auth?.currentUser); await login(s.page, "student", "sameDevice");
+    await s.page.click("#auth-logout"); await s.page.waitForFunction(() => window.mathPracticeFirebase?.auth && !mathPracticeFirebase.auth.currentUser); await reopen();
     await kit.signIn(s.page, "day-student"); await login(s.page, "student", "afterSignOut");
 
     // ---- Weekly: the teacher watches for 245 s; the student takes it and stays on the ranking for 130 s; 19 classmates finish meanwhile.
