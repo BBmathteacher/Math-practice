@@ -132,24 +132,26 @@
   }
   const time=ms=>{const s=Math.max(0,Math.floor((ms||0)/1000));return Math.floor(s/60)+":"+String(s%60).padStart(2,"0");};
 
-  // Auto-refresh that runs only while the ranking is on screen and the page is visible, a limited number of
-  // times, never two requests at once. No listener: each run is one bounded query.
-  function autoRefresh(run,{interval=60000,maxRuns=10,visible=()=>true,shown=()=>true,timers=root}={}) {
-    let timer=null, runs=0, busy=false, stopped=false;
-    const tick=async()=>{
-      timer=null;
-      if(stopped||!shown()) {stop();return;}
-      if(visible()&&!busy&&runs<maxRuns) {busy=true;runs++;try{await run("auto");}catch{}finally{busy=false;}}
-      if(runs>=maxRuns) {stop();return;}
-      if(!stopped) timer=timers.setTimeout(tick,interval);
+  // A live query that costs one read per entry and one per new entry, instead of reading everything again at each
+  // refresh. It runs only while it is on screen: it ends after `life`, when its panel is gone, and after the page has
+  // been hidden for `grace`; it comes back with the page if its time is not over. open() starts it again.
+  function live(subscribe,{life=300000,grace=60000,visible=()=>true,shown=()=>true,page=root.document,timers=root,now=()=>Date.now()}={}) {
+    let off=null, until=0, tick=null, hiddenAt=null;
+    const pause=()=>{const f=off;off=null;f?.();};
+    const onPage=()=>{if(visible()){hiddenAt=null;if(!off&&now()<until&&shown())off=subscribe();}else hiddenAt??=now();};
+    const check=()=>{
+      tick=null;
+      if(!shown()||now()>=until) {close();return;}
+      if(hiddenAt!==null&&now()-hiddenAt>=grace) pause();
+      tick=timers.setTimeout(check,Math.min(15000,life));
     };
-    function stop(){stopped=true;if(timer!==null)timers.clearTimeout(timer);timer=null;}
-    timer=timers.setTimeout(tick,interval);
-    return {stop,get runs(){return runs;},get active(){return !stopped;}};
+    function open() {close();until=now()+life;hiddenAt=visible()?null:now();page?.addEventListener("visibilitychange",onPage);off=subscribe();tick=timers.setTimeout(check,Math.min(15000,life));}
+    function close() {pause();until=0;if(tick!==null)timers.clearTimeout(tick);tick=null;page?.removeEventListener("visibilitychange",onPage);}
+    return {open,close,get active(){return off!==null;}};
   }
 
   const api={DAY,day,dateKey,startOf,scope,draw,loadPool,permute,period,claimId,sortKey,clean,cleanComment,validateEvent,state,millis,
-    rank,summary,nextAggregate,wrongItems,time,autoRefresh,wrongLimit,wrongCount,livesLeft,livesExhausted,lifeLabel,TITLE_MAX,COMMENT_MAX,COUNTS,LOCKS,ATTEMPTS};
+    rank,summary,nextAggregate,wrongItems,time,live,wrongLimit,wrongCount,livesLeft,livesExhausted,lifeLabel,TITLE_MAX,COMMENT_MAX,COUNTS,LOCKS,ATTEMPTS};
   if(typeof module!=="undefined") module.exports=api;
   else root.MathPracticeWeekly=api;
 })(typeof window==="undefined"?globalThis:window);

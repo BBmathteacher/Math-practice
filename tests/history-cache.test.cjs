@@ -51,3 +51,20 @@ test("quota failure removes the entry instead of keeping a partial one", () => {
   assert.equal(cache.save("u1", [row("a", "u1", 1)], s), false);
   assert.equal(s.map.has(cache.PREFIX + "u1"), false);
 });
+
+test("sign-out leaves nothing personal except work the server has not received", () => {
+  const s = memory(), tab = memory(), now = Date.now();
+  cache.save("u1", [row("a", "u1", 1)], s);
+  s.setItem("mp-class-records-v2:t1:c1", "{}"); s.setItem("mp-weekly-claim:x", "{}");
+  s.setItem("mp-review-done:u1:d", "{}"); s.setItem("mp-review-hist:u1:d", "1"); s.setItem("mp-review-scope:t1", "[]");
+  s.setItem("math-practice-weekly2:u1:e:all", JSON.stringify({started: now, saved: true, result: {}}));
+  s.setItem("math-practice-weekly2:u1:old:all", JSON.stringify({started: now - 40 * 86400000}));
+  s.setItem("mp-review-run:u1:old", JSON.stringify({startedAt: now - 40 * 86400000}));
+  tab.setItem("mp-staff-groups:t1", "{}"); tab.setItem("mp-staff-class", "c1");
+  // Not received by the server yet.
+  s.setItem("mp-outbox-v1:u1", "[]"); s.setItem("math-practice-weekly2:u1:now:all", JSON.stringify({started: now}));
+  s.setItem("mp-review-run:u1:now", JSON.stringify({startedAt: now}));
+  cache.clearAll(s, tab);
+  assert.deepEqual([...s.map.keys()].sort(), ["math-practice-weekly2:u1:now:all", "mp-outbox-v1:u1", "mp-review-run:u1:now"]);
+  assert.equal(tab.map.size, 0);
+});

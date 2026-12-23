@@ -69,18 +69,20 @@ test("wrong answers keep the original question and the chosen original choice", 
   assert.equal(p.choiceOrder[p.answer], 2);
 });
 
-test("auto-refresh runs only while shown and visible, at most maxRuns, never overlapping", async () => {
-  const queue = [];
-  const timers = {setTimeout: fn => { queue.push(fn); return queue.length; }, clearTimeout: () => {}};
-  let visible = false, shown = true, runs = 0;
-  const auto = w.autoRefresh(async () => { runs++; }, {interval: 1, maxRuns: 2, visible: () => visible, shown: () => shown, timers});
-  await queue.shift()(); assert.equal(runs, 0, "hidden page: no request");
-  visible = true;
-  await queue.shift()(); await queue.shift()(); assert.equal(runs, 2);
-  assert.equal(auto.active, false, "stops after maxRuns");
-  assert.equal(queue.length, 0);
-  const second = w.autoRefresh(async () => { runs++; }, {interval: 1, maxRuns: 5, visible: () => true, shown: () => false, timers});
-  await queue.shift()(); assert.equal(second.active, false, "closed screen stops the timer");
+test("a live ranking ends with its time, its screen or a long-hidden page, and comes back with the page", () => {
+  let time = 0, tick = null, visible = true, shown = true, opened = 0, closed = 0, onPage = null;
+  const timers = {setTimeout: fn => { tick = fn; return 1; }, clearTimeout: () => { tick = null; }};
+  const page = {addEventListener: (_, fn) => { onPage = fn; }, removeEventListener: () => { onPage = null; }};
+  const watch = w.live(() => { opened++; return () => { closed++; }; },
+    {life: 300000, grace: 60000, visible: () => visible, shown: () => shown, page, timers, now: () => time});
+  const run = () => { const f = tick; tick = null; f(); };
+  watch.open(); assert.equal(opened, 1); assert.equal(watch.active, true);
+  visible = false; onPage(); time += 30000; run(); assert.equal(watch.active, true, "a short look elsewhere keeps it");
+  time += 40000; run(); assert.equal(watch.active, false, "a long-hidden page stops it");
+  visible = true; onPage(); assert.equal(opened, 2); assert.equal(watch.active, true);
+  time += 300000; run(); assert.equal(watch.active, false, "its time is over");
+  assert.equal(tick, null); assert.equal(onPage, null); assert.equal(closed, 2);
+  watch.open(); shown = false; run(); assert.equal(watch.active, false, "closed screen stops it");
 });
 
 test("network retry: transient errors are retried, refusals are not", async () => {

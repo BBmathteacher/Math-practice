@@ -2,6 +2,10 @@ name: Quality tests
 on:
   pull_request:
   workflow_dispatch:
+    inputs:
+      baseline:
+        description: "Commit to compare the measured Firestore reads with (empty: no measurement)"
+        default: ""
 permissions:
   contents: read
 jobs:
@@ -12,7 +16,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - run: for f in app.js staff-inventory.js dashboard.js review-studio-core.js review-studio.js review-match.js firebase-auth.js firebase-target.js account-admin.js history-cache.js question-source.js attempt-outbox.js class-records.js learning-monthly.js question-bank-build.cjs question-bank-verify.cjs question-bank-audit.cjs scripts/publish-bank.cjs scripts/replace-subject-release.cjs scripts/prune-old-materials.cjs scripts/trial-bank-reconcile.cjs net-retry.js weekly-challenge.js scripts/ops-checkpoint.cjs tests/load/weekly-read-estimate.cjs; do node --check "$f"; done
+      - run: for f in app.js material-index.js staff-inventory.js dashboard.js review-studio-core.js review-studio.js review-match.js firebase-auth.js firebase-target.js account-admin.js history-cache.js question-source.js attempt-outbox.js class-records.js learning-monthly.js question-bank-build.cjs question-bank-verify.cjs question-bank-audit.cjs scripts/publish-bank.cjs scripts/replace-subject-release.cjs scripts/prune-old-materials.cjs scripts/trial-bank-reconcile.cjs net-retry.js weekly-challenge.js exam-plan.js scripts/ops-checkpoint.cjs tests/load/weekly-read-estimate.cjs tests/load/read-billing.cjs tests/load/classroom-day.e2e.cjs tests/e2e/exam-plan.e2e.cjs; do node --check "$f"; done
       - name: Free-practice retry and first-accuracy regressions
         run: node --test tests/classroom-refresh.test.cjs tests/combined-refresh.test.cjs
       - name: Rules controlled release (offline mocks)
@@ -23,7 +27,7 @@ jobs:
         run: node --test tests/private-bank-preflight.test.cjs tests/private-bank-gateway.test.cjs tests/private-bank-client.test.cjs
       - name: No question bodies in the public repository
         run: node tests/public-repo-guard.cjs
-      - run: node --test tests/unit.test.js tests/question-bank.test.cjs tests/question-catalog.test.cjs tests/staff-inventory.test.cjs tests/firebase-target.test.cjs tests/history-cache.test.cjs tests/question-release.test.cjs tests/question-source.test.cjs tests/attempt-outbox.test.cjs tests/class-records.test.cjs tests/learning-monthly.test.cjs tests/trial-bank-reconcile.test.cjs tests/import-transaction.test.cjs tests/review-preview.test.cjs tests/review-grading.test.cjs tests/weekly-multi.test.cjs tests/review-studio.test.cjs tests/review-reuse.test.cjs
+      - run: node --test tests/unit.test.js tests/question-bank.test.cjs tests/question-catalog.test.cjs tests/staff-inventory.test.cjs tests/firebase-target.test.cjs tests/history-cache.test.cjs tests/question-release.test.cjs tests/question-source.test.cjs tests/attempt-outbox.test.cjs tests/class-records.test.cjs tests/learning-monthly.test.cjs tests/trial-bank-reconcile.test.cjs tests/import-transaction.test.cjs tests/review-preview.test.cjs tests/review-grading.test.cjs tests/weekly-multi.test.cjs tests/review-studio.test.cjs tests/review-reuse.test.cjs tests/material-index.test.cjs tests/load/read-billing.test.cjs
       - run: node --test tests/math-katex.test.cjs tests/math-figure.test.cjs tests/admin-target.test.cjs
       - run: node learning-migration.test.cjs
   access-policy:
@@ -106,6 +110,16 @@ jobs:
         run: |
           "$RUNNER_TEMP/tools/node_modules/.bin/firebase" emulators:exec --config firebase.json --only auth,firestore \
             --project demo-math-practice "node tests/e2e/review-reuse.e2e.cjs"
+      - name: Learning plan, and what stays on a device after sign-out (emulator)
+        env:
+          NODE_PATH: ${{ runner.temp }}/tools/node_modules
+          FIREBASE_COMPAT_DIR: ${{ runner.temp }}/tools/node_modules/firebase
+          E2E_OUT: ${{ runner.temp }}/e2e/exam-plan
+        run: |
+          "$RUNNER_TEMP/tools/node_modules/.bin/firebase" emulators:exec --config firebase.json --only auth,firestore \
+            --project demo-math-practice "node tests/e2e/exam-plan.e2e.cjs"
+          "$RUNNER_TEMP/tools/node_modules/.bin/firebase" emulators:exec --config firebase.json --only auth,firestore \
+            --project demo-math-practice "node tests/e2e/sign-out.e2e.cjs"
       - name: Weekly class event and 40-student load (emulator)
         env:
           NODE_PATH: ${{ runner.temp }}/tools/node_modules
@@ -123,4 +137,40 @@ jobs:
         with:
           name: accounts-e2e
           path: ${{ runner.temp }}/e2e
-
+  measured-reads:
+    if: github.event_name == 'workflow_dispatch' && inputs.baseline != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.baseline }}
+          path: baseline-app
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
+          npm install --prefix "$RUNNER_TEMP/tools" --no-audit --no-fund firebase-tools@15.39.0 firebase-admin@13 playwright@1.63.0 firebase@10.14.1
+          "$RUNNER_TEMP/tools/node_modules/.bin/playwright" install --with-deps chromium
+          mkdir -p "$RUNNER_TEMP/reads"
+      - name: The same school day with the baseline app and with this one (emulator)
+        env:
+          NODE_PATH: ${{ runner.temp }}/tools/node_modules
+          FIREBASE_COMPAT_DIR: ${{ runner.temp }}/tools/node_modules/firebase
+          E2E_OUT: ${{ runner.temp }}/reads
+        run: |
+          run() { "$RUNNER_TEMP/tools/node_modules/.bin/firebase" emulators:exec --config firebase.json --only auth,firestore --project demo-math-practice "node tests/load/classroom-day.e2e.cjs"; }
+          failed=0
+          APP_ROOT="$PWD/baseline-app" LABEL=before run || failed=1
+          LABEL=after run || failed=1
+          exit $failed
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: measured-reads
+          path: ${{ runner.temp }}/reads

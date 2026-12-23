@@ -121,6 +121,7 @@ function readBank(dir) {
   return {manifest: JSON.parse(fs.readFileSync(path.join(dir, "manifest.json"), "utf8")), files};
 }
 
+const INDEX = require("../material-index.js").ID;
 async function switchMaterials(db, FieldValue, {subject, report, apply, before}) {
   const snap = await db.collection("mathPracticeMaterials").get();
   if (report.mode === "append" || !report.newMaterials?.length) throw Error("This report adds questions to published materials; there is nothing to switch.");
@@ -137,6 +138,7 @@ async function switchMaterials(db, FieldValue, {subject, report, apply, before})
   if (!plan.length) { console.log("Already switched. Previous values are in " + before); return; }
   const batch = db.batch();
   for (const r of plan) batch.update(db.collection("mathPracticeMaterials").doc(r.id), {published: r.to, updatedAt: FieldValue.serverTimestamp()});
+  batch.delete(db.collection("mathPracticeMaterials").doc(INDEX)); // the students' list; staff sign-in builds it again
   await batch.commit();
   console.log("Switched " + plan.length + " material(s). Previous values saved to " + before);
 }
@@ -151,6 +153,7 @@ async function main() {
     if (!opt.apply) { console.log("Dry run only. Re-run with --apply to restore."); return; }
     const batch = db.batch();
     for (const r of rows) batch.update(db.collection("mathPracticeMaterials").doc(r.id), {published: r.published, updatedAt: FieldValue.serverTimestamp()});
+    batch.delete(db.collection("mathPracticeMaterials").doc(INDEX));
     await batch.commit();
     console.log("Restored " + rows.length + " material(s).");
     return;

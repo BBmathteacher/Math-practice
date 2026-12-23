@@ -81,16 +81,20 @@ function countOps(page) {
   return page.evaluate(() => {
     const ops = window.__ops = {docsRead: 0, writes: 0, submissions: 0};
     const D = firebase.firestore.DocumentReference.prototype, Q = firebase.firestore.Query.prototype, W = firebase.firestore.WriteBatch.prototype;
+    window.__fly = 0;
+    const track = p => { window.__fly++; const done = () => { window.__fly--; }; p.then(done, done); return p; };
     const get = D.get, set = D.set, update = D.update, query = Q.get, commit = W.commit;
-    D.get = function (...a) { ops.docsRead++; return get.apply(this, a); };
+    D.get = function (...a) { ops.docsRead++; return track(get.apply(this, a)); };
     D.set = function (...a) { ops.writes++; if (this.path.startsWith("mpReviewSubmissions/")) ops.submissions++; return set.apply(this, a); };
     D.update = function (...a) { ops.writes++; return update.apply(this, a); };
     W.commit = function (...a) { ops.writes++; return commit.apply(this, a); };
-    Q.get = function (...a) { return query.apply(this, a).then(x => { ops.docsRead += Math.max(1, x.size); return x; }); };
+    Q.get = function (...a) { return track(query.apply(this, a).then(x => { ops.docsRead += Math.max(1, x.size); return x; })); };
   });
 }
 const ops = page => page.evaluate(() => ({...window.__ops}));
 const resetOps = page => page.evaluate(() => { for (const k in window.__ops) window.__ops[k] = 0; });
+// The home screen's own requests have finished (nothing in flight for a second), so they are not counted below.
+const quiet = async page => { for (let n = 0; n < 5;) { await page.waitForTimeout(200); n = await page.evaluate(() => window.__fly) ? 0 : n + 1; } };
 const noOverflow = page => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
 const shot = (page, name) => page.screenshot({path: path.join(OUT, name + ".png"), fullPage: false});
 
@@ -157,6 +161,7 @@ async function main() {
     await teacherHome(t);
     check("entry: 写真から作成 and 教材から作成 on the 5min Review card",
       (await t.page.locator("[data-action=review] [data-review-tab=photo]").count()) === 1 && (await t.page.locator("[data-action=review] [data-review-tab=bank]").count()) === 1);
+    await quiet(t.page);
     await resetOps(t.page);
     await t.page.click("[data-review-tab=bank]");
     await waitInfo(t.page);

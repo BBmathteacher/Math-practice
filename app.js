@@ -96,6 +96,15 @@
   }
   let cloudUser = null, cloudRole = "student", cloudReady = false;
   const cloud = () => window.mathPracticeFirebase?.db;
+  // Staff read every material at sign-in; if the students' one-document list differs, it is corrected here.
+  async function repairMaterialIndex(db, materials) {
+    const index = window.MathPracticeMaterialIndex;
+    try {
+      const release = (await db.collection("mpCatalog").doc("current").get({source:"server"})).data()?.release;
+      const next = index.repair(materials.find(m => m.id === index.ID), materials, release);
+      if (next) await db.collection("mathPracticeMaterials").doc(index.ID).set(next);
+    } catch { /* students read the materials themselves until the next staff sign-in */ }
+  }
   async function loadCloudData() {
     const db = cloud(); if (!db || !cloudUser) return;
     const current = ++loadVersion;
@@ -105,11 +114,21 @@
       const questions = staff ? Promise.resolve([]) : bank.open().catch(() => null);
       setCloudStatus(staff ? "教材と担当クラスを読み込み中…" : "教材・学習記録を読み込み中…");
       const slow = setTimeout(() => { if (current === loadVersion && !cloudReady) setCloudStatus("読み込みに時間がかかっています（通信が遅い可能性があります）…"); }, 4000);
-      const [materialsSnap, catalog, historyDocs] = await Promise.all([
-        netRetry(() => materialQuery.limit(200).get({source:"server"})), questions, historySnapshot(db, staff)
+      const index = window.MathPracticeMaterialIndex, indexRef = db.collection("mathPracticeMaterials").doc(index.ID);
+      const readMaterials = async () => (await netRetry(() => materialQuery.limit(200).get({source:"server"}))).docs
+        .map(d => ({...d.data(), id:d.id}));
+      // Students: one document lists the published materials (material-index.js). When it is missing, old or belongs
+      // to another release than the live catalog, the materials themselves are read.
+      const listMaterials = async () => {
+        if (staff || preview) return readMaterials();
+        const [copy] = await Promise.all([indexRef.get({source:"server"}).then(d => d.data(), () => null), questions]);
+        return index.read(copy, window.mathPracticeBankStats?.release) || readMaterials();
+      };
+      const [allMaterials, catalog, historyDocs] = await Promise.all([listMaterials(), questions, historySnapshot(db, staff)
       ]).finally(() => clearTimeout(slow));
       if (current !== loadVersion) return;
-      data.materials = materialsSnap.docs.map(d => {const m={id:d.id,...d.data()};for(const k of ["dailyChallenge","unitTest"]){if(Array.isArray(m[k]?.units))m[k]={...m[k],units:[...new Set(m[k].units.map(textbookUnit))]};}return m;});
+      if (staff && allMaterials.length < 200) repairMaterialIndex(db, allMaterials);
+      data.materials = allMaterials.filter(m => m.id !== index.ID).map(m => {for(const k of ["dailyChallenge","unitTest"]){if(Array.isArray(m[k]?.units))m[k]={...m[k],units:[...new Set(m[k].units.map(textbookUnit))]};}return m;});
       if (!staff) {
         const visible = new Set(data.materials.map(m => m.id));
         data.questions = (bank.hierarchical ? data.questions : catalog || []).filter(q => visible.has(q.materialId)).map(q => ({...q, subunit:reviewedUnit(q,q.subunit)}));
@@ -173,7 +192,17 @@
       : "教材目録を取得できません。通信状態を確認し「教材目録を再取得」をお試しください。";
   }
   function setCloudStatus(message) { const el=$("save-status"); if(el){el.textContent=message;el.dataset.state="connected";} }
-  async function writeCloud(collection,id,payload) { const db=cloud(); if(!db||!cloudUser||!cloudReady)throw new Error("未接続"); await db.collection(collection).doc(id).set(payload,{merge:true}); setCloudStatus("Firebase保存済み"); }
+  async function writeCloud(collection,id,payload) { const db=cloud(); if(!db||!cloudUser||!cloudReady)throw new Error("未接続"); 
+    const ref=db.collection(collection).doc(id);
+    if(collection!=="mathPracticeMaterials") await ref.set(payload,{merge:true});
+    else {
+      // The students' list changes in the same write as the material, so a new setting reaches the next sign-in.
+      const index=window.MathPracticeMaterialIndex, next={...data.materials.find(m=>m.id===id),...payload}, batch=db.batch();
+      batch.set(ref,payload,{merge:true});
+      batch.set(db.collection(collection).doc(index.ID),{items:{[id]:next.published===true?index.fields(next):firebase.firestore.FieldValue.delete()}},{merge:true});
+      await batch.commit();
+    }
+    setCloudStatus("Firebase保存済み"); }
 
   function load() {
     try { const raw = localStorage.getItem(STORE); return raw ? { ...initial, ...JSON.parse(raw) } : structuredClone(initial); }
@@ -1252,10 +1281,10 @@
   // delivery is found absent it is not asked again on this device the same day (no new legacy deliveries are made).
   const challengeCache=new Map();
   const legacyNoneKey=classId=>"mp-weekly-legacy-none:"+classId;
-  async function weeklyChallenges(classId,{all=false,fresh=false}={}) {
+  async function weeklyChallenges(classId,{all=false,fresh=false,maxAge=60000}={}) {
     const now=Date.now(), cacheKey=classId+":"+all+":"+(cloudUser?.uid||"");
     const hit=challengeCache.get(cacheKey);
-    if(!fresh&&hit&&now-hit.at<60000) return hit.rows;
+    if(!fresh&&hit&&now-hit.at<maxAge) return hit.rows;
     const query=all?weeklyEvents(classId).orderBy("until","desc").limit(20)
       :weeklyEvents(classId).where("until",">",firebase.firestore.Timestamp.fromMillis(now)).limit(20);
     let skipLegacy=false;
@@ -1274,6 +1303,22 @@
   function claimRefOf(c,uid,dayNumber) {
     return c.legacy?cloud().collection("mpWeeklyDaily").doc(dayNumber+"_"+uid)
       :cloud().collection("mpWeeklyClaims").doc(weekly.claimId(c.id,periodOf(c,dayNumber),uid));
+  }
+  // The student's own attempt. A finished one never changes (Rules), so it is kept on this device and not read again;
+  // an unfinished or missing one is reused for 60 s (home status → opening the list).
+  const claimMemory=new Map(), claimKey=id=>"mp-weekly-claim:"+id;
+  function keepClaim(id,uid,row) {
+    weeklyStore(claimKey(id),{uid,rankId:row.rankId,score:row.score,answered:row.answered,n:row.n,elapsedMs:row.elapsedMs,finishedAt:weekly.millis(row.finishedAt)});
+  }
+  async function claimOf(c,uid,dayNumber,{fresh=false}={}) {
+    const ref=claimRefOf(c,uid,dayNumber), kept=weeklySession(claimKey(ref.id));
+    if(kept?.finishedAt&&kept.uid===uid) return kept;
+    const hit=claimMemory.get(ref.id);
+    if(!fresh&&hit&&Date.now()-hit.at<60000) return hit.row;
+    const row=(await netRetry(()=>ref.get({source:"server"}))).data()||null;
+    if(row?.finishedAt) keepClaim(ref.id,uid,row);
+    claimMemory.set(ref.id,{at:Date.now(),row});
+    return row;
   }
   const progressKey=(c,uid,dayNumber)=>c.legacy?"math-practice-weekly:"+uid+":"+dayNumber:"math-practice-weekly2:"+uid+":"+c.id+":"+periodOf(c,dayNumber);
   const scoresOf=(c,periodKey)=>weeklyEvents(c.classId).doc(c.id).collection("boards").doc(periodKey).collection("scores");
@@ -1342,32 +1387,23 @@
     });
   }
 
-  // ---- Ranking for students: top 10 and the student's own place, bounded reads (no listener) ----
-  // New challenges: 10 reads for the top 10, plus (only when outside the top 10) the entries ahead of the student,
-  // at most 60. Legacy delivery: the day's entries of the class (at most 100), as before.
-  async function studentBoard(c,periodKey,mine,{auto=false,previous=null}={}) {
-    if(c.legacy) {
-      const snap=await netRetry(()=>weeklyBoard(c.classId).where("day","==",Number(periodKey)).limit(100).get({source:"server"}));
-      const rows=weekly.rank(snap.docs.map(d=>({...d.data(),id:d.id})));
-      const self=mine&&rows.find(r=>r.id===mine.rankId);
-      return {top:rows.slice(0,10),self:self?{rank:self.rank}:null,participants:rows.length};
-    }
-    const scores=scoresOf(c,periodKey);
-    const snap=await netRetry(()=>scores.orderBy("sortKey","desc").limit(10).get({source:"server"}));
-    const rows=snap.docs.map(d=>({...d.data(),id:d.id}));
-    let r=0;rows.forEach((row,i)=>{if(!i||rows[i-1].sortKey!==row.sortKey)r=i+1;row.rank=r;});
-    let self=null;
-    if(mine) {
-      const inTop=rows.find(row=>row.id===mine.rankId);
-      if(inTop) self={rank:inTop.rank};
-      // Automatic updates read the top 10 only; the student's own place outside it is re-read on a manual update.
-      else if(auto&&previous) self=previous;
-      else if(Number.isFinite(mine.sortKey)) {
-        const ahead=await netRetry(()=>scores.where("sortKey",">",mine.sortKey).orderBy("sortKey","desc").limit(60).get({source:"server"}));
-        self=ahead.size<60?{rank:ahead.size+1}:{rank:null,over:60};
-      }
-    }
-    return {top:rows,self,participants:null};
+  // ---- Ranking for students: top 10 and the student's own place ----
+  // One live query of the class's entries of the period (at most 60): each entry is read once, then only new ones.
+  const boardQuery=(c,periodKey)=>c.legacy?weeklyBoard(c.classId).where("day","==",Number(periodKey)).limit(100)
+    :scoresOf(c,periodKey).orderBy("sortKey","desc").limit(60);
+  function boardOf(c,docs,mine) {
+    const rows=weekly.rank(docs.map(d=>({...d.data(),id:d.id}))), own=mine&&rows.find(r=>r.id===mine.rankId);
+    const self=own?{rank:own.rank}:mine&&Number.isFinite(mine.sortKey)&&!c.legacy&&rows.length>=60?{rank:null,over:60}:null;
+    return {top:rows.slice(0,10),self,participants:rows.length};
+  }
+  // Server results only: the first event may hold nothing but this device's own entry.
+  function watchQuery(query,draw,fail) {
+    let changed=true;
+    return query.onSnapshot({includeMetadataChanges:true},snap=>{
+      changed=changed||snap.docChanges().length>0;
+      if(snap.metadata.fromCache||!changed) return;
+      changed=false;draw(snap.docs);
+    },fail);
   }
   function renderBoard(area,board,mine) {
     area.replaceChildren();
@@ -1395,8 +1431,8 @@
     area.append(podium,table);
   }
 
-  // The ranking block with its update time, a manual update button and a light auto-update that runs only while it
-  // is on screen and the page is visible (every 60 s, at most 5 times, top 10 only).
+  // The ranking block with its update time. It follows new results for 5 minutes while it is on screen and the page is
+  // visible; the button starts it again afterwards.
   function rankingBlock(c,periodKey,mine,onRank) {
     const box=el("section",{className:"weekly-ranking"});
     const head=el("div",{className:"weekly-ranking-head"},el("h3",{textContent:"当日のランキング"}));
@@ -1405,23 +1441,21 @@
     head.append(stamp,button);
     const area=el("div");area.setAttribute("aria-live","polite");
     box.append(head,area);
-    let busy=false, lastSelf=null;
-    const load=async(mode)=>{
-      if(busy||!box.isConnected) return;
-      busy=true;button.disabled=true;stamp.textContent="更新中…";
-      try {
-        const board=await studentBoard(c,periodKey,mine,{auto:mode==="auto",previous:lastSelf});
-        lastSelf=board.self;
-        if(!box.isConnected) return;
-        renderBoard(area,board,mine);
-        onRank?.(board);
-        stamp.textContent=weeklyClock()+" 更新";
-      } catch {if(box.isConnected) stamp.textContent="取得できませんでした（更新で再試行）";}
-      finally {busy=false;button.disabled=false;}
+    const watch=weekly.live(()=>watchQuery(boardQuery(c,periodKey),docs=>{
+      if(!box.isConnected) return;
+      const board=boardOf(c,docs,mine);
+      renderBoard(area,board,mine);
+      onRank?.(board);
+      stamp.textContent=weeklyClock()+" 更新";
+    },()=>{watch.close();if(box.isConnected) stamp.textContent="取得できませんでした（更新で再試行）";}),
+    {life:300000,visible:()=>document.visibilityState==="visible",shown:()=>box.isConnected});
+    const load=()=>{
+      if(!box.isConnected) return;
+      if(watch.active) {if(stamp.textContent.endsWith("更新")) stamp.textContent=weeklyClock()+" 更新";return;}
+      stamp.textContent="更新中…";watch.open();
     };
-    button.onclick=()=>load("manual");
-    const auto=weekly.autoRefresh(load,{interval:60000,maxRuns:5,visible:()=>document.visibilityState==="visible",shown:()=>box.isConnected});
-    return {box,load,stop:auto.stop};
+    button.onclick=load;
+    return {box,load,stop:()=>watch.close()};
   }
 
   // ---- Wrong answers, retry and the weak-point practice ----
@@ -1512,7 +1546,7 @@
     if(preview || !classId) {body.textContent="正式クラスの生徒が参加できます。";return;}
     const today=weekly.day();
     const challenges=(await weeklyChallenges(classId)).filter(c=>c.from<=Date.now()||c.endedAt);
-    const claims=await Promise.all(challenges.map(c=>netRetry(()=>claimRefOf(c,user.uid,today).get({source:"server"})).then(s=>s.data()||null)));
+    const claims=await Promise.all(challenges.map(c=>claimOf(c,user.uid,today)));
     if(!live()) return;
     body.replaceChildren();
     if(!challenges.length) {body.append(el("p",{textContent:"配信中のチャレンジはありません。"}));return;}
@@ -1589,6 +1623,7 @@
         status.textContent="受験を登録中…";
         const claimBody=c.legacy?{uid:user.uid,classId:c.classId,day:today,eventId:c.id,n:c.n,seat,rankId:progress.rankId,startedAt:weeklyStamp()}
           :{uid:user.uid,classId:c.classId,eventId:c.id,period:progress.period,day:today,n:c.n,seat,rankId:progress.rankId,startedAt:weeklyStamp(),...(c.wrongLimit?{wrongLimit:c.wrongLimit}:{})};
+        claimMemory.delete(ref.id);
         try {await netRetry(()=>ref.set(claimBody));}
         catch(error) {
           // A retry after a lost acknowledgement is refused (create only): check whether the first one arrived.
@@ -1668,6 +1703,8 @@
       if(!(stored?.finishedAt && stored.score===r.score && stored.answered===r.n)) return false;
     }
     progress.saved=true;
+    claimMemory.delete(ref.id);
+    keepClaim(ref.id,cloudUser.uid,{rankId:progress.rankId,score:r.score,answered:r.n,n:r.total,elapsedMs:r.elapsedMs,finishedAt:Date.now()});
     return true;
   }
 
@@ -1725,7 +1762,7 @@
       if(run.session!==session){run.release();return;}
       retrySave.hidden=true;feedback.textContent="結果を保存中…";
       const ok=await saveWeeklyResult(c,run.ref,run.progress,periodKey);
-      if(ok) {weeklyStore(run.key,run.progress);feedback.textContent="結果を保存しました。";weeklyStatusFor(true);ranking.load();}
+      if(ok) {weeklyStore(run.key,run.progress);feedback.textContent="結果を保存しました。";weeklyStatusFor("result");ranking.load();}
       else {feedback.textContent="結果を保存できませんでした。この端末に保存済みです。通信が戻ると自動で再送します。";retrySave.hidden=false;}
       run.release();
     };
@@ -1868,8 +1905,8 @@
     card.append(form);
   }
   // Teacher ranking of one challenge: participants, finished, in progress, average accuracy, then every finished
-  // student by rank (number, name, correct answers, accuracy, time). One bounded query (the class's claims of the
-  // period, at most 200) per update; auto-update every 60 s only while open and visible (at most 15 times).
+  // student by rank (number, name, correct answers, accuracy, time). One bounded live query (the class's claims
+  // of the period, at most 200) while the panel is open.
   function teacherRanking(panel,c,live) {
     panel.replaceChildren();
     const today=weekly.day();
@@ -1881,42 +1918,40 @@
     const kpis=el("div",{className:"weekly-kpis"}), area=el("div",{className:"weekly-teacher-board"});
     panel.append(head,kpis,area);
     if(c.aggregateRanking)panel.append(aggregateRankingPanel(c));
-    let busy=false;
-    const load=async()=>{
-      if(busy||!panel.isConnected||!live()) return;
-      busy=true;button.disabled=true;stamp.textContent="更新中…";
-      try {
-        const dayNumber=c.attempts==="once"?today:Math.floor((weekly.startOf(day.value)+32400000)/weekly.DAY);
-        const periodKey=periodOf(c,dayNumber);
-        const query=c.legacy?cloud().collection("mpWeeklyDaily").where("classId","==",c.classId).where("day","==",dayNumber).limit(100)
-          :cloud().collection("mpWeeklyClaims").where("classId","==",c.classId).where("eventId","==",c.id).where("period","==",periodKey).limit(200);
-        const snap=await netRetry(()=>query.get({source:"server"}));
-        if(!panel.isConnected) return;
-        const rows=snap.docs.map(d=>d.data()).filter(r=>!c.legacy||r.eventId===c.id);
-        const s=weekly.summary(rows);
-        kpis.replaceChildren(...[["参加",s.participants+"人"],["終了",s.finished+"人"],["受験中",s.inProgress+"人"],
-          ["平均正答率",s.averageRate===null?"—":s.averageRate+"%"],["平均正答数",s.averageScore===null?"—":s.averageScore+"問"]]
-          .map(([k,v])=>el("div",{},el("small",{textContent:k}),el("strong",{textContent:v}))));
-        area.replaceChildren();
-        if(!s.ranking.length) area.append(el("p",{textContent:"まだ終了した生徒はいません。"}));
-        else {
-          const table=el("table",{className:"weekly-rank-table"});
-          table.innerHTML="<thead><tr><th>順位</th><th>番号</th><th>氏名</th><th>正答数</th><th>正答率</th><th>タイム</th></tr></thead>";
-          const tb=el("tbody");
-          for(const row of s.ranking) {
-            const tr=el("tr",{className:row.rank<=3?"rank-top":""});
-            for(const v of [row.rank+"位",row.seat+"番",window.MathPracticeStaff?.nameOf?.(row.uid)||"",row.score+" / "+row.n,
-              (row.n?Math.round(row.score/row.n*100):0)+"%",weekly.time(row.elapsedMs)]) tr.append(el("td",{textContent:v}));
-            tb.append(tr);
-          }
-          table.append(tb);area.append(table);
-        }
-        stamp.textContent=weeklyClock()+" 更新";
-      } catch {if(panel.isConnected) stamp.textContent="取得できませんでした（更新で再試行）";}
-      finally {busy=false;button.disabled=false;}
+    // A live query for 15 minutes while the panel is on screen: each attempt is read once, then only its changes.
+    const query=()=>{
+      const dayNumber=c.attempts==="once"?today:Math.floor((weekly.startOf(day.value)+32400000)/weekly.DAY);
+      return c.legacy?cloud().collection("mpWeeklyDaily").where("classId","==",c.classId).where("day","==",dayNumber).limit(100)
+        :cloud().collection("mpWeeklyClaims").where("classId","==",c.classId).where("eventId","==",c.id).where("period","==",periodOf(c,dayNumber)).limit(200);
     };
-    button.onclick=load;day.onchange=load;
-    weekly.autoRefresh(load,{interval:60000,maxRuns:15,visible:()=>document.visibilityState==="visible",shown:()=>panel.isConnected&&panel.childElementCount>0&&live()});
+    const draw=docs=>{
+      if(!panel.isConnected) return;
+      const rows=docs.map(d=>d.data()).filter(r=>!c.legacy||r.eventId===c.id);
+      const s=weekly.summary(rows);
+      kpis.replaceChildren(...[["参加",s.participants+"人"],["終了",s.finished+"人"],["受験中",s.inProgress+"人"],
+        ["平均正答率",s.averageRate===null?"—":s.averageRate+"%"],["平均正答数",s.averageScore===null?"—":s.averageScore+"問"]]
+        .map(([k,v])=>el("div",{},el("small",{textContent:k}),el("strong",{textContent:v}))));
+      area.replaceChildren();
+      if(!s.ranking.length) area.append(el("p",{textContent:"まだ終了した生徒はいません。"}));
+      else {
+        const table=el("table",{className:"weekly-rank-table"});
+        table.innerHTML="<thead><tr><th>順位</th><th>番号</th><th>氏名</th><th>正答数</th><th>正答率</th><th>タイム</th></tr></thead>";
+        const tb=el("tbody");
+        for(const row of s.ranking) {
+          const tr=el("tr",{className:row.rank<=3?"rank-top":""});
+          for(const v of [row.rank+"位",row.seat+"番",window.MathPracticeStaff?.nameOf?.(row.uid)||"",row.score+" / "+row.n,
+            (row.n?Math.round(row.score/row.n*100):0)+"%",weekly.time(row.elapsedMs)]) tr.append(el("td",{textContent:v}));
+          tb.append(tr);
+        }
+        table.append(tb);area.append(table);
+      }
+      stamp.textContent=weeklyClock()+" 更新";
+    };
+    const watch=weekly.live(()=>watchQuery(query(),draw,()=>{watch.close();if(panel.isConnected) stamp.textContent="取得できませんでした（更新で再試行）";}),
+      {life:900000,visible:()=>document.visibilityState==="visible",shown:()=>panel.isConnected&&panel.childElementCount>0&&live()});
+    const load=()=>{if(!panel.isConnected||!live()) return;stamp.textContent="更新中…";watch.open();};
+    button.onclick=()=>{if(watch.active&&stamp.textContent.endsWith("更新")) stamp.textContent=weeklyClock()+" 更新";else load();};
+    day.onchange=load;
     load();
   }
 
@@ -2058,8 +2093,8 @@
     if(!force&&weeklyStateKey===key&&weeklyState) return weeklyState;
     weeklyStateKey=key;weeklyState={state:"確認中",list:[]};
     try {
-      const challenges=(await weeklyChallenges(classId,{fresh:Boolean(force)})).filter(c=>!c.endedAt&&c.from<=Date.now());
-      const claims=await Promise.all(challenges.map(c=>claimRefOf(c,uid,day).get().then(s=>s.data()||null)));
+      const challenges=(await weeklyChallenges(classId,force==="result"?{maxAge:Infinity}:{fresh:Boolean(force)})).filter(c=>!c.endedAt&&c.from<=Date.now());
+      const claims=await Promise.all(challenges.map(c=>claimOf(c,uid,day,{fresh:Boolean(force)})));
       if(current!==session)return null;
       return weeklyStatusFrom(challenges,claims);
     } catch(error) {if(current!==session)return null;weeklyState={state:error?.code==="permission-denied"?"準備中":"未確認",list:[]};}
