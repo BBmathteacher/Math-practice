@@ -110,14 +110,14 @@ jobs:
         run: |
           "$RUNNER_TEMP/tools/node_modules/.bin/firebase" emulators:exec --config firebase.json --only auth,firestore \
             --project demo-math-practice "node tests/e2e/review-reuse.e2e.cjs"
-      - name: Learning plan from delivery to stored result (emulator)
+      - name: Learning plan, and what stays on a device after sign-out (emulator)
         env:
           NODE_PATH: ${{ runner.temp }}/tools/node_modules
           FIREBASE_COMPAT_DIR: ${{ runner.temp }}/tools/node_modules/firebase
           E2E_OUT: ${{ runner.temp }}/e2e/exam-plan
         run: |
           "$RUNNER_TEMP/tools/node_modules/.bin/firebase" emulators:exec --config firebase.json --only auth,firestore \
-            --project demo-math-practice "node tests/e2e/exam-plan.e2e.cjs"
+            --project demo-math-practice "node tests/e2e/exam-plan.e2e.cjs && node tests/e2e/sign-out.e2e.cjs"
       - name: Weekly class event and 40-student load (emulator)
         env:
           NODE_PATH: ${{ runner.temp }}/tools/node_modules

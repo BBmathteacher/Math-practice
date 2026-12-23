@@ -21,17 +21,17 @@ test("another release, an old copy or a damaged one is not used", () => {
   const doc = index.build(materials, "r1", NOW);
   assert.equal(index.read(doc, "r2", NOW), null);
   assert.equal(index.read(doc, null, NOW), null);
-  assert.equal(index.read(doc, "r1", NOW + 4 * DAY), null);
+  assert.equal(index.read(doc, "r1", NOW + 2 * DAY), null);
   assert.equal(index.read(null, "r1", NOW), null);
   assert.equal(index.read({items: doc.items}, "r1", NOW), null);
   // Withdrawn between two staff sign-ins (the item is removed in the same write) or half-written: never shown.
   assert.deepEqual(index.read({...doc, items: {a: {title: "x", published: false}, c: {published: true}}}, "r1", NOW), []);
 });
 
-test("staff write only when the list differs, belongs to another release or is a day old", () => {
+test("staff write only when the list differs, belongs to another release or is half a day old", () => {
   const doc = index.build(materials, "r1", NOW);
   assert.equal(index.repair(doc, materials, "r1", NOW + 1000), null);
-  assert.ok(index.repair(doc, materials, "r1", NOW + DAY + 1));
+  assert.ok(index.repair(doc, materials, "r1", NOW + DAY / 2 + 1));
   assert.ok(index.repair(doc, materials, "r2", NOW));
   assert.ok(index.repair(undefined, materials, "r1", NOW));
   assert.ok(index.repair(doc, [{...materials[0], title: "改題"}], "r1", NOW));

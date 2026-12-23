@@ -2,9 +2,9 @@
 // material. It is a copy of what the student may already read (published materials only) and lives in the same
 // collection under the same Rules: staff write it, approved students read it, nothing else changes.
 // The copy is used only while it belongs to the live catalog release and is recent; otherwise the app asks for the
-// materials themselves, as before. Staff sign-ins compare it with the materials they read anyway and repair it.
+// materials themselves, as before. Scripts that change what is published delete it in the same write. Staff sign-ins compare it with the materials they read anyway and repair it.
 (function (root) {
-  const ID = "_index", DAY = 86400000, MAX_AGE = 3 * DAY, MAX_BYTES = 700000;
+  const ID = "_index", DAY = 86400000, REFRESH = DAY / 2, MAX_AGE = 1.5 * DAY, MAX_BYTES = 700000;
   const plain = value => value === null || ["string", "number", "boolean"].includes(typeof value)
     || (Array.isArray(value) ? value.every(v => !Array.isArray(v) && plain(v))
       : typeof value === "object" && Object.getPrototypeOf(value) === Object.prototype && Object.values(value).every(plain));
@@ -24,12 +24,12 @@
     if (!Number.isFinite(doc.builtAt) || now - doc.builtAt > MAX_AGE || doc.builtAt - now > DAY) return null;
     return Object.entries(doc.items).filter(([, m]) => m?.published === true && typeof m.title === "string").map(([id, m]) => ({...m, id}));
   }
-  // The document staff should write, or null when the present copy is right and was written within a day.
+  // The document staff should write, or null when the present copy is right and was written within half a day.
   function repair(doc, materials, release, now = Date.now()) {
     if (!release) return null;
     const next = build(materials, release, now);
     if (JSON.stringify(next).length > MAX_BYTES) return null;
-    if (doc?.index === true && doc.published === true && doc.release === release && now - doc.builtAt < DAY && doc.builtAt <= now + DAY
+    if (doc?.index === true && doc.published === true && doc.release === release && now - doc.builtAt < REFRESH && doc.builtAt <= now + DAY
         && canonical(doc.items || {}) === canonical(next.items)) return null;
     return next;
   }

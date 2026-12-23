@@ -44,14 +44,28 @@
       return false;
     }
   }
-  function clearAll(store) {
+  // Sign-out: everything on this device that belongs to a person. What the server has not received yet stays, so that
+  // it is not lost: the answer queue (mp-outbox-v1, the student is asked), a Weekly attempt that is not saved yet and
+  // an unsubmitted 5min Review. They hold question IDs and answers, no names and no question text.
+  const PERSONAL = [PREFIX, "mp-class-records-", "mp-weekly-claim:", "mp-review-done:", "mp-review-hist:", "mp-review-scope:"];
+  const KEEP_MS = 33 * 86400000; // longer than any delivery period
+  function unsent(k, value, now) {
+    try {
+      const row = JSON.parse(value);
+      return k.startsWith("mp-review-run:") ? now - row.startedAt < KEEP_MS : row.saved !== true && now - row.started < KEEP_MS;
+    } catch { return false; }
+  }
+  function clearAll(store, session, now = Date.now()) {
     const s = storage(store);
-    if (!s) return;
-    // Also the teachers' class summaries (class-records.js).
-    for (let i = s.length - 1; i >= 0; i--) {
+    if (s) for (let i = s.length - 1; i >= 0; i--) {
       const k = s.key(i);
-      if (k && (k.startsWith(PREFIX) || k.startsWith("mp-class-records-v1:"))) s.removeItem(k);
+      if (!k) continue;
+      const attempt = k.startsWith("math-practice-weekly") || k.startsWith("mp-review-run:");
+      if (PERSONAL.some(p => k.startsWith(p)) || attempt && !unsent(k, s.getItem(k), now)) s.removeItem(k);
     }
+    let tab = session;
+    if (tab === undefined) { try { tab = root.sessionStorage; } catch {} }
+    if (tab) for (let i = tab.length - 1; i >= 0; i--) if (tab.key(i)?.startsWith("mp-")) tab.removeItem(tab.key(i));
   }
   const api = {load, save, clearAll, PREFIX};
   root.MathPracticeHistoryCache = api;
