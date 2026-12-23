@@ -79,14 +79,17 @@ async function run(name){
     filter:"*,*::before,*::after,::backdrop{filter:none!important;backdrop-filter:none!important}",transform:"button,button:hover,button:active{transform:none!important}",
     all:"*,*::before,*::after,::backdrop{transition:none!important;animation:none!important;filter:none!important;backdrop-filter:none!important}button,button:hover,button:active{transform:none!important}"}[process.env.CSS_OFF]);
   const page=await context.newPage(),errors=[],shot=async n=>{if(process.env.E2E_OUT){fs.mkdirSync(process.env.E2E_OUT,{recursive:true});await page.screenshot({path:path.join(process.env.E2E_OUT,name+"-"+n+".png"),fullPage:true});}};
-  page.on("pageerror",e=>{errors.push(e.message);console.log("STEP PAGE ERROR "+(e.name+": "+e.message+" "+(e.stack||"")).replace(/\s+/g," ").slice(0,500));});
+  // A page that is being left may still be tidying its device copies (question-source.js trim); WebKit reports the stopped
+  // work as an error of the old page. Counted, and accepted only between the start of a navigation and the new document.
+  let leaving=false,left=0;
+  page.on("pageerror",e=>{if(leaving&&e.message==="Cache API operation failed: Context is stopped"){left++;return;}errors.push(e.message);console.log("STEP PAGE ERROR "+(e.name+": "+e.message+" "+(e.stack||"")).replace(/\s+/g," ").slice(0,500));});
   page.on("dialog",d=>d.accept());
   // Where a run stopped, and whether the page died or only stopped answering.
   const t0=Date.now(),step=x=>console.log("STEP "+((Date.now()-t0)/1000).toFixed(1)+"s "+x);
   page.on("crash",()=>step("PAGE CRASHED"));
   const signIn=async()=>{
     step("sign in");
-    await page.goto(ORIGIN+"/index.html");
+    leaving=true;await page.goto(ORIGIN+"/index.html",{waitUntil:"commit"});await page.evaluate(()=>1);leaving=false;await page.waitForLoadState();
     await page.waitForFunction(()=>window.mathPracticeUser);
     // The longest time during which the page could not react (works in every engine).
     await page.evaluate(()=>{let t=performance.now();setInterval(()=>{const n=performance.now();window.__gap=Math.max(window.__gap||0,n-t-20);t=n;},20);});
@@ -146,7 +149,7 @@ async function run(name){
     await answer(1);
   }
   assert.deepEqual(errors,[]);
-  console.log("PASS "+name+": "+rows.length+" questions, freeze "+freeze+" / "+second+" ms, "+cells.length+" ranges, "+asked+" questions answered, catalog pages "+again+" → "+(stats.mpCatalogPages||0)+" at the second sign-in");
+  console.log("PASS "+name+": "+rows.length+" questions, freeze "+freeze+" / "+second+" ms, "+cells.length+" ranges, "+asked+" questions answered, catalog pages "+again+" → "+(stats.mpCatalogPages||0)+" at the second sign-in, stopped while leaving "+left);
   }finally{await browser?.close();}
 }
 server.listen(PORT,"127.0.0.1",async()=>{

@@ -15,7 +15,7 @@ const memory = () => { try { return execSync("ps -eo rss,comm", {encoding: "utf8
     const lines = text.split("\n"), steps = lines.filter(l => l.startsWith("STEP ")).map(l => l.slice(5));
     const row = {run: i, ok: code === 0, seconds: Math.round((Date.now() - started) / 1000), peakMB: peak};
     if (code) { row.last = steps.slice(-4); row.pageErrors = steps.filter(x => /PAGE ERROR/.test(x)); row.why = lines.filter(l => /crash|Error|closed|exceeded|assert|signal|GPU|EGL|memory|terminated/i.test(l) && !/STEP/.test(l)).slice(0, 6).map(l => l.slice(0, 260)); if (process.env.OUT) fs.writeFileSync(path.join(process.env.OUT, "fail-" + i + ".log"), text); }
-    out.push(row); console.log(JSON.stringify(row));
+    row.left = Number(text.match(/stopped while leaving (\d+)/)?.[1] || 0); out.push(row); console.log(JSON.stringify(row));
   }
   const bad = out.filter(r => !r.ok).length; console.log(`RESULT units=${process.env.UNITS || 12} failed ${bad} of ${out.length}`); process.exitCode = bad ? 1 : 0;
 })();
