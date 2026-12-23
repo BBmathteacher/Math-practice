@@ -3,6 +3,9 @@
 // never goes stale. Cleared on logout; one entry per account on this device.
 (function (root) {
   const PREFIX = "mp-history-v1:";
+  // With the monthly state (learning-state.js) only answers after `through` are kept, under another name: code that
+  // does not know the state must never take them for the full history.
+  const RECENT = "mp-history-v2:";
   const MAX_ROWS = 20000;
   const FIELDS = ["uid","classId","date","materialId","materialTitle","questionId","subject","chapter","section",
     "subunit","problemNumber","kind","correct","selected","practiceMode","reviewKey","answeredAt","batchId"];
@@ -16,15 +19,15 @@
     const s = storage(store);
     if (!s || typeof uid !== "string" || !uid) return {rows: [], cursor: null};
     try {
-      const body = JSON.parse(s.getItem(PREFIX + uid) || "null");
+      const body = JSON.parse(s.getItem(RECENT + uid) || s.getItem(PREFIX + uid) || "null");
       if (!body || body.uid !== uid || !Array.isArray(body.rows)) return {rows: [], cursor: null};
       const rows = body.rows.filter(r => r && typeof r.id === "string" && r.uid === uid && Number.isFinite(r.createdAtMillis))
         .map(({createdAtMillis, ...r}) => ({...r, createdAt: stamp(createdAtMillis)}));
       const cursor = rows.reduce((max, r) => Math.max(max, r.createdAt.toMillis()), -Infinity);
-      return {rows, cursor: Number.isFinite(cursor) ? cursor : null};
+      return {rows, cursor: Number.isFinite(cursor) ? cursor : null, ...(body.through ? {through: body.through} : {})};
     } catch { return {rows: [], cursor: null}; }
   }
-  function save(uid, rows, store) {
+  function save(uid, rows, store, through = "") {
     const s = storage(store);
     if (!s || typeof uid !== "string" || !uid) return false;
     const clean = [];
@@ -37,17 +40,18 @@
     }
     clean.sort((a, b) => a.createdAtMillis - b.createdAtMillis);
     try {
-      s.setItem(PREFIX + uid, JSON.stringify({uid, savedAt: Date.now(), rows: clean.slice(-MAX_ROWS)}));
+      s.removeItem((through ? PREFIX : RECENT) + uid);
+      s.setItem((through ? RECENT : PREFIX) + uid, JSON.stringify({uid, savedAt: Date.now(), ...(through ? {through} : {}), rows: clean.slice(-MAX_ROWS)}));
       return true;
     } catch { // quota: fall back to fetching from the server next time
-      try { s.removeItem(PREFIX + uid); } catch {}
+      try { s.removeItem(PREFIX + uid); s.removeItem(RECENT + uid); } catch {}
       return false;
     }
   }
   // Sign-out: everything on this device that belongs to a person. What the server has not received yet stays, so that
   // it is not lost: the answer queue (mp-outbox-v1, the student is asked), a Weekly attempt that is not saved yet and
   // an unsubmitted 5min Review. They hold question IDs and answers, no names and no question text.
-  const PERSONAL = [PREFIX, "mp-class-records-", "mp-weekly-claim:", "mp-review-done:", "mp-review-hist:", "mp-review-scope:"];
+  const PERSONAL = ["mp-history-", "mp-learning-", "mp-class-records-", "mp-weekly-claim:", "mp-review-done:", "mp-review-hist:", "mp-review-scope:"];
   const KEEP_MS = 33 * 86400000; // longer than any delivery period
   function unsent(k, value, now) {
     try {

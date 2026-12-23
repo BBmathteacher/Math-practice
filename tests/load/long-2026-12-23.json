@@ -1,0 +1,630 @@
+{
+ "kind": "measured (browser, phone-like CPU 1/4, 1.6 Mbps, 150 ms; stand-in database) and computed sizes",
+ "before": "e303f0e",
+ "after": "claude/learning-monthly-state",
+ "sizes": [
+  {
+   "bank": "q50k",
+   "records": 600,
+   "rawBytes": 1326262,
+   "stateBytes": 29008,
+   "recentBytes": 185142,
+   "recentAnswers": 1545,
+   "seenBytes": 0,
+   "months": 2,
+   "monthBytes": 16662,
+   "maxMonth": 12399,
+   "families": 288,
+   "buildWrites": 6
+  },
+  {
+   "bank": "q50k",
+   "records": 3000,
+   "rawBytes": 6620669,
+   "stateBytes": 126019,
+   "recentBytes": 184805,
+   "recentAnswers": 1545,
+   "seenBytes": 0,
+   "months": 15,
+   "monthBytes": 175269,
+   "maxMonth": 15707,
+   "families": 1342,
+   "buildWrites": 35
+  },
+  {
+   "bank": "q50k",
+   "records": 10000,
+   "rawBytes": 22080631,
+   "stateBytes": 286364,
+   "recentBytes": 335468,
+   "recentAnswers": 2890,
+   "seenBytes": 0,
+   "months": 28,
+   "monthBytes": 475665,
+   "maxMonth": 24950,
+   "families": 1872,
+   "buildWrites": 86
+  },
+  {
+   "bank": "q100k",
+   "records": 600,
+   "rawBytes": 1316306,
+   "stateBytes": 38724,
+   "recentBytes": 186850,
+   "recentAnswers": 1545,
+   "seenBytes": 0,
+   "months": 2,
+   "monthBytes": 18110,
+   "maxMonth": 12958,
+   "families": 557,
+   "buildWrites": 6
+  },
+  {
+   "bank": "q100k",
+   "records": 3000,
+   "rawBytes": 6565945,
+   "stateBytes": 178636,
+   "recentBytes": 189249,
+   "recentAnswers": 1545,
+   "seenBytes": 0,
+   "months": 15,
+   "monthBytes": 188645,
+   "maxMonth": 16900,
+   "families": 3265,
+   "buildWrites": 35
+  },
+  {
+   "bank": "q100k",
+   "records": 10000,
+   "rawBytes": 21881135,
+   "stateBytes": 436091,
+   "recentBytes": 342818,
+   "recentAnswers": 2890,
+   "seenBytes": 0,
+   "months": 28,
+   "monthBytes": 524678,
+   "maxMonth": 26382,
+   "families": 5860,
+   "buildWrites": 86
+  }
+ ],
+ "speed": [
+  {
+   "bank": "q50k",
+   "records": "600",
+   "app": "before",
+   "err": [],
+   "new": {
+    "home_ms": 16380,
+    "ready_ms": 36135,
+    "docs": 829,
+    "records": 600,
+    "q": 6,
+    "KB": 4748,
+    "count": "3000件",
+    "latest": "2026-12-23",
+    "writes": 0,
+    "saved": true
+   },
+   "same": {
+    "home_ms": 10677,
+    "ready_ms": 954,
+    "docs": 113,
+    "records": 1,
+    "q": 4,
+    "KB": 16,
+    "count": "3000件",
+    "latest": "2026-12-23",
+    "writes": 0,
+    "saved": true
+   },
+   "signout": {
+    "home_ms": 18068,
+    "ready_ms": 37730,
+    "docs": 829,
+    "records": 600,
+    "q": 6,
+    "KB": 4748,
+    "count": "3000件",
+    "latest": "2026-12-23",
+    "writes": 0,
+    "saved": true
+   }
+  },
+  {
+   "bank": "q50k",
+   "records": "3000",
+   "app": "before",
+   "err": [],
+   "new": {
+    "home_ms": 47721,
+    "ready_ms": 67475,
+    "docs": 2029,
+    "records": 1800,
+    "q": 9,
+    "KB": 7315,
+    "count": "9000件",
+    "latest": "2026-09-14",
+    "writes": 0,
+    "saved": true
+   },
+   "same": {
+    "home_ms": 35735,
+    "ready_ms": 8317,
+    "docs": 712,
+    "records": 600,
+    "q": 6,
+    "KB": 1299,
+    "count": "11995件",
+    "latest": "2026-12-23",
+    "writes": 0,
+    "saved": false
+   },
+   "signout": {
+    "home_ms": 50764,
+    "ready_ms": 70493,
+    "docs": 2029,
+    "records": 1800,
+    "q": 9,
+    "KB": 7315,
+    "count": "9000件",
+    "latest": "2026-09-14",
+    "writes": 0,
+    "saved": true
+   }
+  },
+  {
+   "bank": "q50k",
+   "records": "10000",
+   "app": "before",
+   "err": [],
+   "new": {
+    "home_ms": 51674,
+    "ready_ms": 71442,
+    "docs": 2029,
+    "records": 1800,
+    "q": 9,
+    "KB": 7324,
+    "count": "9000件",
+    "latest": "2026-04-29",
+    "writes": 0,
+    "saved": true
+   },
+   "same": {
+    "home_ms": 77910,
+    "ready_ms": 23930,
+    "docs": 1912,
+    "records": 1800,
+    "q": 9,
+    "KB": 3863,
+    "count": "17995件",
+    "latest": "2026-10-08",
+    "writes": 0,
+    "saved": false
+   },
+   "signout": {
+    "home_ms": 52007,
+    "ready_ms": 71773,
+    "docs": 2029,
+    "records": 1800,
+    "q": 9,
+    "KB": 7324,
+    "count": "9000件",
+    "latest": "2026-04-29",
+    "writes": 0,
+    "saved": true
+   }
+  },
+  {
+   "bank": "q100k",
+   "records": "600",
+   "app": "before",
+   "err": [],
+   "new": {
+    "home_ms": 15757,
+    "ready_ms": 51067,
+    "docs": 829,
+    "records": 600,
+    "q": 6,
+    "KB": 7592,
+    "count": "3000件",
+    "latest": "2026-12-23",
+    "writes": 0,
+    "saved": true
+   },
+   "same": {
+    "home_ms": 8616,
+    "ready_ms": 341,
+    "docs": 113,
+    "records": 1,
+    "q": 4,
+    "KB": 16,
+    "count": "3000件",
+    "latest": "2026-12-23",
+    "writes": 0,
+    "saved": true
+   },
+   "signout": {
+    "home_ms": 15480,
+    "ready_ms": 50789,
+    "docs": 829,
+    "records": 600,
+    "q": 6,
+    "KB": 7592,
+    "count": "3000件",
+    "latest": "2026-12-23",
+    "writes": 0,
+    "saved": true
+   }
+  },
+  {
+   "bank": "q100k",
+   "records": "3000",
+   "app": "before",
+   "err": [],
+   "new": {
+    "home_ms": 48331,
+    "ready_ms": 83638,
+    "docs": 2029,
+    "records": 1800,
+    "q": 9,
+    "KB": 10140,
+    "count": "9000件",
+    "latest": "2026-09-14",
+    "writes": 0,
+    "saved": true
+   },
+   "same": {
+    "home_ms": 47221,
+    "ready_ms": 8263,
+    "docs": 712,
+    "records": 600,
+    "q": 6,
+    "KB": 1292,
+    "count": "11995件",
+    "latest": "2026-12-23",
+    "writes": 0,
+    "saved": false
+   },
+   "signout": {
+    "home_ms": 48312,
+    "ready_ms": 83623,
+    "docs": 2029,
+    "records": 1800,
+    "q": 9,
+    "KB": 10140,
+    "count": "9000件",
+    "latest": "2026-09-14",
+    "writes": 0,
+    "saved": true
+   }
+  },
+  {
+   "bank": "q100k",
+   "records": "10000",
+   "app": "before",
+   "err": [],
+   "new": {
+    "home_ms": 46747,
+    "ready_ms": 82059,
+    "docs": 2029,
+    "records": 1800,
+    "q": 9,
+    "KB": 10151,
+    "count": "9000件",
+    "latest": "2026-04-29",
+    "writes": 0,
+    "saved": true
+   },
+   "same": {
+    "home_ms": 78719,
+    "ready_ms": 23795,
+    "docs": 1912,
+    "records": 1800,
+    "q": 9,
+    "KB": 3840,
+    "count": "17995件",
+    "latest": "2026-10-08",
+    "writes": 0,
+    "saved": false
+   },
+   "signout": {
+    "home_ms": 57447,
+    "ready_ms": 92758,
+    "docs": 2029,
+    "records": 1800,
+    "q": 9,
+    "KB": 10151,
+    "count": "9000件",
+    "latest": "2026-04-29",
+    "writes": 0,
+    "saved": true
+   }
+  },
+  {
+   "bank": "q50k",
+   "records": "600",
+   "app": "after",
+   "err": [],
+   "new": {
+    "home_ms": 2240,
+    "ready_ms": 21981,
+    "docs": 128,
+    "records": 6,
+    "q": 3,
+    "KB": 3686,
+    "count": "3000件",
+    "latest": "2026-12-23",
+    "writes": 0
+   },
+   "same": {
+    "home_ms": 580,
+    "ready_ms": 325,
+    "docs": 4,
+    "records": 1,
+    "q": 3,
+    "KB": 16,
+    "count": "3000件",
+    "latest": "2026-12-23",
+    "writes": 0
+   },
+   "signout": {
+    "home_ms": 2183,
+    "ready_ms": 1730,
+    "docs": 11,
+    "records": 6,
+    "q": 3,
+    "KB": 238,
+    "count": "3000件",
+    "latest": "2026-12-23",
+    "writes": 0
+   }
+  },
+  {
+   "bank": "q50k",
+   "records": "3000",
+   "app": "after",
+   "err": [],
+   "new": {
+    "home_ms": 2882,
+    "ready_ms": 22644,
+    "docs": 128,
+    "records": 6,
+    "q": 3,
+    "KB": 3791,
+    "count": "15000件",
+    "latest": "2026-12-23",
+    "writes": 0
+   },
+   "same": {
+    "home_ms": 680,
+    "ready_ms": 343,
+    "docs": 4,
+    "records": 1,
+    "q": 3,
+    "KB": 16,
+    "count": "15000件",
+    "latest": "2026-12-23",
+    "writes": 0
+   },
+   "signout": {
+    "home_ms": 2527,
+    "ready_ms": 2281,
+    "docs": 11,
+    "records": 6,
+    "q": 3,
+    "KB": 344,
+    "count": "15000件",
+    "latest": "2026-12-23",
+    "writes": 0
+   }
+  },
+  {
+   "bank": "q50k",
+   "records": "10000",
+   "app": "after",
+   "err": [],
+   "new": {
+    "home_ms": 4642,
+    "ready_ms": 24396,
+    "docs": 128,
+    "records": 6,
+    "q": 3,
+    "KB": 4113,
+    "count": "50000件",
+    "latest": "2026-12-23",
+    "writes": 0
+   },
+   "same": {
+    "home_ms": 952,
+    "ready_ms": 358,
+    "docs": 4,
+    "records": 1,
+    "q": 3,
+    "KB": 16,
+    "count": "50000件",
+    "latest": "2026-12-23",
+    "writes": 0
+   },
+   "signout": {
+    "home_ms": 6468,
+    "ready_ms": 4020,
+    "docs": 11,
+    "records": 6,
+    "q": 3,
+    "KB": 665,
+    "count": "50000件",
+    "latest": "2026-12-23",
+    "writes": 0
+   }
+  },
+  {
+   "bank": "q100k",
+   "records": "600",
+   "app": "after",
+   "err": [],
+   "new": {
+    "home_ms": 2531,
+    "ready_ms": 37908,
+    "docs": 128,
+    "records": 6,
+    "q": 3,
+    "KB": 6552,
+    "count": "3000件",
+    "latest": "2026-12-23",
+    "writes": 0
+   },
+   "same": {
+    "home_ms": 556,
+    "ready_ms": 322,
+    "docs": 4,
+    "records": 1,
+    "q": 3,
+    "KB": 16,
+    "count": "3000件",
+    "latest": "2026-12-23",
+    "writes": 0
+   },
+   "signout": {
+    "home_ms": 2048,
+    "ready_ms": 1830,
+    "docs": 11,
+    "records": 6,
+    "q": 3,
+    "KB": 251,
+    "count": "3000件",
+    "latest": "2026-12-23",
+    "writes": 0
+   }
+  },
+  {
+   "bank": "q100k",
+   "records": "3000",
+   "app": "after",
+   "err": [],
+   "new": {
+    "home_ms": 3317,
+    "ready_ms": 38714,
+    "docs": 128,
+    "records": 6,
+    "q": 3,
+    "KB": 6709,
+    "count": "15000件",
+    "latest": "2026-12-23",
+    "writes": 0
+   },
+   "same": {
+    "home_ms": 753,
+    "ready_ms": 391,
+    "docs": 4,
+    "records": 1,
+    "q": 3,
+    "KB": 16,
+    "count": "15000件",
+    "latest": "2026-12-23",
+    "writes": 0
+   },
+   "signout": {
+    "home_ms": 3717,
+    "ready_ms": 2635,
+    "docs": 11,
+    "records": 6,
+    "q": 3,
+    "KB": 408,
+    "count": "15000件",
+    "latest": "2026-12-23",
+    "writes": 0
+   }
+  },
+  {
+   "bank": "q100k",
+   "records": "10000",
+   "app": "after",
+   "err": [],
+   "new": {
+    "home_ms": 6026,
+    "ready_ms": 41352,
+    "docs": 128,
+    "records": 6,
+    "q": 3,
+    "KB": 7146,
+    "count": "50000件",
+    "latest": "2026-12-23",
+    "writes": 0
+   },
+   "same": {
+    "home_ms": 1089,
+    "ready_ms": 439,
+    "docs": 4,
+    "records": 1,
+    "q": 3,
+    "KB": 16,
+    "count": "50000件",
+    "latest": "2026-12-23",
+    "writes": 0
+   },
+   "signout": {
+    "home_ms": 8667,
+    "ready_ms": 4988,
+    "docs": 11,
+    "records": 6,
+    "q": 3,
+    "KB": 845,
+    "count": "50000件",
+    "latest": "2026-12-23",
+    "writes": 0
+   }
+  }
+ ],
+ "bank": {
+  "q50k": {
+   "MB": 44.8,
+   "units": 817
+  },
+  "q100k": {
+   "MB": 88.0,
+   "units": 1339
+  }
+ },
+ "speedCompressed": [
+  {
+   "bank": "q50k",
+   "records": "10000",
+   "app": "after",
+   "err": [],
+   "new": {
+    "home_ms": 1996,
+    "ready_ms": 6438,
+    "docs": 128,
+    "records": 6,
+    "q": 3,
+    "KB": 4113,
+    "count": "50000件",
+    "latest": "2026-12-23",
+    "writes": 0
+   },
+   "same": {
+    "home_ms": 630,
+    "ready_ms": 267,
+    "docs": 4,
+    "records": 1,
+    "q": 3,
+    "KB": 16,
+    "count": "50000件",
+    "latest": "2026-12-23",
+    "writes": 0
+   },
+   "signout": {
+    "home_ms": 1735,
+    "ready_ms": 1380,
+    "docs": 11,
+    "records": 6,
+    "q": 3,
+    "KB": 665,
+    "count": "50000件",
+    "latest": "2026-12-23",
+    "writes": 0
+   }
+  }
+ ]
+}
