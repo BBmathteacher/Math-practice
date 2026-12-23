@@ -205,6 +205,7 @@ async function main() {
     check("deliver: only approved items offered", offered.length === 2 && !offered.some(x => /下書き/.test(x)), offered);
     await pane.locator(".rv-pick:has-text('E2E 二次方程式') input").check();
     await pane.locator(".rv-pick:has-text('E2E 小数') input").check();
+    await pane.getByLabel("受付期間").selectOption("60"); // the default ends at 23:59 JST: less than 5 minutes are left when this runs just before midnight
     await resetOps(t.page);
     await pane.locator("button:text-is('配信する')").click();
     await t.page.waitForSelector(".rv-delivery");
@@ -212,7 +213,7 @@ async function main() {
     check("deliver: listed as open", /受付中/.test(await t.page.locator(".rv-delivery").first().textContent()));
     const [review] = await list(`mpClasses/${CLASS}/reviews`);
     const stored = JSON.stringify(review.fields);
-    check("deliver: stored questions carry no answers or solutions", !/"answer"|因数分解|0\.75/.test(stored));
+    check("deliver: stored questions carry no answers or solutions", /* not a time such as 14:56:20.75 */ !/"answer"|因数分解|(?<!\d)0\.75/.test(stored));
 
     // ---- Student on a phone ------------------------------------------------------------------------
     const s = await openPage(browser, {width: 390, height: 844}, "student-phone");

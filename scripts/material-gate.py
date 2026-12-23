@@ -16,7 +16,9 @@ POOL = f"projects/{NUMBER}/locations/global/workloadIdentityPools/bbq-publish"
 ACCOUNT = f"mp-material-release@{PROJECT}.iam.gserviceaccount.com"
 RESOURCE = f"https://iam.googleapis.com/v1/projects/{PROJECT}/serviceAccounts/{ACCOUNT}"
 USER, TITLE, HOURS = "roles/iam.workloadIdentityUser", "mp-material-window", 2
-KINDS = {"gate-test": "経路の確認だけ（本番への書き込みなし）", "bulk-stage": "教材の登録（生徒には非公開）", "bulk-publish": "確認済み教材の公開（問題は追加しない）"}
+KINDS = {"gate-test": "経路の確認だけ（本番への書き込みなし）", "bulk-stage": "教材の登録（生徒には非公開）", "bulk-publish": "確認済み教材の公開（問題は追加しない）",
+         "bulk-revise": "非公開教材の問題の差し替え（生徒に見える教材は変わらない）"}
+MAX_WITHDRAWN = 50  # a replacement may take a few questions out; more than this is not a replacement
 
 
 class Stop(Exception):
@@ -29,14 +31,18 @@ def parse(request):
         raise Stop("依頼の形式が違います")
     kind, commit, digest, before, after, plan = m.groups()
     before, after = int(before), int(after)
-    if after < before or (kind == "bulk-stage") != (after > before):
+    if kind == "bulk-revise":
+        fits = 0 <= before - after <= MAX_WITHDRAWN and after > 0
+    else:
+        fits = after > before if kind == "bulk-stage" else after == before
+    if not fits:
         raise Stop("依頼の件数が違います")
     return {"kind": kind, "commit": commit, "digest": digest, "before": before, "after": after, "plan": plan}
 
 
 def summary(r):
     return "\n".join(["## 承認する内容", "", f"**{KINDS[r['kind']]}**", "", "| 項目 | 内容 |", "|---|---|",
-        f"| 問題数 | {r['before']:,} → {r['after']:,}（+{r['after'] - r['before']:,}） |",
+        f"| 問題数 | {r['before']:,} → {r['after']:,}（{r['after'] - r['before']:+,}） |",
         f"| 登録プログラム | `{r['commit']}` |", f"| 登録内容のハッシュ | `{r['digest']}` |",
         f"| 予行 | https://github.com/BBmathteacher/bb-quantum/actions/runs/{r['plan']} |", "",
         f"承認すると、上のプログラムだけが最長{HOURS}時間書き込めます。終わると自動で閉じます。",
