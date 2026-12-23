@@ -112,7 +112,7 @@
         state = await buildLearning(live, byId);
         if (!state) return;
       }
-      do { if (!live()) return; await learningStore().save(state, today(), byId); } while (LS.due(state, today()).length);
+      if (!state.stored || LS.due(state, today()).length) do { if (!live()) return; await learningStore().save(state, today(), byId); } while (LS.due(state, today()).length);
       if (!live()) return;
       useLearning(state); refreshHistory(); persistHistory(); keepLearning();
       if (!$("student-view").classList.contains("hidden")) renderStudent();
@@ -127,7 +127,8 @@
     const store = learningStore(), owned = cloud().collection("mathPracticeAttempts").where("uid", "==", cloudUser.uid);
     const at = ms => firebase.firestore.Timestamp.fromMillis(ms), rows = serverRows();
     let state = await store.read() || LS.create(cloudUser.uid);
-    if (!live() || state.complete) return live() ? state : null;
+    if (!live()) return null;
+    if (state.complete) { state.stored = true; return state; } // another device finished it meanwhile: nothing to save
     if (!state.rev && historyWhole) {
       const oldest = Math.min(...rows.map(h => h.createdAt.toMillis()));
       if ((await owned.where("createdAt", "<", at(oldest)).orderBy("createdAt").limit(1).get({source:"server"})).empty) {
