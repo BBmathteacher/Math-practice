@@ -103,17 +103,18 @@
     const records = (rows, after) => new Set(rows.filter(h => h.createdAt.toMillis() > after).map(h => h.batchId || h.id)).size;
     learningBusy = true;
     try {
-      let state;
+      let state, stored = false;
       if (learning) {
         state = LS.unpackState({uid: cloudUser.uid, rev: learning.rev, through: learning.through, cursor: learningSaved, body: LS.packState(learning)}, noRecent);
         LS.add(state, serverRows());
         if (records(state.recent, learningSaved) < LEARN_SAVE_EVERY && !LS.due(state, today()).length) return;
       } else {
         if (records(serverRows(), 0) < LEARN_MIN_RECORDS) return;
-        state = await buildLearning(live, byId);
+        // Finished by another device meanwhile: nothing new to save, only to use.
+        state = await buildLearning(live, byId, () => { stored = true; });
         if (!state) return;
       }
-      do { if (!live()) return; await learningStore().save(state, today(), byId); } while (LS.due(state, today()).length);
+      while (!stored || LS.due(state, today()).length) { if (!live()) return; await learningStore().save(state, today(), byId); stored = true; }
       if (!live()) return;
       useLearning(state); refreshHistory(); persistHistory(); keepLearning();
       if (!$("student-view").classList.contains("hidden")) renderStudent();
@@ -124,10 +125,11 @@
   }
   // The first state. From the records already on this device when the server has none older; otherwise all pages from the
   // beginning, saved every few months so that a closed tab continues where it stopped.
-  async function buildLearning(live, byId) {
+  async function buildLearning(live, byId, onFinished) {
     const store = learningStore(), owned = cloud().collection("mathPracticeAttempts").where("uid", "==", cloudUser.uid);
     const at = ms => firebase.firestore.Timestamp.fromMillis(ms), rows = serverRows();
     let state = await store.read() || LS.create(cloudUser.uid);
+    if (state.complete) onFinished();
     if (!live() || state.complete) return live() ? state : null;
     if (!state.rev && historyWhole) {
       const oldest = Math.min(...rows.map(h => h.createdAt.toMillis()));

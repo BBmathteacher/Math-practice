@@ -307,6 +307,7 @@
     if (window.mathPracticeBeforeLogout && !(await window.mathPracticeBeforeLogout())) return;
     window.MathPracticeHistoryCache?.clearAll();window.MathPracticeQuestionSource?.clear(undefined,{keepPages:true});
     if (auth) await auth.signOut();
+    window.MathPracticeHistoryCache?.clearAll(); // an answer from the server may have been stored again meanwhile
     location.reload();
   });
 })();
