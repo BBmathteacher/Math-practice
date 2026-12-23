@@ -18,7 +18,6 @@ const CHAPTERS={"数学Ⅰ":["数と式","二次関数","データの分析"],"�
   "数学A":["場合の数","確率","図形の性質"],"数学B":["数列","統計的な推測","数学と社会生活"],"数学C":["ベクトル","平面上の曲線と複素数平面","数学的な表現の工夫"]};
 const FORMULAS=["\\frac{n+1}{\\sqrt{n^{2}+3}}","\\left(\\frac{1}{2}\\right)^{n}","\\sqrt{2+\\sqrt{3}}","lim_{x→ -∞}\\frac{\\sin x}{x}","∫_{0}^{π}x\\cos x\\, dx",
   "\\overrightarrow{AB}\\cdot\\vec{b}","\\left|x-2\\right|\\le 3","n(A∩ B)","∠ BIC=120°","x^{\\frac{2}{3}}+\\alpha"];
-const UNITS=Number(process.env.UNITS||12); // units per material: 12 = 38,880 questions, 31 = 100,440
 const rows=[],docs={},cells=[];
 let serial=0;
 for(const [subject,chapters] of Object.entries(CHAPTERS))for(const chapter of chapters)for(const level of LEVELS){
