@@ -11,17 +11,19 @@ function row(students, bank, records, version, shared) {
   const speed = long.speed.find(x => x.bank === bank && Number(x.records) === records && x.app === version), size = long.sizes.find(x => x.bank === bank && x.records === records);
   const m = steps[version], at = shared ? "signout" : "same", base = m[shared ? "afterSignOut" : "sameDevice"], classes = Math.ceil(students / use.classSize), after = version === "after";
   // A device that cannot store the history (over the browser's 5 MB) reads the capped 1,800 records at every sign-in.
-  const lost = !shared && !speed[at].saved, history = lost ? 1800 : speed[at].records, pages = Math.max(1, Math.ceil((history + 1) / 300));
+  const lost = !shared && speed[at].records >= 600, history = lost ? 1800 : speed[at].records, pages = Math.max(1, Math.ceil((history + 1) / 300));
   const saves = after ? use.records / use.saveEvery : 0;
-  const signIn = base.reads - base.by.mathPracticeAttempts + history + pages * 2 + (after && shared ? 6 : 0);
-  const student = use.signIns * signIn + use.records * 2 + use.newUnits * 3 + saves * 4 + (after ? (use.karte * (size.months + 2) + 8) / use.days : 0);
+  const signIn = base.reads - base.by.mathPracticeAttempts + history + pages * 2 + (after && shared ? 6 : 0) + (after ? 1 : 0); // state 2 + Rules 4; the switch 1
+  const student = use.signIns * signIn + use.records * 2 + use.newUnits * 3 + saves * 5 + (after ? (use.karte * (size.months + 2) + 6) / use.days : 0);
   const teacher = use.teacherSignIns * m.teacherSignIn.reads, day = students * student + classes * teacher;
   const weekly = day + students * m.weekly.reads + classes * m.teacherRanking245s.reads;
-  const writes = students * (use.records + saves * 2 + (after ? 4 / use.days : 0));
+  const writes = students * (use.records + saves * 2 + (after ? 3 / use.days : 0));
   const storage = (long.bank[bank].MB * 1e6 + students * (size.rawBytes + records * INDEX + (after ? size.stateBytes + size.recentBytes + size.seenBytes + size.monthBytes : 0))) / 2 ** 30;
   const kb = lost ? 3863 : speed[at].KB, egress = students * use.days * (use.signIns * kb + use.newUnits * long.bank[bank].MB * 1e3 / long.bank[bank].units) * 1024 / 2 ** 30;
+  // Class figures of a month: every record of the month once, 8 marks and 1 figure written per class.
+  const classMonth = after ? price.read * (students * use.records * use.days + classes * 40) + price.write * classes * 9 : 0;
   const over = (x, f) => Math.max(0, x - f);
-  const cost = {reads: price.read * ((use.days - use.weeklyDays) * over(day, free.read) + use.weeklyDays * over(weekly, free.read)), writes: price.write * use.days * over(writes, free.write), storage: price.storage * over(storage, free.storage), egress: price.egress * over(egress, free.egress)};
+  const cost = {reads: price.read * ((use.days - use.weeklyDays) * over(day, free.read) + use.weeklyDays * over(weekly, free.read)), writes: price.write * use.days * over(writes, free.write), storage: price.storage * over(storage, free.storage), egress: price.egress * over(egress, free.egress), classMonth};
   return {students, bank, records, use: shared ? "shared" : "own", version, day: Math.round(day), weekly: Math.round(weekly), writes: Math.round(writes), storageGiB: +storage.toFixed(2), egressGiB: +egress.toFixed(1),
     usd: +Object.values(cost).reduce((a, b) => a + b).toFixed(2), signInSec: +(speed[at].home_ms / 1000).toFixed(1), cost};
 }
