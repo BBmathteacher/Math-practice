@@ -134,17 +134,19 @@ async function startFree(page, subject, chapter, unit) {
   if (await panel.isHidden()) await page.locator(".student-mode:has(h3:text-is('フリー演習')) button").click();
   await panel.locator('[data-f="subject"]').selectOption(subject);
   await panel.locator('[data-f="chapter"]').selectOption(chapter);
-  const labels = panel.locator('[data-f="units"] label');
-  await labels.first().waitFor();
-  const names = (await labels.allTextContents()).map(s => s.trim());
+  const boxes = panel.locator('input[data-level="unit"]');
+  await boxes.first().waitFor({state: "attached"});
+  const names = await boxes.evaluateAll(els => els.map(x => x.dataset.unit));
   const pick = names.findIndex(s => s === unit || s.startsWith(unit));
   if (pick < 0) throw new Error("unit not offered: " + unit + " in " + names.join(","));
   await page.waitForFunction(() => {
     const start = document.querySelector('#student-free-settings [data-f="start"]');
     return start?.textContent === "演習開始" && Date.now() - Number(start.dataset.relabelled || 0) >= 600;
   });
-  const boxes = panel.locator('[data-f="units"] input');
-  for (let i = 0, n = await boxes.count(); i < n; i++) await boxes.nth(i).setChecked(i === pick);
+  await panel.locator('[data-level="chapter"]').check();
+  await panel.locator('[data-level="chapter"]').uncheck();
+  await boxes.nth(pick).evaluate(x => { const b = x.closest(".range-sections > li").querySelector(".range-toggle"); if (b.getAttribute("aria-expanded") === "false") b.click(); });
+  await boxes.nth(pick).check();
   await panel.getByText(/^対象 [1-9]\d*問$/).waitFor();
   const target = await panel.getByText(/^対象 [1-9]\d*問$/).textContent();
   await panel.locator('[data-f="start"]').click();

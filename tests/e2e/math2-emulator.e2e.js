@@ -169,7 +169,7 @@ async function rawTexLeft(page) {
       const panel = page.locator("#teacher-materials-tab .panel").filter({ hasText: "単元の一括公開管理" });
       await panel.locator('[data-f="subject"]').selectOption("数学Ⅱ");
       await panel.locator('[data-f="chapter"]').selectOption(chapter);
-      const n = await panel.locator('[data-f="units"] input').count();
+      const n = await panel.locator('input[data-level="unit"]').count();
       page.dialogs.length = 0;
       await panel.locator('[data-f="publish"]').click();
       await page.waitForFunction(() => true);
@@ -206,7 +206,7 @@ async function rawTexLeft(page) {
     check(`[${name}] 数学Ⅱの章に式と証明・複素数と方程式`, chapters.includes("式と証明") && chapters.includes("複素数と方程式"), chapters.join(","));
     const chapter = name === "ipad" ? "複素数と方程式" : "式と証明";
     await free.locator('[data-f="chapter"]').selectOption(chapter);
-    const units = await free.locator('[data-f="units"] label').allTextContents();
+    const units = await free.locator('input[data-level="unit"]').evaluateAll(els => els.map(x => x.dataset.unit));
     const target = await free.locator('[data-f="status"]').textContent();
     check(`[${name}] ${chapter} の小単元と対象問題数`, units.length > 0, `${units.length}小単元 · ${target}`);
     await free.locator('[data-f="count"]').selectOption("5");

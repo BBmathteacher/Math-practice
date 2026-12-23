@@ -1,5 +1,10 @@
 # HANDOVER — Math Practice
 
+## 2026-12-24 共通カリキュラム分類（claude/curriculum-architecture、未マージ・本番未反映）
+- 分類と並び順の正本は `curriculum.js`（静的）。問題のデータは書き換えず、表示のときに重ねる。**学習記録・保存済みの出題範囲は従来の小単元名のまま**なので、`q.subunit` を分類名に置き換えないこと。
+- 教材を足すとき：小単元名がマスタと同じなら作業は不要。違うときは「旧名」に足す。知らない名前の問題は章の最後に並び、出題からは外れない。
+- 一覧・比較・確認対象・反映手順：`docs/curriculum-2026-12-24.md`。確認対象を細かく分けるには BB QUANTUM 側で形式コードを分ける必要がある。
+
 ## 2026-12-24 月次集約の先行運用の準備
 - 通し稽古（`tests/load/months-rehearsal.cjs`）に合格。結果は `docs/learning-months.md`。本番での有効化は管理者が別に行う。進め方と止める条件は dev-core `docs/monthly-aggregation-operation.md`。
 
