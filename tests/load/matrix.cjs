@@ -28,7 +28,7 @@ function bankOf(total) {                       // 690 questions a material as in
   for (const [id, m] of materials) docs.push(["mathPracticeMaterials/" + id, m]);
   const index = Index.build([...materials].map(([id, m]) => ({...m, id})), release);
   docs.push(["mathPracticeMaterials/" + Index.ID, index]);
-  return {rows, byId: new Map(rows.map(q => [q.id, q])), materials: [...materials.keys()], docs, release, files: Object.keys(files).length, bytes: Object.values(files).reduce((n, b) => n + b.length, 0), indexBytes: JSON.stringify(index).length};
+  return {rows, byId: new Map(rows.map(q => [q.id, q])), materials: [...materials.keys()], docs, release, files: Object.keys(files).length, bytes: Object.values(files).reduce((n, b) => n + Buffer.byteLength(b), 0), indexBytes: JSON.stringify(index).length};
 }
 const memoryStore = () => { const m = new Map(); return {getItem: k => m.get(k) ?? null, setItem: (k, v) => void m.set(k, String(v)), removeItem: k => void m.delete(k), key: i => [...m.keys()][i] ?? null, get length() { return m.size; }}; };
 // Device copies of the catalog. The bodies themselves are shared between the simulated devices: 300 × 90 MB would not fit.
@@ -45,18 +45,23 @@ class Student {
     const access = (await this.read(this.db.doc("mpAccess/" + this.user.uid))).data(), gate = (await this.read(this.db.doc("mpSettings/access"))).data();
     if (access?.status !== "approved" || gate?.paused) throw Error("not approved");
     this.source = Source.create(this.db, {cache: this.cache, net: Net, purge: async () => { this.problems.push("purged"); }});
-    this.catalog = Catalog.create(this.source.base, {fetcher: this.source.fetcher});
-    const learning = (async () => { if (this.calibrate) { await this.read(this.db.doc("mpSettings/learningState")); await Promise.all([this.read(this.db.doc("mpLearning/" + this.user.uid)), this.read(this.db.doc(`mpLearning/${this.user.uid}/parts/recent`))]); } })();
-    const [, copy] = await Promise.all([this.catalog.open(), this.read(this.db.doc("mathPracticeMaterials/" + Index.ID)), learning]);
+    const root = async () => { this.manifest = await (await this.source.fetcher(new URL("manifest.json", this.source.base))).text(); };
+    const learning = (async () => { if (this.calibrate && !this.cursor) { await this.read(this.db.doc("mpSettings/learningState")); await Promise.all([this.read(this.db.doc("mpLearning/" + this.user.uid)), this.read(this.db.doc(`mpLearning/${this.user.uid}/parts/recent`))]); } })();
+    const [, copy] = await Promise.all([root(), this.read(this.db.doc("mathPracticeMaterials/" + Index.ID)), learning]);
     this.materials = Index.read(copy.data(), this.source.stats.release);
     if (!this.materials) throw Error("the list of materials was not usable");
     const since = this.cursor ?? TS.fromMillis(Date.now() - 400 * 864e5);
     const history = await this.read(this.db.collection("mathPracticeAttempts").where("uid", "==", this.user.uid).where("createdAt", ">=", since).orderBy("createdAt").limit(300));
     out.history = history.size; if (history.size) this.cursor = TS.fromMillis(Math.max(0, history.docs.at(-1).data().createdAt.toMillis() - 300000));
-    for (const m of this.materials) await this.catalog.load(m.subject, m.id);
+    // The whole index is read and checked as in the app, one material after another; 300 complete indexes would not fit here.
+    for (const m of this.materials) await this.reader().load(m.subject, m.id);
+    if (!this.legacy) { this.legacy = true; await this.read(this.db.doc(`mpClasses/${this.classId}/weekly/event`)); }
     await Promise.all([this.read(c.collection("examPlans").where("published", "==", true).where("until", ">", now).orderBy("until", "desc").limit(20)), this.review(), this.weeklyHome()]);
     return out;
   }
+  // The app's catalog reader over this device's copies; the live root is the one read at sign-in.
+  reader() { return Catalog.create(this.source.base, {fetcher: (url, o) => /manifest\.json$/.test(url.pathname) ? Promise.resolve(new Response(this.manifest)) : this.source.fetcher(url, o)}); }
+  async questions(ids) { const c = this.reader(), of = new Map(ids.map(i => [this.bank.byId.get(i).materialId, this.bank.byId.get(i).subject])); for (const [m, s] of of) await c.load(s, m); return c.questions(ids); }
   async review() { const d = (await this.read(this.db.collection(`mpClasses/${this.classId}/reviews`).orderBy("until", "desc").limit(1))).docs[0]; this.delivery = d ? {id: d.id, ...d.data()} : null; }
   async weeklyHome() { const s = await this.read(this.db.collection(`mpClasses/${this.classId}/weeklyEvents`).where("until", ">", TS.now()).limit(20)); this.event = s.docs[0] ? {id: s.docs[0].id, ...s.docs[0].data()} : null;
     if (this.event) { this.claim = this.db.collection("mpWeeklyClaims").doc(weekly.claimId(this.event.id, weekly.period(this.event, day), this.user.uid)); this.done = (await this.read(this.claim)).data(); } }
@@ -65,7 +70,7 @@ class Student {
     return Array.from({length: n}, (_, i) => "ld-" + (k + ((at + i % units) % all) * PER_UNIT + Math.floor(this.rand() * Math.min(PER_UNIT, size)) ));
   }
   async practice(ids, mode, reviewKey = "") {
-    const rows = await this.catalog.questions([...new Set(ids)]);
+    const rows = await this.questions([...new Set(ids)]);
     for (const q of rows) {
       const real = this.bank.byId.get(q.id);
       if (!real || real.text !== q.text || real.answer !== q.answer || q.choices.length !== 4) this.problems.push("question differs from the bank");
@@ -84,7 +89,7 @@ class Student {
     await this.review(); const d = this.delivery; if (!d) throw Error("no delivery");
     const sub = this.db.collection("mpReviewSubmissions").doc(d.id + "_" + this.user.uid);
     if ((await this.read(sub)).exists) throw Error("already submitted");
-    const answers = JSON.stringify(d.refs.map((_, i) => i % 4)); await this.catalog.questions(d.refs.map(r => r.q));
+    const answers = JSON.stringify(d.refs.map((_, i) => i % 4)); await this.questions(d.refs.map(r => r.q));
     await sub.set({uid: this.user.uid, classId: this.classId, deliveryId: d.id, title: d.title, seat: this.seat, answers, elapsedMs: 200000, submittedAt: STAMP});
     await this.practice(d.refs.map(r => r.q), "review5");
   }
@@ -168,7 +173,7 @@ async function calibrate() {
   const m = require("./measured-app-2026-12-23.json").steps, bank = bankOf(66 * PER_MATERIAL), book = new Book(), u = await signUp("calibration"), c = "2026-cal"; await seed(bank.docs);
   await seed([["mpClasses/" + c, {name: c, schoolYear: 2026, active: true}], ["mpSettings/access", {paused: false}], ["mpSettings/weeklyRelease", {enabled: true}], ["mpAccess/" + u.uid, {role: "student", status: "approved", classId: c, number: 1, name: "x"}],
     [`mpClasses/${c}/weeklyEvents/${crypto.randomUUID()}`, {title: "x", scopes: [weekly.scope(bank.rows[0])], n: 10, attempts: "once", from: TS.fromMillis(0), until: TS.fromMillis(Date.now() + 1e8)}],
-    ...Array.from({length: 60}, (_, i) => ["mathPracticeAttempts/" + crypto.randomUUID(), {uid: u.uid, classId: c, date, v: 2, n: 0, ids: [], answers: [], createdAt: TS.fromMillis(Date.now() - 1e8 - i * 1000)}])]);
+    ...Array.from({length: 60}, (_, i) => ["mathPracticeAttempts/" + crypto.randomUUID(), {uid: u.uid, classId: c, date, v: 2, n: 0, ids: [], answers: [], createdAt: TS.fromMillis(Date.now() - 1e8 - i * 60000)}])]);
   const s = new Student(u, 1, c, book, bank, random(1)); s.calibrate = true; const out = {};
   for (const [name, f, want] of [["newDevice", () => s.signIn(), m.newDevice], ["sameDevice", () => s.again(), m.sameDevice]]) {
     book.log = []; book.step(name); await f(); const got = require("../../usage-meter.js").total(book.log);
