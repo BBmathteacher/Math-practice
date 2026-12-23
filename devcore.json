@@ -14,11 +14,11 @@
   {"id": "private-bank-gateway", "title": "非公開登録専用窓口（候補）", "implemented": true, "verified": true, "released": false, "evidence": "最新main統合CI3/3（50216118232）、PR #50 main統合4f1e861。実認証・クラウド配置未検証。"},
   {"id": "private-bank-preflight", "title": "非公開登録前のオフライン検査・文書件数予算", "implemented": true, "verified": true, "released": false, "evidence": "合成1,368問を含むローカル12/12（tests/private-bank-preflight.test.cjs）。全CI3/3（50173360894）、main統合 b2d3475。本番データ操作なし。"},
   {"id": "staff-chapter-registration-count", "title": "教材管理：章別の登録数と配信数を分離", "implemented": true, "verified": true, "released": true, "evidence": "単体5/5・全CI3/3（49992861397）・Pages 49993619500成功（82e7568）。"},
-  {"id": "auth-roles", "title": "生徒・教員・管理者の入口分離と役割確認", "implemented": true, "verified": false, "released": true, "evidence": "2026-12-08〜09 のコミット群。自動テスト・検証記録なし（本番）。Pages 48220984335"},
-  {"id": "materials-sync", "title": "教材・問題の Firestore 同期と公開設定", "implemented": true, "verified": true, "released": true, "evidence": "エミュレータ E2E 58/58（docs/e2e-2026-12-07/results.json、2026-12-07 時点の版）。Pages 48220984335"},
-  {"id": "bulk-import", "title": "一括登録（schemaVersion 1・2、既存 ID は上書きしない）", "implemented": true, "verified": true, "released": true, "evidence": "tests/unit.test.js 7/7（2026-12-09 Dev Core 側で実行）、エミュレータ E2E 58/58（2026-12-07）。Pages 48220984335"},
+  {"id": "auth-roles", "title": "生徒・教員・管理者の入口分離と役割確認", "implemented": true, "verified": false, "released": true, "evidence": "2026-12-08〜09 のコミット群"},
+  {"id": "materials-sync", "title": "教材・問題の Firestore 同期と公開設定", "implemented": true, "verified": true, "released": true, "evidence": "エミュレータ E2E 58/58（docs/e2e-2026-12-07/results.json、2026-12-07 時点の版）"},
+  {"id": "bulk-import", "title": "一括登録（schemaVersion 1・2、既存 ID は上書きしない）", "implemented": true, "verified": true, "released": true, "evidence": "tests/unit.test.js 7/7（2026-12-09 Dev Core 側で実行）、エミュレータ E2E 58/58（2026-12-07）"},
   {"id": "math-render", "title": "数式表示（texlite1、文字はすべてエスケープ）", "implemented": true, "verified": true, "released": true, "evidence": "tests/unit.test.js（renderer の2件）7/7（2026-12-09）。Pages 48220984335"},
-  {"id": "math2", "title": "数学Ⅱの教材・章・単元選択", "implemented": true, "verified": true, "released": true, "evidence": "エミュレータ E2E（数学Ⅱ 408問の取込・非公開登録、2026-12-07）。Pages 48220984335"},
+  {"id": "math2", "title": "数学Ⅱの教材・章・単元選択", "implemented": true, "verified": true, "released": true, "evidence": "エミュレータ E2E（数学Ⅱ 408問の取込・非公開登録、2026-12-07）"},
   {"id": "guest-trial", "title": "ゲスト体験演習（trial.html、TeX 表示、単元選択）", "implemented": true, "verified": false, "released": true, "evidence": "2026-12-09 のコミット群。Pages 48220984335"},
   {"id": "learning-karte", "title": "学習カルテ（生徒本人・教員の生徒別表示）", "implemented": true, "verified": false, "released": true, "evidence": "app.js（openKarte）。BB Education の生徒カルテとは未連携。Pages 48220984335"},
   {"id": "teacher-dashboard", "title": "教員ダッシュボード（未実装項目は「準備中」と明示）", "implemented": true, "verified": false, "released": true, "evidence": "2026-12-08 のコミット群。Pages 48220984335"},
@@ -76,7 +76,8 @@
   {"id": "weekly-life", "title": "Weekly 誤答ライフ・受験中は正誤非表示", "implemented": true, "verified": false, "released": false, "evidence": "前版CI合格。最新main統合後CI待ち。"},
   {"id": "rules-controlled-release", "title": "Rules 承認付き反映の準備", "implemented": true, "verified": true, "released": false, "evidence": "最新統合CI3/3（50216178406）、PR #51 main統合5d2513b。本番操作無効。"},
   {"id": "private-bank-runner-budget", "title": "非公開登録クライアント：単一ランナーの永続日次予約・再送停止", "implemented": true, "verified": true, "released": false, "evidence": "tests/private-bank-client.test.cjs ローカル5件合格。模擬通信のみ、本番未接続。分散上限ではない"},
-  {"id": "low-cost-operations", "title": "低コスト運用：読み取りの統合・節約モード・端末内の計測・読み取り箇所の監視", "implemented": true, "verified": true, "released": false, "evidence": "CI 全件合格。実測：教員ログイン 190→144、生徒 36→34（読み取り）。docs/low-cost-operations.md"}
+  {"id": "low-cost-operations", "title": "低コスト運用：読み取りの統合・節約モード・端末内の計測・読み取り箇所の監視", "implemented": true, "verified": true, "released": false, "evidence": "CI 全件合格。実測：教員ログイン 190→144、生徒 36→34（読み取り）。docs/low-cost-operations.md"},
+  {"id": "load-matrix", "title": "大規模総合負荷試験（10万問・300人同時）", "implemented": true, "verified": true, "released": false, "evidence": "エミュレータで10条件、エラー・欠損・二重保存0。docs/load-test-2026-12-24.md"}
  ],
  "tasks": [
   {"id": "combined-refresh-ci", "title": "PR #54回帰・権限・本番反映前承認", "status": "検証待ち", "priority": "高"},

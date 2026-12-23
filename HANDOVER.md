@@ -1,5 +1,10 @@
 # HANDOVER — Math Practice
 
+## 2026-12-24 大規模総合負荷試験（claude/p0-07-load-test、未取り込み）
+- 5万・10万問 × 200・300人 × 同時40・100・300人。エラー・欠損・二重保存0。結果と勧め：`docs/load-test-2026-12-24.md`。本番には接続していない。
+- 教材200件を超えると一覧から欠ける不具合を修正（`app.js` の `readMaterials`）。
+- PR #65（低コスト運用）に依存。
+
 ## 2026-12-23 低コスト運用（claude/p0-04-low-cost、未マージ）
 - `usage-saver.js`（節約モード）、`usage-meter.js`（端末内の計測）、`firebase-auth.js` の読み取り統合、`tests/firestore-inventory.test.cjs`（読み取りの監視）。Rules の変更なし。
 - 説明・費用の見通し・Blaze への移行手順：`docs/low-cost-operations.md`。段階を決めるのは Dev Core の日次監視（別PR）。先に取り込んでも動きは変わらない。

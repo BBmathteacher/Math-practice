@@ -17,18 +17,19 @@ const CHAPTERS={"数学Ⅰ":["数と式","二次関数","データの分析"],"�
   "数学A":["場合の数","確率","図形の性質"],"数学B":["数列","統計的な推測","数学と社会生活"],"数学C":["ベクトル","平面上の曲線と複素数平面","数学的な表現の工夫"]};
 const FORMULAS=["\\frac{n+1}{\\sqrt{n^{2}+3}}","\\left(\\frac{1}{2}\\right)^{n}","\\sqrt{2+\\sqrt{3}}","lim_{x→ -∞}\\frac{\\sin x}{x}","∫_{0}^{π}x\\cos x\\, dx",
   "\\overrightarrow{AB}\\cdot\\vec{b}","\\left|x-2\\right|\\le 3","n(A∩ B)","∠ BIC=120°","x^{\\frac{2}{3}}+\\alpha"];
+const UNITS=Number(process.env.UNITS||12); // units per material: 12 = 38,880 questions, 31 = 100,440
 const rows=[],docs={},cells=[];
 let serial=0;
 for(const [subject,chapters] of Object.entries(CHAPTERS))for(const chapter of chapters)for(const level of LEVELS){
   const materialId=["syn",Object.keys(CHAPTERS).indexOf(subject),chapters.indexOf(chapter),level].join("-");
   docs["mathPracticeMaterials/"+materialId]={title:chapter+"（"+subject+"・"+level+"）",subject,unit:subject,chapter,level,published:true};
-  for(let u=0;u<12;u++)for(let i=0;i<60;i++){
+  for(let u=0;u<UNITS;u++)for(let i=0;i<60;i++){
     const f=FORMULAS[serial%FORMULAS.length],id="syn-"+String(++serial).padStart(6,"0");
     rows.push({id,materialId,subject,chapter,section:chapter,subunit:"単元"+(u+1),kind:"類題",originalId:materialId+"-o"+(u*3+i%3),problemNumber:String(u*3+i%3+1),
       text:"合成問題 "+serial+"：$"+f+"$ について、正しいものを選べ。",choices:["$"+f+"$","$-"+(serial%97+1)+"$","$\\frac{"+(serial%89+1)+"}{7}$","$\\sqrt{"+(serial%83+2)+"}$"],
       answer:0,explanation:"方針：$"+f+"$ を整理する。\n答え：$"+f+"$",mathFormat:"texlite1",published:true});
   }
-  cells.push([subject,chapter,level,720]);
+  cells.push([subject,chapter,level,UNITS*60]);
 }
 const files=hierarchy(build(rows,rows.map(q=>q.id)),"synthetic").files;
 for(const [name,body] of Object.entries(files))
