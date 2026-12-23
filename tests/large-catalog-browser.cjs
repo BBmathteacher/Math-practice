@@ -85,11 +85,9 @@ async function run(name){
   // A page that is being left may still be tidying its device copies (question-source.js trim); WebKit reports the stopped
   // work as an error of the old page. Counted, and accepted only between the start of a navigation and the new document.
   let leaving=false,left=0;
-  if(process.env.TRACE_CACHE){ // which document reports the error, and which cache operation was running
+  { // Real exceptions of the app, seen from inside each document (independent of what the test tool calls an error).
     await context.addInitScript(()=>{const id=Math.random().toString(36).slice(2,6),say=x=>console.log("DOC "+id+" "+Math.round(performance.now())+"ms "+x);say("start");
-      addEventListener("unhandledrejection",e=>say("UNHANDLED "+e.reason));addEventListener("pagehide",()=>say("pagehide"));
-      let n=0;const wrap=(o,k)=>{const f=o[k];o[k]=function(...a){const i=++n,p=f.apply(this,a);say("cache "+k+" #"+i);p.then(()=>say("done #"+i),e=>say("REJECTED #"+i+" "+k+" "+e));return p;};};
-      if(self.Cache)for(const k of["put","keys","delete"])wrap(Cache.prototype,k);});
+      addEventListener("unhandledrejection",e=>say("UNHANDLED "+e.reason));addEventListener("error",e=>say("ERROR "+e.message));addEventListener("pagehide",()=>say("pagehide"));});
     page.on("console",m=>{if(m.text().startsWith("DOC "))step(m.text());});
   }
   page.on("pageerror",e=>{if(leaving&&e.message==="Cache API operation failed: Context is stopped"){left++;return;}errors.push(e.message);console.log("STEP PAGE ERROR "+(e.name+": "+e.message+" "+(e.stack||"")).replace(/\s+/g," ").slice(0,500));});
