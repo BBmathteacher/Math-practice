@@ -1,3 +1,4 @@
+// Superseded for totals by the measurement: measured-2026-12-23.json and day-cost.cjs.
 // Firestore reads per day for 100 and 300 students (ESTIMATE, not a measurement).
 //   node tests/load/weekly-read-estimate.cjs [--json OUT]
 // Billing rules used: one read per returned document, an empty query = 1 read, and every document referenced by the

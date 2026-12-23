@@ -1,3 +1,4 @@
+// Superseded for totals by the measurement: measured-2026-12-23.json and day-cost.cjs.
 // Firestore reads of a school day when the catalog grows (ESTIMATE from measured document counts, not a load test).
 //   node tests/load/catalog-scale-estimate.cjs
 // Measured with the real app and a stand-in database: documents read at sign-in (published materials, catalog pages, root).
