@@ -4,7 +4,7 @@ on:
   push:
     branches: [claude/webkit-stability]
 permissions: {contents: read}
-concurrency: {group: webkit-stability, cancel-in-progress: true}
+concurrency: {group: "webkit-stability-${{ github.sha }}"}
 jobs:
   repeat:
     runs-on: ubuntu-latest
@@ -12,7 +12,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [app, motion, filter, transform, all, plain]
+        units: [12, 16, 31]
+        part: [1, 2]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -24,9 +25,8 @@ jobs:
       - env:
           NODE_PATH: ${{ runner.temp }}/tools/node_modules
           BROWSERS: webkit
-          UNITS: "31"
-          CSS_OFF: ${{ contains(fromJSON('["motion","filter","transform","all"]'), matrix.variant) && matrix.variant || '' }}
+          UNITS: ${{ matrix.units }}
           OUT: ${{ runner.temp }}/out
-        run: node tests/load/webkit-repeat.cjs 45 ${{ matrix.variant == 'plain' && 'tests/load/webkit-plain.cjs' || '' }}
+        run: node tests/load/webkit-repeat.cjs 50
       - if: always()
         run: sudo dmesg | grep -iE "oom|killed|segfault|webkit" | tail -20; grep -hiE "crash|CRITICAL|GPU|EGL|fatal|assert" "$RUNNER_TEMP"/out/*.log 2>/dev/null | sort | uniq -c | sort -rn | cut -c1-300 | head -30
