@@ -19,8 +19,12 @@ async function fetchDoc(doc) {
   return res.ok ? (await res.json()).fields : null;
 }
 async function list(collection) {
-  const res = await fetch(`${FS}/${collection}?pageSize=300`, {headers: {Authorization: "Bearer owner"}});
-  return (await res.json()).documents || [];
+  const all = [];
+  for (let token = ""; ;) { // a page can hold fewer than pageSize when the documents are large
+    const res = await fetch(`${FS}/${collection}?pageSize=300${token && "&pageToken=" + encodeURIComponent(token)}`, {headers: {Authorization: "Bearer owner"}}), body = await res.json();
+    all.push(...body.documents || []);
+    if (!(token = body.nextPageToken || "")) return all;
+  }
 }
 function serve(port) {
   const config = `window.MATH_PRACTICE_FIREBASE_CONFIG={apiKey:"demo",authDomain:"${PROJECT}.firebaseapp.com",projectId:"${PROJECT}",appId:"demo"};`;

@@ -9,28 +9,32 @@ const byId = new Map(questions.map(q => [q.id, q]));
 function rng(seed) { let x = seed >>> 0; return () => ((x = (x * 1664525 + 1013904223) >>> 0) / 2 ** 32); }
 // Records arrive up to 30 days after they were answered.
 function history(seed, days = TODAY) {
-  const r = rng(seed), rows = [], doneFirst = new Map();
+  const r = rng(seed), rows = [], doneFirst = new Map(), touched = new Map();
   for (let d = 0; d < days; d++) for (let i = Math.floor(r() * 5); i > 0; i--) {
     const q = questions[Math.floor(r() * questions.length)], at = START + d * DAY + Math.floor(r() * 80000) * 1000, date = jst(at), k = L.spacedKey(q);
-    const mode = ["normal", "normal", "weak", "weak", "spaced", "retry", "weekly"][Math.floor(r() * 7)];
+    let mode = ["normal", "normal", "weak", "weak", "spaced", "retry", "weekly"][Math.floor(r() * 7)];
+    // 苦手克服 is offered only for 30 days after the last wrong answer or practice of the family.
+    if (mode === "weak" && !(touched.get(L.weakKey(q)) > d - 30)) mode = "normal";
     if (mode === "normal" && !doneFirst.has(k)) doneFirst.set(k, date);
     const pair = mode === "weak" ? questions.filter(x => L.weakKey(x) === L.weakKey(q)).slice(0, 2) : [q];
-    for (const x of pair) rows.push({id: crypto.randomUUID(), batchId: crypto.randomUUID(), uid: "u", classId: d < 200 ? "c1" : "c2", date, materialId: x.materialId, materialTitle: "教材", questionId: x.id,
-      subject: "数学A", chapter: "章", section: "節", subunit: "単元" + x.originalId, problemNumber: "P", kind: "類題", correct: r() < 0.8, selected: Math.floor(r() * 4), practiceMode: mode,
+    for (const x of pair) { const correct = r() < 0.8; if (mode === "weak" || !correct) touched.set(L.weakKey(q), d); rows.push({id: crypto.randomUUID(), batchId: crypto.randomUUID(), uid: "u", classId: d < 200 ? "c1" : "c2", date, materialId: x.materialId, materialTitle: "教材", questionId: x.id,
+      subject: "数学A", chapter: "章", section: "節", subunit: "単元" + x.originalId, problemNumber: "P", kind: "類題", correct, selected: Math.floor(r() * 4), practiceMode: mode,
       reviewKey: mode === "weak" ? "weak3:" + L.weakKey(q) : mode === "spaced" ? k + "|" + (doneFirst.get(k) || date) + "|" + [1, 3, 6][Math.floor(r() * 3)] : "",
-      answeredAt: at, made: at + (r() < 0.05 ? Math.floor(r() * 30) * DAY : 2000)});
+      answeredAt: at, made: at + (r() < 0.05 ? Math.floor(r() * 30) * DAY : 2000)}); }
   }
   return rows.map(h => ({...h, createdAt: {toMillis: () => h.made}})).sort((a, b) => a.made - b.made);
 }
 const again = (state, uid = "u") => { state.rev++; return L.unpackState({uid, rev: state.rev, through: state.through, cursor: state.cursor, body: L.packState(state)}, L.packRecent(state.recent)); };
 const spacedView = m => [...m].filter(([, s]) => s.first).map(([k, s]) => [k, s.first, [1, 3, 6].map(o => { const d = [...s.done[k + "|" + s.first + "|" + o] || []]; return d.length >= 2 ? "done" : d; })]).sort();
-const weakView = m => [...m].filter(([, w]) => w.active).map(([k, w]) => [k, w.progress, w.lastWrong, w.seed, [...w.used].sort()]).sort();
+// What 苦手克服 can offer: active, with a wrong answer or practice in the last 30 days.
+const from = new Date(START + (TODAY - 30) * DAY).toISOString().slice(0, 10);
+const weakView = m => [...m].filter(([, w]) => w.active && w.last >= from).map(([k, w]) => [k, w.progress, w.lastWrong, w.seed, [...w.used].sort()]).sort();
 
 for (const [name, step] of [["one sign-in a week", 7], ["a first reading of years of records, 300 at a time", 0]]) test("same features as all records: " + name, () => {
   for (let seed = 1; seed <= 25; seed++) {
     const all = history(seed), seen = L.seenSet(), months = new Map(); let state = L.create("u"), n = 0;
     const closeAll = today => { for (let list; (list = L.due(state, today)).length;) L.close(state, list, seen, months, byId); state = again(state); };
-    if (step) { state.complete = true; for (let d = step; d <= TODAY + 31; d += step) { const now = START + d * DAY; const from = n; while (n < all.length && all[n].made <= now) n++; L.add(state, all.slice(Math.max(0, from - 3), n)); closeAll(jst(now)); } }
+    if (step) { state.complete = true; for (let d = step; d <= TODAY + 38; d += step) { const now = START + d * DAY; const from = n; while (n < all.length && all[n].made <= now) n++; L.add(state, all.slice(Math.max(0, from - 3), n)); closeAll(jst(now)); } }
     else { for (; n < all.length; n += 300) { L.add(state, all.slice(n, n + 300)); closeAll("2026-04-01"); } state.complete = true; closeAll(jst(START + TODAY * DAY)); }
     assert.ok(state.through >= "2027-02-28", state.through);
     assert.ok(state.recent.length < all.length / 4);
@@ -61,7 +65,7 @@ test("compact answers keep every field the features use", () => {
 test("an answer that arrives after its month was closed is counted once and changes no 苦手克服", () => {
   const all = history(5), seen = L.seenSet(), months = new Map(), state = L.create("u"); state.complete = true;
   L.add(state, all); for (let l; (l = L.due(state, "2027-05-06")).length;) L.close(state, l, seen, months, byId);
-  const before = [state.sum.n, weakView(state.weak)], late = {...all[0], id: crypto.randomUUID(), correct: false, createdAt: {toMillis: () => START + 405 * DAY}};
+  const before = [state.sum.n, weakView(state.weak)], late = {...all[0], id: crypto.randomUUID(), correct: false, createdAt: {toMillis: () => START + 435 * DAY}};
   L.add(state, [late]); for (let l; (l = L.due(state, "2027-05-06")).length;) L.close(state, l, seen, months, byId);
   assert.equal(state.sum.n, before[0] + 1); assert.deepEqual(weakView(state.weak), before[1]);
   const next = again(state); L.add(next, [late]); assert.equal(next.recent.filter(h => h.id === late.id).length, 0, "read again at the next sign-in");

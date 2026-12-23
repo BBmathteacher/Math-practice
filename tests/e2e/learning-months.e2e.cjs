@@ -70,7 +70,7 @@ const hex = (a, n) => a.repeat(8) + "-" + a.repeat(4) + "-4" + a.repeat(3) + "-8
     const month = jst(Date.now() - 120 * DAY).slice(0, 7);
     await s.page.fill("#student-history-month", month); await s.page.click("#student-history-load"); await s.page.locator("#student-history-old .history-row").first().waitFor();
     check("older records are shown for the chosen month only", (await s.page.locator("#student-history-old .history-row small").allInnerTexts()).every(t => t.startsWith(month)));
-    check("raw records are unchanged", JSON.stringify(await kit.fetchDoc("mathPracticeAttempts/" + hex("b", 0))) === rawBefore && (await kit.list("mathPracticeAttempts")).length === Math.min(300, RECORDS));
+    check("raw records are unchanged", JSON.stringify(await kit.fetchDoc("mathPracticeAttempts/" + hex("b", 0))) === rawBefore && (await kit.list("mathPracticeAttempts")).length === RECORDS);
 
     // ---- Access: own state only; figures only for a class and month with a record of one's own.
     const o = await kit.openPage(browser, PORT, {width: 390, height: 844}), other = await kit.signIn(o.page, "mo-other");

@@ -14,7 +14,7 @@
  * does not change 苦手克服 any more. */
 (function (root) {
   "use strict";
-  const KEEP_DAYS = 35, DAY = 86400000, MONTHS_PER_WRITE = 6, MAX_BODY = 950000, EPOCH = Date.UTC(2020, 0, 1);
+  const KEEP_DAYS = 35, WEAK_DAYS = 30, DAY = 86400000, MONTHS_PER_WRITE = 6, MAX_BODY = 950000, EPOCH = Date.UTC(2020, 0, 1);
   const reviewModes = new Set(["freeRetry", "weeklyRetry", "retry", "spaced", "weak"]);
   const shift = (date, n) => new Date(Date.parse(date) + n * DAY).toISOString().slice(0, 10);
   const dayNo = date => Math.round((Date.parse(date) - EPOCH) / DAY), dateOf = n => new Date(EPOCH + n * DAY).toISOString().slice(0, 10);
@@ -50,6 +50,7 @@
       for (const [day, list] of [...days].sort((a, b) => a[0].localeCompare(b[0]))) {
         const wrong = list.filter(h => !h.correct), practice = list.filter(h => h.practiceMode === "weak" && h.reviewKey === tag);
         practice.forEach(h => w.used.add(h.questionId));
+        if (practice.length || wrong.length) w.last = day;
         if (wrong.length) { w.active = true; w.progress = 0; w.lastWrong = day; w.seed = wrong[wrong.length - 1].questionId; }
         else if (w.active && new Set(practice.map(h => h.questionId)).size >= 2) { w.progress++; if (w.progress >= 3) w.active = false; }
       }
@@ -175,8 +176,11 @@
       for (const step of [1, 3, 6]) { const ids = v.done[k + "|" + v.first + "|" + step]; if (ids) done[step] = ids.size >= 2 ? 1 : [...ids]; }
       (s[m] ||= {})[o] = !v.first ? null : [1, 3, 6].every(x => done[x] === 1) ? -dayNo(v.first) : Object.keys(done).length ? [dayNo(v.first), done] : dayNo(v.first);
     }
-    for (const [k, v] of state.weak) if (v.active) w[k] = [v.progress, dayNo(v.lastWrong), v.seed, [...v.used]];
-      else if (v.used.size) w[k] = [...v.used]; // finished: only which questions were used
+    // 苦手克服 offers a family for WEAK_DAYS after its last wrong answer or practice. One left alone for longer comes back
+    // only with a new wrong answer, which starts it from zero, so only its used questions are kept.
+    const alive = state.through ? shift(state.through, -WEAK_DAYS) : "";
+    for (const [k, v] of state.weak) if (v.active && v.last >= alive) w[k] = [v.progress, dayNo(v.lastWrong), v.seed, [...v.used], dayNo(v.last)];
+      else if (v.used.size) w[k] = [...v.used]; // finished or left alone: only which questions were used
     return JSON.stringify({v: 1, complete: state.complete, sum: state.sum, materials: [...state.materials], proofs: state.proofs, late: state.late.map(packId), s, w});
   }
   function unpackState(data, recentText) {
@@ -191,7 +195,7 @@
       state.spaced.set(k, {first, done});
     }
     for (const [k, e] of Object.entries(p.w)) if (!Array.isArray(e[3])) state.weak.set(k, {active: false, progress: 0, lastWrong: "", seed: null, used: new Set(e)});
-    else { const [progress, last, seed, used] = e; state.weak.set(k, {active: true, progress, lastWrong: dateOf(last), seed, used: new Set(used)}); }
+    else { const [progress, lastWrong, seed, used, last] = e; state.weak.set(k, {active: true, progress, lastWrong: dateOf(lastWrong), last: dateOf(last), seed, used: new Set(used)}); }
     state.recent = unpackRecent(recentText, data.uid);
     return state;
   }
@@ -243,7 +247,7 @@
       }
     };
   }
-  const api = {KEEP_DAYS, closable, monthEnd, spacedKey, weakKey, spaced, weak, create, add, due, close, cells, classMonth, monthId,
+  const api = {KEEP_DAYS, WEAK_DAYS, closable, monthEnd, spacedKey, weakKey, spaced, weak, create, add, due, close, cells, classMonth, monthId,
     packState, packRecent, unpackState, unpackRecent, seenSet, store};
   root.MathPracticeLearningState = api;
   if (typeof module !== "undefined") module.exports = api;
