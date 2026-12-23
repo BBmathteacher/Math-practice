@@ -34,6 +34,15 @@ class Gate(unittest.TestCase):
                     CODE.replace("bulk-stage", "bulk-publish"), CODE.replace("bulk-stage", "gate-test"), "$(id)", CODE.replace("8810", "08810")]:
             with self.assertRaises(g.Stop, msg=bad): g.parse(bad)
 
+    def test_replacement_may_only_keep_or_slightly_lower_the_count(self):
+        code = lambda before, after, kind="bulk-revise": CODE.replace("bulk-stage", kind).replace("8810.45617", f"{before}.{after}")
+        self.assertIn("45,617 → 45,616（-1）", g.summary(g.parse(code(45617, 45616)))); self.assertIn("生徒に見える教材は変わらない", g.summary(g.parse(code(45617, 45616))))
+        g.parse(code(45617, 45617)); g.parse(code(45617, 45567))
+        for before, after in ((45617, 45618), (45617, 45566), (30, 0)):
+            with self.assertRaises(g.Stop, msg=(before, after)): g.parse(code(before, after))
+        for kind in ("bulk-publish", "gate-test", "bulk-stage"):
+            with self.assertRaises(g.Stop, msg=kind): g.parse(code(45617, 45616, kind))
+
     def test_open_lets_in_only_the_approved_commit_for_two_hours(self):
         iam = IAM(); g.open_(g.parse(CODE), iam, NOW)
         self.assertFalse(iam.disabled); self.assertEqual(iam.log[-1], ":enable")
