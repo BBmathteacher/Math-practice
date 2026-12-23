@@ -632,6 +632,7 @@ footer{font-size:12px;color:#8090a6;text-align:center;padding:18px 0}
 .rv-file{font-size:13px;min-height:44px}
 .rv-photo img{max-width:100%;max-height:360px;border-radius:10px;border:1px solid var(--line);display:block}
 .rv-photo small{color:#58677c;font-size:12px}
+.rv-look{display:flex;gap:8px;align-items:center;min-height:44px;font-size:14px;font-weight:700}.rv-look input{width:22px;height:22px;flex:none}
 @media(max-width:600px){.rv-photo-input{grid-template-columns:1fr}.rv-cand-choices{grid-template-columns:1fr 1fr}}
 .rv-quantum{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff;display:grid;gap:8px}.rv-quantum summary{cursor:pointer;font-weight:800;font-size:14px;min-height:32px}
 

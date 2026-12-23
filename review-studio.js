@@ -762,7 +762,15 @@
 
   // 写真から作成: the photo stays on this device (object URL, revoked on leaving). The search uses the text the
   // teacher types (or a BB SPECTRA export), never the image itself, and no AI.
-  function dropPhoto() { if (T.photo.url) URL.revokeObjectURL(T.photo.url); T.photo.url = null; }
+  function dropPhoto() { if (T.photo.url) URL.revokeObjectURL(T.photo.url); T.photo.url = null; T.photo.hash = null; T.photo.found = null; T.photo.advice = []; }
+  // Results of the photo search that this device has already seen, by the hash of the photo: question IDs and scores only,
+  // neither the photo nor the text that was read. The newest 30 stay.
+  const foundKey = () => "mp-review-photos:" + uid();
+  function keepFound(f) {
+    const all = store.get(foundKey()) || {}, {read, ...row} = f;
+    all[f.photo] = {...row, at:Date.now()};
+    store.set(foundKey(), Object.fromEntries(Object.entries(all).sort((a, b) => b[1].at - a[1].at).slice(0, 30)));
+  }
   async function renderPhoto(pane) {
     const picker = scopePicker(() => { T.photo.results = null; renderTeacher(); });
     if (picker.empty) { pane.append(el("p", {className:"empty-state", textContent:"教材がありません。"})); return; }
@@ -778,8 +786,49 @@
     const results = el("div", {className:"rv-cands"});
     const tray = el("section", {className:"rv-tray"});
     const drawPhoto = () => photo.replaceChildren(...(P.url ? [el("img", {src:P.url, alt:"撮影した問題（この端末だけに表示）"}),
+      ...(P.advice || []).map(a => el("p", {className:"rv-warn", textContent:a})),
       el("small", {textContent:"写真はこの端末の画面に表示するだけで、保存・送信しません。"})] : []));
-    camera.onchange = () => { dropPhoto(); const file = camera.files[0]; if (file) {P.url = URL.createObjectURL(file); P.results=null;P.problems=[];P.text=text.value="";P.explanation=method.value="";results.replaceChildren();problems.replaceChildren();status.textContent="写真を選択しました。自動OCRは未接続です。問題文を入力するか、SPECTRA解析JSONを読み込んでください。";} camera.value = ""; drawPhoto(); };
+    // Candidates of BB SPECTRA's photo search. A misread photo can only suggest a wrong question, never deliver one: every
+    // candidate has to be confirmed next to the photo before it can be chosen, also when the search was sure.
+    const found = el("div", {className:"rv-cands rv-found"});
+    let drawing = 0;
+    async function drawFound() {
+      const f = P.found, turn = ++drawing; if (!f) { found.replaceChildren(); return; }
+      const same = P.hash ? P.hash === f.photo : null, look = [];
+      const rows = [], missing = [];
+      for (const c of f.candidates) { try { const [q] = await resolveRefs([{s:c.subject, m:c.material, q:c.id}]); if (core.bankUsable(q)) rows.push([c, q]); else missing.push(c); } catch { missing.push(c); } }
+      if (turn !== drawing || P.found !== f || !found.isConnected) return;
+      found.replaceChildren();
+      add(found, el("p", {className:f.confidence === "low" || same === false ? "rv-warn" : "auth-note", textContent:
+        (same === false ? "表示中の写真と、この結果の写真は別のものです。" : "") + ({high:"写真とよく一致する問題が見つかりました。", check:"候補が見つかりました。写真と見比べて選んでください。", low:"確かな候補がありません。撮り直すか、問題文を入力して検索してください。"})[f.confidence]
+        + (f.reasons.length ? "（" + f.reasons.join("・") + "）" : "")}));
+      f.candidates.forEach(c => {
+        const q = rows.find(([x]) => x === c)?.[1]; if (!q) return;
+        const sure = P.sure ||= new Set(), key = f.photo + c.id, must = !sure.has(key), picked = T.tray.some(y => y.id === q.id);
+        const card = questionCard(q, {picked, extra:el("span", {className:"rv-match", textContent:"写真との一致 " + Math.round(c.score * 100) + "％" + (c.numbers !== null && c.numbers < 1 ? "・数値の違いあり" : "")}),
+          onToggle:x => { const k = T.tray.findIndex(y => y.id === x.id); if (k >= 0) T.tray.splice(k, 1); else trayAdd([x]); settings.redraw(); drawFound(); drawResults(); }});
+        if (must && !picked) {
+          const button = card.querySelector(".rv-cand-head button"), tick = el("input", {type:"checkbox"});
+          button.disabled = true; tick.onchange = () => { button.disabled = !tick.checked; if (tick.checked) sure.add(key); else sure.delete(key); };
+          card.append(el("label", {className:"rv-look"}, tick, " 写真と見比べて、この問題でよいことを確認しました"));
+        }
+        look.push(card);
+      });
+      add(found, look, missing.length ? el("p", {className:"auth-note", textContent:"候補のうち " + missing.length + "問は、公開中の教材にないため表示していません。"}) : null);
+    }
+    camera.onchange = async () => {
+      dropPhoto(); const file = camera.files[0]; camera.value = "";
+      if (!file) { drawPhoto(); drawFound(); return; }
+      P.url = URL.createObjectURL(file); P.results = null; P.problems = []; P.text = text.value = ""; P.explanation = method.value = "";
+      results.replaceChildren(); problems.replaceChildren(); drawPhoto(); drawFound();
+      status.textContent = "写真を選択しました。BB SPECTRA の写真検索の結果を読み込むか、問題文を入力して検索してください。";
+      const url = P.url, tools = window.MathPracticePhotoCheck;
+      const [hash, advice] = await Promise.all([tools.digest(file).catch(() => null), tools.check(file).catch(() => [])]);
+      if (P.url !== url) return;                      // another photo was chosen meanwhile
+      P.hash = hash; P.advice = advice; drawPhoto();
+      const kept = hash && (store.get(foundKey()) || {})[hash];
+      if (kept) { P.found = match.reviewCandidates({...kept, schema:"bb/review-candidates/v1"}); status.textContent = "この写真は検索済みです。前回の候補を表示します。"; drawFound(); }
+    };
     const drawProblems = () => problems.replaceChildren(...(P.problems || []).map(p => {
       const b = el("button", {type:"button", className:"secondary-button compact", textContent:p.label});
       b.onclick = () => { text.value = P.text = p.text.slice(0, 6000); method.value = P.explanation = p.explanation.slice(0, 300); };
@@ -790,7 +839,13 @@
       if (!file) return;
       try {
         if (file.size > 2e6) throw Error("ファイルが大きすぎます（2MBまで）。");
-        P.results=null; results.replaceChildren(); P.problems = match.fromSpectra(await file.text());
+        const raw = await file.text(), search = match.reviewCandidates(raw);
+        if (search) {
+          P.found = search; P.results = null; P.problems = []; results.replaceChildren(); problems.replaceChildren();
+          if (search.read) text.value = P.text = search.read.replaceAll("[unreadable]", " ");
+          keepFound(search); status.textContent = "写真検索の結果を読み込みました。"; await drawFound(); return;
+        }
+        P.results=null; P.found=null; drawFound(); results.replaceChildren(); P.problems = match.fromSpectra(raw);
         text.value = P.text = P.problems[0].text; method.value = P.explanation = P.problems[0].explanation.slice(0, 300);
         status.textContent = "BB SPECTRA の解析結果から " + P.problems.length + "問を読み取りました。対象の問題を選び、文面を確認してから検索してください。";
         drawProblems();
@@ -799,7 +854,7 @@
     text.oninput = () => { P.text = text.value; };
     method.oninput = () => { P.explanation = method.value; };
     let settings = null;
-    const redraw = () => drawResults();
+    const redraw = () => { drawResults(); drawFound(); };
     function drawResults() {
       const r = P.results;
       if (!r) { results.replaceChildren(); return; }
@@ -859,11 +914,11 @@
     };
     pane.append(el("p", {className:"auth-note", textContent:"写真またはSPECTRA解析JSON → 文面の確認 → 類題選択・配信"}),
       el("div", {className:"rv-photo-input"}, el("label", {className:"rv-field"}, el("span", {textContent:"写真（この端末だけで表示）"}), camera),
-        el("label", {className:"rv-field"}, el("span", {textContent:"BB SPECTRA の解析結果（任意）"}), json)),
+        el("label", {className:"rv-field"}, el("span", {textContent:"BB SPECTRA の写真検索・解析結果（任意）"}), json)),
       photo, problems, picker.node, el("label", {className:"rv-field rv-wide"}, el("span", {textContent:"問題文（式・条件・求めるもの）"}), text),
-      el("label", {className:"rv-field rv-wide"}, el("span", {textContent:"解き方（任意）"}), method), el("div", {className:"rv-actions"}, go), status, results, tray);
+      el("label", {className:"rv-field rv-wide"}, el("span", {textContent:"解き方（任意）"}), method), el("div", {className:"rv-actions"}, go), status, found, results, tray);
     settings = renderTray(tray, redraw);
-    drawPhoto(); drawProblems(); drawResults();
+    drawPhoto(); drawProblems(); drawResults(); drawFound();
   }
 
   // Results ------------------------------------------------------------------------------------------

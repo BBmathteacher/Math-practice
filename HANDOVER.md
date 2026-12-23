@@ -1,5 +1,9 @@
 # HANDOVER — Math Practice
 
+## 2026-12-24 写真検索と 5min Review の接続（claude/p0-05-photo-review、未取り込み）
+- BB SPECTRA の結果ファイルから候補を表示し、確認した候補だけを選べる。写真の撮り直し判定、端末内の結果保存。説明：`docs/5min-review-photo-search.md`。
+- PR #65 に依存。
+
 ## 2026-12-23 低コスト運用（claude/p0-04-low-cost、未マージ）
 - `usage-saver.js`（節約モード）、`usage-meter.js`（端末内の計測）、`firebase-auth.js` の読み取り統合、`tests/firestore-inventory.test.cjs`（読み取りの監視）。Rules の変更なし。
 - 説明・費用の見通し・Blaze への移行手順：`docs/low-cost-operations.md`。段階を決めるのは Dev Core の日次監視（別PR）。先に取り込んでも動きは変わらない。

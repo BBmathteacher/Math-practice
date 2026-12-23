@@ -150,6 +150,20 @@
     return out.slice(0, 20);
   }
 
+  // BB SPECTRA's photo search (bb/review-candidates/v1): question IDs of the approved catalog with a confidence, no photo.
+  // Everything is checked and cut to known fields. The file suggests; the teacher compares with the photo and chooses.
+  const REVIEW = "bb/review-candidates/v1", LEVELS = ["high", "check", "low"];
+  function reviewCandidates(json) {
+    const d = typeof json === "string" ? JSON.parse(json) : json;
+    if (d?.schema !== REVIEW) return null;
+    const short = (v, n) => typeof v === "string" ? v.replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n) : "";
+    const seen = new Set(), rate = v => typeof v === "number" && v >= 0 && v <= 1 ? v : null;
+    const candidates = (Array.isArray(d.candidates) ? d.candidates : []).map(c => ({id:short(c?.id, 200), subject:short(c?.subject, 200), material:short(c?.material, 200), score:rate(c?.score) ?? 0, numbers:rate(c?.numbers)}))
+      .filter(c => c.id && c.subject && c.material && !seen.has(c.id) && seen.add(c.id)).slice(0, 10);
+    if (!/^[a-f0-9]{64}$/.test(d.photo || "")) throw Error("写真検索の結果ファイルが壊れています。");
+    const confidence = LEVELS.includes(d.confidence) && candidates.length ? d.confidence : "low"; // unknown = not trusted
+    return {photo:d.photo, confidence, reasons:(Array.isArray(d.reasons) ? d.reasons : []).map(r => short(r, 80)).filter(Boolean).slice(0, 6), candidates, read:short(d.read, 2000)};
+  }
   // P2: no similar question → a request file for BB QUANTUM's private material intake (/api/admin/model-solutions/intake,
   // JSON rows: subject, materialId, chapter, subunit, id, text, answer, explanation). QUANTUM generates variants from
   // its templates, verifies them independently and holds them for teacher approval; approved ones come back through
@@ -168,6 +182,6 @@
     return {row, problems};
   }
 
-  const api = {features, rank, rankUnits, fromSpectra, label, normalize, quantumRequest, QUANTUM_SUBJECTS};
+  const api = {features, rank, rankUnits, fromSpectra, reviewCandidates, label, normalize, quantumRequest, QUANTUM_SUBJECTS};
   if (typeof module !== "undefined") module.exports = api; else root.MathPracticeReviewMatch = api;
 })(typeof window === "undefined" ? globalThis : window);
