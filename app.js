@@ -97,6 +97,7 @@
   // After sign-in, once the catalog is known: saves the state when enough new records came, closes finished months, and
   // builds it the first time. In the background; a failure changes nothing for the student.
   async function maintainLearning() {
+    if (window.MathPracticeSaver?.allows("prepare") === false) return; // later, when there is room; nothing is lost
     if (!LS || learningBusy || learningOff || preview || cloudRole !== "student" || !cloudReady || !historyInitialized || missingCatalog(data.materials.filter(m => m.published)).length) return;
     const current = session, live = () => current === session && cloudUser, byId = new Map(data.questions.map(q => [q.id, q]));
     const records = (rows, after) => new Set(rows.filter(h => h.createdAt.toMillis() > after).map(h => h.batchId || h.id)).size;
@@ -1577,6 +1578,8 @@
     head.append(stamp,button);
     const area=el("div");area.setAttribute("aria-live","polite");
     box.append(head,area);
+    const saver=window.MathPracticeSaver;
+    if(saver&&!saver.allows("live")&&!c.legacy) return savingRanking(c,periodKey,mine,{box,area,stamp,button,saver,onRank});
     const watch=weekly.live(()=>watchQuery(boardQuery(c,periodKey),docs=>{
       if(!box.isConnected) return;
       const board=boardOf(c,docs,mine);
@@ -1592,6 +1595,29 @@
     };
     button.onclick=load;
     return {box,load,stop:()=>watch.close()};
+  }
+
+  // Saving mode: the ten best are read once (10 documents instead of the whole class) and again when asked for.
+  function savingRanking(c,periodKey,mine,{box,area,stamp,button,saver,onRank}) {
+    let busy=false;
+    const read=async()=>{
+      if(busy) return;busy=true;button.disabled=true;stamp.textContent="更新中…";
+      try {
+        const docs=(await netRetry(()=>scoresOf(c,periodKey).orderBy("sortKey","desc").limit(10).get({source:"server"}))).docs;
+        if(!box.isConnected) return;
+        const board=boardOf(c,docs,mine);
+        renderBoard(area,board,mine);onRank?.(board);
+        if(mine&&!board.self) area.append(el("p",{className:"weekly-note",textContent:"節約モード中は上位10人だけを表示します。あなたの記録は保存されています。"}));
+        stamp.textContent=weeklyClock()+" 更新（自動更新なし）";
+      } catch {if(box.isConnected) stamp.textContent="取得できませんでした（更新で再試行）";}
+      finally {busy=false;button.disabled=false;}
+    };
+    button.onclick=read;
+    return {box,load:()=>{
+      if(!box.isConnected) return;
+      if(saver.allows("autoRanking")) return void read();
+      stamp.textContent="節約モード中です。「更新」を押すと表示します。";
+    },stop:()=>{}};
   }
 
   // ---- Wrong answers, retry and the weak-point practice ----

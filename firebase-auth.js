@@ -11,6 +11,22 @@
   let auth = null, db = null, currentUser = null;
   let resolveReady; const authReady=new Promise(resolve=>{resolveReady=resolve;});
 
+  // One listener serves both the check at sign-in and the later watch: a get() followed by a listener on the same
+  // document is billed twice. first = the server's first answer; attach() receives that answer and every later one.
+  const FIRST_ANSWER_MS = 15000;
+  function follow(ref) {
+    let last = null, next = null, fail = null, failed = null, settle, timer;
+    const first = new Promise((resolve, reject) => { settle = {resolve, reject}; });
+    first.catch(() => {});
+    const stop = ref.onSnapshot({includeMetadataChanges:true}, snapshot => {
+      if (snapshot.metadata.fromCache) { next?.(snapshot); return; }
+      last = snapshot; clearTimeout(timer); settle.resolve(snapshot); next?.(snapshot);
+    }, error => { failed = error; clearTimeout(timer); settle.reject(error); fail?.(error); });
+    timer = setTimeout(() => { settle.reject(Object.assign(new Error("通信できませんでした。接続を確認してもう一度お試しください。"), {code:"unavailable"})); }, FIRST_ANSWER_MS);
+    return {first, attach(onNext, onError) { next = onNext; fail = onError; if (failed) onError(failed); else if (last) onNext(last); },
+      stop() { clearTimeout(timer); settle.reject(Object.assign(new Error("中断しました。"), {code:"cancelled"})); next = fail = null; stop(); }};
+  }
+
   let stopAccessWatch = () => {};
   function watchAccess(user, profile, access, gate) {
     stopAccessWatch();
@@ -26,13 +42,14 @@
       active = false;
       unwatch.forEach(stop=>stop());
     };
-    unwatch.push(access.onSnapshot({includeMetadataChanges:true},snapshot=>{
+    unwatch.push(()=>access.stop(), ()=>gate?.stop());
+    access.attach(snapshot=>{
       const record = snapshot.data();
       if (!snapshot.metadata.fromCache && (record?.status !== "approved" || record.role !== profile.role)) revoke();
-    },revoke));
-    if (profile.role !== "admin") unwatch.push(gate.onSnapshot({includeMetadataChanges:true},snapshot=>{
+    },revoke);
+    gate?.attach(snapshot=>{
       if (!snapshot.metadata.fromCache && snapshot.data()?.paused === true) revoke();
-    },revoke));
+    },revoke);
   }
 
   // A pending student keeps this screen open; the app starts by itself once the teacher approves.
@@ -188,20 +205,24 @@
   async function verifyRoleAndEnter(role) {
     const user = auth.currentUser;
     if (!user) return;
+    let watch = null, gateWatch = null, entered = false;
     try {
       const provider = (await user.getIdTokenResult()).signInProvider;
       if (user.isAnonymous || !["google.com","password"].includes(provider)) {
         throw new Error("Googleまたはメールアカウントでログインしてください。");
       }
       const access = db.collection("mpAccess").doc(user.uid);
-      let snap = await access.get({source:"server"});
+      watch = follow(access); // while another screen is open its own watch goes on; the SDK shares one server listener
+      let snap = await watch.first;
       const studentSession = role === "student";
       if (!snap.exists && studentSession) {
         // Sign-in alone never grants access: the student submits name, class and number for review.
+        watch.stop(); watch = null;
         dialog.close();
         const submitted = await window.MathPracticeAccount.apply(db, user);
         if (!submitted || auth.currentUser?.uid !== user.uid) return;
-        snap = await access.get({source:"server"});
+        watch = follow(access);
+        snap = await watch.first;
       }
       if (auth.currentUser?.uid !== user.uid) return;
       const profile = snap.exists ? snap.data() : null;
@@ -225,18 +246,21 @@
       const canEnter = role === "student" ? (profile.role === "student" || preview) && studentSession
         : role === "teacher" ? ["admin","teacher"].includes(profile.role) : profile.role === "admin";
       if (!canEnter) throw new Error("選択した画面の利用権限がありません。");
-      const gate = db.collection("mpSettings").doc("access");
-      if (profile.role !== "admin" && (await gate.get({source:"server"})).data()?.paused === true) {
-        throw new Error("現在は緊急停止中です。");
+      if (profile.role !== "admin") {
+        gateWatch = follow(db.collection("mpSettings").doc("access"));
+        if ((await gateWatch.first).data()?.paused === true) throw new Error("現在は緊急停止中です。");
       }
       if (auth.currentUser?.uid !== user.uid) return;
-      watchAccess(user,profile,access,gate);
+      entered = true;
+      watchAccess(user,profile,watch,gateWatch);
       window.mathPracticeProfile = profile;
       window.dispatchEvent(new CustomEvent("mathpractice-authenticated", {detail:{user,profile,viewRole:role,preview}}));
       dialog.close();
     } catch (error) {
       if (!dialog.open) openAuth(role);
       showError(error);
+    } finally {
+      if (!entered) { watch?.stop(); gateWatch?.stop(); }
     }
   }
 
