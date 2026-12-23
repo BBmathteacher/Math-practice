@@ -9,6 +9,7 @@ const root=path.resolve(__dirname,".."),PORT=8127,ORIGIN="https://127.0.0.1:"+PO
 // WebKit keeps device copies (Cache Storage) only on https pages, as in production: a throwaway certificate for this run.
 const tls=fs.mkdtempSync(path.join(os.tmpdir(),"mp-tls-"));
 execFileSync("openssl",["req","-x509","-newkey","rsa:2048","-nodes","-days","2","-subj","/CN=127.0.0.1","-keyout",tls+"/key.pem","-out",tls+"/cert.pem"],{stdio:"ignore"});
+const UNITS=Number(process.env.UNITS||12); // per material: 12 → 38,880 questions, 16 → 51,840, 31 → 100,440
 const MAX_FREEZE=Number(process.env.MAX_FREEZE_MS||1500);
 
 // ---- synthetic catalog: 6 subjects × 3 chapters × 3 levels × 12 units × 60 questions = 38,880
@@ -22,13 +23,13 @@ let serial=0;
 for(const [subject,chapters] of Object.entries(CHAPTERS))for(const chapter of chapters)for(const level of LEVELS){
   const materialId=["syn",Object.keys(CHAPTERS).indexOf(subject),chapters.indexOf(chapter),level].join("-");
   docs["mathPracticeMaterials/"+materialId]={title:chapter+"（"+subject+"・"+level+"）",subject,unit:subject,chapter,level,published:true};
-  for(let u=0;u<12;u++)for(let i=0;i<60;i++){
+  for(let u=0;u<UNITS;u++)for(let i=0;i<60;i++){
     const f=FORMULAS[serial%FORMULAS.length],id="syn-"+String(++serial).padStart(6,"0");
     rows.push({id,materialId,subject,chapter,section:chapter,subunit:"単元"+(u+1),kind:"類題",originalId:materialId+"-o"+(u*3+i%3),problemNumber:String(u*3+i%3+1),
       text:"合成問題 "+serial+"：$"+f+"$ について、正しいものを選べ。",choices:["$"+f+"$","$-"+(serial%97+1)+"$","$\\frac{"+(serial%89+1)+"}{7}$","$\\sqrt{"+(serial%83+2)+"}$"],
       answer:0,explanation:"方針：$"+f+"$ を整理する。\n答え：$"+f+"$",mathFormat:"texlite1",published:true});
   }
-  cells.push([subject,chapter,level,720]);
+  cells.push([subject,chapter,level,UNITS*60]);
 }
 const files=hierarchy(build(rows,rows.map(q=>q.id)),"synthetic").files;
 for(const [name,body] of Object.entries(files))
@@ -77,7 +78,11 @@ async function run(name){
   const page=await context.newPage(),errors=[],shot=async n=>{if(process.env.E2E_OUT){fs.mkdirSync(process.env.E2E_OUT,{recursive:true});await page.screenshot({path:path.join(process.env.E2E_OUT,name+"-"+n+".png"),fullPage:true});}};
   page.on("pageerror",e=>errors.push(e.message));
   page.on("dialog",d=>d.accept());
+  // Where a run stopped, and whether the page died or only stopped answering.
+  const t0=Date.now(),step=x=>console.log("STEP "+((Date.now()-t0)/1000).toFixed(1)+"s "+x);
+  page.on("crash",()=>step("PAGE CRASHED"));
   const signIn=async()=>{
+    step("sign in");
     await page.goto(ORIGIN+"/index.html");
     await page.waitForFunction(()=>window.mathPracticeUser);
     // The longest time during which the page could not react (works in every engine).
@@ -90,7 +95,7 @@ async function run(name){
   };
   const freeze=await signIn();
   assert(freeze<MAX_FREEZE,name+": the page froze for "+freeze+" ms after sign-in");
-  await shot("home");
+  step("home "+freeze+" ms");await shot("home");
   // Free practice: level, chapter and subject select exactly their own questions.
   await page.evaluate(()=>document.querySelector("[data-mode=free] button").click());
   const wrong=await page.evaluate(list=>{
@@ -103,6 +108,7 @@ async function run(name){
   let asked=0;
   async function answer(n){
     for(let i=0;i<n;i++){
+      step("question "+(asked+1));
       await page.waitForTimeout(150);
       const look=()=>page.evaluate(()=>{const v=document.querySelector("#practice-view"),b=[...v.querySelectorAll("#question-choices .choice-button")];
         return {n:b.length,raw:/\$|\\[a-z]/.test(v.innerText),wide:document.documentElement.scrollWidth>innerWidth+1||b.some(x=>x.scrollWidth>x.clientWidth+2),
@@ -133,7 +139,7 @@ async function run(name){
     const state=await page.evaluate(b=>{const x=document.querySelector(b);return x?{off:x.disabled,text:x.textContent}:null;},button);
     assert(state&&!state.off,name+": "+mode+" cannot start "+JSON.stringify(state));
     await page.evaluate(b=>document.querySelector(b).click(),button);
-    await inPractice();
+    step("mode "+mode);await inPractice();
     await answer(1);
   }
   assert.deepEqual(errors,[]);
