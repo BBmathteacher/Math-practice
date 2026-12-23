@@ -82,19 +82,19 @@ async function run(name){
   // Where a run stopped, and whether the page died or only stopped answering.
   const t0=Date.now(),step=x=>console.log("STEP "+((Date.now()-t0)/1000).toFixed(1)+"s "+x);
   page.on("crash",()=>step("PAGE CRASHED"));
-  // A page that is being left may still be tidying its device copies (question-source.js trim); WebKit reports the stopped
-  // work as an error of the old page. Counted, and accepted only between the start of a navigation and the new document.
-  let leaving=false,left=0;
+  // WebKit writes this line itself when a page was left while a device copy was being written (DOMCache.cpp, only for a
+  // stopped page); the test tool calls it a page error. It is counted. The app's own exceptions are caught inside the page.
+  let left=0;
   { // Real exceptions of the app, seen from inside each document (independent of what the test tool calls an error).
     await context.addInitScript(()=>{const id=Math.random().toString(36).slice(2,6),say=x=>console.log("DOC "+id+" "+Math.round(performance.now())+"ms "+x);say("start");
       addEventListener("unhandledrejection",e=>say("UNHANDLED "+e.reason));addEventListener("error",e=>say("ERROR "+e.message));addEventListener("pagehide",()=>say("pagehide"));});
-    page.on("console",m=>{if(m.text().startsWith("DOC "))step(m.text());});
+    page.on("console",m=>{if(m.text().startsWith("DOC ")){step(m.text());if(/UNHANDLED|ERROR/.test(m.text()))errors.push(m.text());}});
   }
-  page.on("pageerror",e=>{if(leaving&&e.message==="Cache API operation failed: Context is stopped"){left++;return;}errors.push(e.message);console.log("STEP PAGE ERROR "+(e.name+": "+e.message+" "+(e.stack||"")).replace(/\s+/g," ").slice(0,500));});
+  page.on("pageerror",e=>{if(name==="webkit"&&e.message==="Cache API operation failed: Context is stopped"){left++;return;}errors.push(e.message);console.log("STEP PAGE ERROR "+(e.name+": "+e.message+" "+(e.stack||"")).replace(/\s+/g," ").slice(0,500));});
   page.on("dialog",d=>d.accept());
   const signIn=async()=>{
     step("sign in");
-    leaving=true;await page.goto(ORIGIN+"/index.html",{waitUntil:"commit"});await page.evaluate(()=>1);leaving=false;await page.waitForLoadState();
+    await page.goto(ORIGIN+"/index.html");
     await page.waitForFunction(()=>window.mathPracticeUser);
     // The longest time during which the page could not react (works in every engine).
     await page.evaluate(()=>{let t=performance.now();setInterval(()=>{const n=performance.now();window.__gap=Math.max(window.__gap||0,n-t-20);t=n;},20);});

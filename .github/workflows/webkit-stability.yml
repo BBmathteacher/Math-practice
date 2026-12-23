@@ -12,8 +12,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        units: [16]
-        part: [1, 2, 3, 4]
+        units: [16, 31]
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -27,6 +27,6 @@ jobs:
           BROWSERS: webkit
           UNITS: ${{ matrix.units }}
           OUT: ${{ runner.temp }}/out
-        run: node tests/load/webkit-repeat.cjs 30
+        run: node tests/load/webkit-repeat.cjs 50
       - if: always()
         run: sudo dmesg | grep -iE "oom|killed|segfault|webkit" | tail -20; grep -hiE "crash|CRITICAL|GPU|EGL|fatal|assert" "$RUNNER_TEMP"/out/*.log 2>/dev/null | sort | uniq -c | sort -rn | cut -c1-300 | head -5
