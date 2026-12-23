@@ -1,0 +1,233 @@
+{
+ "kind": "measured: real app in Chromium on the emulators, CI run 51321347555, 2026-12-23",
+ "steps": {
+  "teacherSignIn": {
+   "reads": 144,
+   "docs": 116,
+   "rules": 28,
+   "requests": 14,
+   "writes": 1,
+   "by": {
+    "mpAccess": 42,
+    "mpSettings": 1,
+    "mpClasses": 3,
+    "mathPracticeMaterials": 68,
+    "mpClassCodes": 3,
+    "mpCatalog": 6,
+    "mathPracticeAttempts": 3,
+    "mpClasses/weeklyEvents": 5,
+    "mpClasses/weekly": 5,
+    "mathPracticeMaterials (write)": 2,
+    "mpCatalogPages": 6
+   },
+   "homeMs": 847
+  },
+  "newDevice": {
+   "reads": 315,
+   "docs": 144,
+   "rules": 171,
+   "requests": 85,
+   "writes": 0,
+   "by": {
+    "mpAccess": 1,
+    "mpSettings": 2,
+    "mpCatalog": 3,
+    "mathPracticeMaterials": 3,
+    "mpLearning": 3,
+    "mpLearning/parts": 3,
+    "mpClasses/examPlans": 4,
+    "mpClasses/reviews": 4,
+    "mathPracticeAttempts": 62,
+    "mpClasses/weeklyEvents": 5,
+    "mpClasses/weekly": 5,
+    "mpWeeklyClaims": 4,
+    "mpCatalogPages": 216
+   },
+   "homeMs": 360
+  },
+  "sameDevice": {
+   "reads": 34,
+   "docs": 15,
+   "rules": 19,
+   "requests": 10,
+   "writes": 0,
+   "by": {
+    "mpAccess": 1,
+    "mpSettings": 2,
+    "mpCatalog": 3,
+    "mathPracticeMaterials": 3,
+    "mpClasses/examPlans": 4,
+    "mpClasses/reviews": 4,
+    "mathPracticeAttempts": 8,
+    "mpClasses/weeklyEvents": 5,
+    "mpWeeklyClaims": 4
+   },
+   "homeMs": 276
+  },
+  "afterSignOut": {
+   "reads": 94,
+   "docs": 71,
+   "rules": 23,
+   "requests": 12,
+   "writes": 0,
+   "by": {
+    "mpAccess": 1,
+    "mpSettings": 2,
+    "mpCatalog": 3,
+    "mathPracticeMaterials": 3,
+    "mpLearning": 3,
+    "mpLearning/parts": 3,
+    "mpClasses/examPlans": 4,
+    "mpClasses/reviews": 4,
+    "mathPracticeAttempts": 62,
+    "mpClasses/weeklyEvents": 5,
+    "mpWeeklyClaims": 4
+   },
+   "homeMs": 272
+  },
+  "weekly": {
+   "reads": 60,
+   "docs": 41,
+   "rules": 19,
+   "requests": 5,
+   "writes": 4,
+   "by": {
+    "mpUnits": 3,
+    "mpWeeklyClaims (write)": 11,
+    "mpClasses/weeklyEvents/boards/scores": 44,
+    "mathPracticeAttempts (write)": 2
+   }
+  },
+  "teacherRanking245s": {
+   "reads": 56,
+   "docs": 45,
+   "rules": 11,
+   "requests": 4,
+   "writes": 0,
+   "by": {
+    "mpAccess": 1,
+    "mpClasses": 1,
+    "mpClasses/weeklyEvents": 5,
+    "mpClasses/weekly": 5,
+    "mpWeeklyClaims": 44
+   },
+   "finishedShown": 40
+  },
+  "errors": []
+ },
+ "before": {
+  "teacherSignIn": {
+   "reads": 190,
+   "docs": 158,
+   "rules": 32,
+   "requests": 18,
+   "writes": 1,
+   "by": {
+    "mpAccess": 84,
+    "mpSettings": 2,
+    "mpClasses": 3,
+    "mathPracticeMaterials": 68,
+    "mpClassCodes": 6,
+    "mpCatalog": 6,
+    "mathPracticeAttempts": 3,
+    "mpClasses/weeklyEvents": 5,
+    "mpClasses/weekly": 5,
+    "mathPracticeMaterials (write)": 2,
+    "mpCatalogPages": 6
+   },
+   "homeMs": 828
+  },
+  "newDevice": {
+   "reads": 317,
+   "docs": 146,
+   "rules": 171,
+   "requests": 87,
+   "writes": 0,
+   "by": {
+    "mpAccess": 2,
+    "mpSettings": 3,
+    "mpCatalog": 3,
+    "mathPracticeMaterials": 3,
+    "mpLearning": 3,
+    "mpLearning/parts": 3,
+    "mpClasses/examPlans": 4,
+    "mpClasses/reviews": 4,
+    "mathPracticeAttempts": 62,
+    "mpClasses/weeklyEvents": 5,
+    "mpClasses/weekly": 5,
+    "mpCatalogPages": 216,
+    "mpWeeklyClaims": 4
+   },
+   "homeMs": 358
+  },
+  "sameDevice": {
+   "reads": 36,
+   "docs": 17,
+   "rules": 19,
+   "requests": 12,
+   "writes": 0,
+   "by": {
+    "mpAccess": 2,
+    "mpSettings": 3,
+    "mpCatalog": 3,
+    "mathPracticeMaterials": 3,
+    "mpClasses/examPlans": 4,
+    "mpClasses/reviews": 4,
+    "mathPracticeAttempts": 8,
+    "mpClasses/weeklyEvents": 5,
+    "mpWeeklyClaims": 4
+   },
+   "homeMs": 252
+  },
+  "afterSignOut": {
+   "reads": 96,
+   "docs": 73,
+   "rules": 23,
+   "requests": 14,
+   "writes": 0,
+   "by": {
+    "mpAccess": 2,
+    "mpSettings": 3,
+    "mpCatalog": 3,
+    "mathPracticeMaterials": 3,
+    "mpLearning": 3,
+    "mpLearning/parts": 3,
+    "mpClasses/examPlans": 4,
+    "mpClasses/reviews": 4,
+    "mathPracticeAttempts": 62,
+    "mpClasses/weeklyEvents": 5,
+    "mpWeeklyClaims": 4
+   },
+   "homeMs": 326
+  },
+  "weekly": {
+   "reads": 60,
+   "docs": 41,
+   "rules": 19,
+   "requests": 5,
+   "writes": 4,
+   "by": {
+    "mpUnits": 3,
+    "mpWeeklyClaims (write)": 11,
+    "mathPracticeAttempts (write)": 2,
+    "mpClasses/weeklyEvents/boards/scores": 44
+   }
+  },
+  "teacherRanking245s": {
+   "reads": 56,
+   "docs": 45,
+   "rules": 11,
+   "requests": 4,
+   "writes": 0,
+   "by": {
+    "mpAccess": 1,
+    "mpClasses": 1,
+    "mpClasses/weeklyEvents": 5,
+    "mpClasses/weekly": 5,
+    "mpWeeklyClaims": 44
+   },
+   "finishedShown": 40
+  },
+  "errors": []
+ }
+}

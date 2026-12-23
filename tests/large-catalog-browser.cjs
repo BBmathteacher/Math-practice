@@ -18,6 +18,7 @@ const CHAPTERS={"数学Ⅰ":["数と式","二次関数","データの分析"],"�
   "数学A":["場合の数","確率","図形の性質"],"数学B":["数列","統計的な推測","数学と社会生活"],"数学C":["ベクトル","平面上の曲線と複素数平面","数学的な表現の工夫"]};
 const FORMULAS=["\\frac{n+1}{\\sqrt{n^{2}+3}}","\\left(\\frac{1}{2}\\right)^{n}","\\sqrt{2+\\sqrt{3}}","lim_{x→ -∞}\\frac{\\sin x}{x}","∫_{0}^{π}x\\cos x\\, dx",
   "\\overrightarrow{AB}\\cdot\\vec{b}","\\left|x-2\\right|\\le 3","n(A∩ B)","∠ BIC=120°","x^{\\frac{2}{3}}+\\alpha"];
+const UNITS=Number(process.env.UNITS||12); // units per material: 12 = 38,880 questions, 31 = 100,440
 const rows=[],docs={},cells=[];
 let serial=0;
 for(const [subject,chapters] of Object.entries(CHAPTERS))for(const chapter of chapters)for(const level of LEVELS){
@@ -158,7 +159,12 @@ async function run(name){
   }finally{await browser?.close();}
 }
 server.listen(PORT,"127.0.0.1",async()=>{
-  try{for(const b of (process.env.BROWSERS||"chromium").split(","))await run(b);}
+  try{for(const b of (process.env.BROWSERS||"chromium").split(",")){
+    try{await run(b);}
+    // Playwright's WebKit for Linux sometimes stops as a whole on the shared runners (about 1 run in 5, also before this
+    // change). One new start is allowed and printed; a second stop, or any wrong result, fails.
+    catch(e){if(!/browser has been closed|Target closed|Target crashed/i.test(e.message))throw e;console.log("NOTE "+b+": the browser itself stopped, started once more");await run(b);}
+  }}
   catch(e){console.error(e);process.exitCode=1;}
   finally{server.close();server.closeAllConnections?.();}
 });

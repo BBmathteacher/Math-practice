@@ -232,8 +232,16 @@
       setCloudStatus(staff ? "教材と担当クラスを読み込み中…" : "教材・学習記録を読み込み中…");
       const slow = setTimeout(() => { if (current === loadVersion && !cloudReady) setCloudStatus("読み込みに時間がかかっています（通信が遅い可能性があります）…"); }, 4000);
       const index = window.MathPracticeMaterialIndex, indexRef = db.collection("mathPracticeMaterials").doc(index.ID);
-      const readMaterials = async () => (await netRetry(() => materialQuery.limit(200).get({source:"server"}))).docs
-        .map(d => ({...d.data(), id:d.id}));
+      // Pages of 200: with one page only, the 201st material would be missing without any message.
+      const readMaterials = async () => {
+        const docs = [];
+        for (let page = 0; page < 10; page++) {
+          const last = docs.at(-1), snap = await netRetry(() => (last ? materialQuery.startAfter(last) : materialQuery).limit(200).get({source:"server"}));
+          docs.push(...snap.docs);
+          if (snap.size < 200) break;
+        }
+        return docs.map(d => ({...d.data(), id:d.id}));
+      };
       // Students: one document lists the published materials (material-index.js). When it is missing, old or belongs
       // to another release than the live catalog, the materials themselves are read.
       const listMaterials = async () => {
@@ -244,7 +252,7 @@
       const [allMaterials, catalog, historyDocs] = await Promise.all([listMaterials(), questions, historySnapshot(db, staff)
       ]).finally(() => clearTimeout(slow));
       if (current !== loadVersion) return;
-      if (staff && allMaterials.length < 200) repairMaterialIndex(db, allMaterials);
+      if (staff && allMaterials.length < 2000) repairMaterialIndex(db, allMaterials);
       data.materials = allMaterials.filter(m => m.id !== index.ID).map(m => {for(const k of ["dailyChallenge","unitTest"]){if(Array.isArray(m[k]?.units))m[k]={...m[k],units:[...new Set(m[k].units.map(textbookUnit))]};}return m;});
       if (!staff) {
         const visible = new Set(data.materials.map(m => m.id));
