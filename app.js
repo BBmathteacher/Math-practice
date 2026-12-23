@@ -58,26 +58,38 @@
     for (const row of state.recent) studentHistory.set(row.id, {...row, subunit:reviewedUnit(row,row.subunit), questionText: row.problemNumber || row.questionId || ""});
     for (const row of extra) if (!studentHistory.has(row.id)) studentHistory.set(row.id, row);
   }
-  async function hydrateLearning() {
-    if (!LS || learning || learningOff) return;
-    const current = session, uid = cloudUser.uid;
+  // Switched on class by class by the administrator (mpSettings/learningState). Off, or Rules not in place: full history.
+  async function learningAllowed() {
     try {
-      const kept = historyInitialized && JSON.parse(localStorage.getItem(LEARN_KEY + uid) || "null");
-      if (kept?.uid === uid && historyCursor.toMillis() + HISTORY_OVERLAP_MS >= kept.cursor) {
+      const flag = (await cloud().collection("mpSettings").doc("learningState").get({source:"server"})).data();
+      return flag?.enabled === true && (flag.all === true || (flag.classes || []).includes(window.mathPracticeProfile?.classId));
+    } catch { return false; }
+  }
+  async function hydrateLearning() {
+    if (!LS || learning) return;
+    const current = session, uid = cloudUser.uid, device = historyInitialized;
+    const [on, server] = await Promise.all([learningAllowed(), device ? null : learningStore().read().catch(() => null)]);
+    if (current !== session) return;
+    learningOff = !on;
+    if (on && device) try {
+      const kept = JSON.parse(localStorage.getItem(LEARN_KEY + uid) || "null");
+      if (kept?.uid === uid && kept.through === historyThrough && historyCursor.toMillis() + HISTORY_OVERLAP_MS >= kept.cursor) {
         const state = LS.unpackState(kept, noRecent);
         state.recent = serverRows().filter(h => h.date > state.through);
         useLearning(state);
         return;
       }
     } catch {}
-    if (historyInitialized) return; // this device has the full history; maintainLearning takes over from here
-    try {
-      const state = await learningStore().read();
-      if (current !== session || !state?.complete) return;
-      useLearning(state);
-      historyCursor = firebase.firestore.Timestamp.fromMillis(Math.max(0, state.cursor - HISTORY_OVERLAP_MS));
-      historyInitialized = true;
-    } catch (error) { if (error.code === "permission-denied") learningOff = true; }
+    if (device && !historyThrough) return; // the full history is on this device; maintainLearning takes over from here
+    if (device) { // only recent answers, and no state that fits them: read again
+      studentHistory.clear(); historyInitialized = false; historyCursor = null; historyThrough = "";
+      try { localStorage.removeItem(LEARN_KEY + uid); } catch {}
+    }
+    const state = on && (server || device && await learningStore().read().catch(() => null));
+    if (current !== session || !state?.complete) return;
+    useLearning(state);
+    historyCursor = firebase.firestore.Timestamp.fromMillis(Math.max(0, state.cursor - HISTORY_OVERLAP_MS));
+    historyInitialized = true;
   }
   // After sign-in, once the catalog is known: saves the state when enough new records came, closes finished months, and
   // builds it the first time. In the background; a failure changes nothing for the student.
@@ -130,6 +142,7 @@
       while (LS.due(state, today()).length) await store.save(state, today(), byId);
     }
   }
+  let historyThrough = ""; // set when this device holds only the answers after that date
   let historyWhole = false; // every record of the window was read (the per sign-in cap was not reached)
 
   // Overlap when resuming from the on-device cache, so records committed around the boundary are not missed.
@@ -146,7 +159,8 @@
   function hydrateHistory() {
     const cache = window.MathPracticeHistoryCache;
     if (historyInitialized || !cache || !cloudUser) return;
-    const {rows, cursor} = cache.load(cloudUser.uid);
+    const {rows, cursor, through} = cache.load(cloudUser.uid);
+    historyThrough = through || "";
     if (!rows.length || cursor === null) return;
     for (const row of rows) studentHistory.set(row.id, {...row, subunit:reviewedUnit(row,row.subunit),
       questionText: row.problemNumber || row.questionId || ""});
@@ -155,7 +169,7 @@
   }
   function persistHistory() {
     if (cloudRole === "student" && cloudUser && !preview) window.MathPracticeHistoryCache?.save(cloudUser.uid,
-      [...studentHistory.values()].filter(row => !row.pending && !row.localTime));
+      [...studentHistory.values()].filter(row => !row.pending && !row.localTime), undefined, learning?.through);
   }
   async function historySnapshot(db, staff) {
     const attempts = db.collection("mathPracticeAttempts");
@@ -1364,7 +1378,7 @@
     closed?.().then(x=>{past=x;render();},()=>{failed=true;render();});select.onchange=render;karte.querySelector("[data-k-close]").onclick=()=>karte.close();render();if(!karte.open)karte.showModal();}
   // Closed months are read when 学習カルテ is opened, once per sign-in.
   let pastOf=null;
-  const pastCells=()=>pastOf?.key===session+":"+learning?.through?pastOf.cells:(pastOf={key:session+":"+learning?.through,cells:learningStore().months().then(m=>LS.cells(m),error=>{pastOf=null;throw error;})}).cells;
+  const pastCells=()=>pastOf?.key===session+":"+learning?.through?pastOf.cells:(pastOf={key:session+":"+learning?.through,cells:learningStore().months().then(m=>LS.cells(m,k=>window.MathPracticeClassMonths.follow(window.MathPracticeLearningLinks?.units,k)),error=>{pastOf=null;throw error;})}).cells;
   const rt08=renderTeacher,rs08=renderStudent;
   renderStudent=function(){rs08();if(cloudRole!=="student")return;const c=reviewCard("学習カルテ");if(c){c.querySelector(".material-tag").textContent="学習記録";const b=c.querySelector("button");b.disabled=false;b.textContent="カルテを見る";b.onclick=()=>{if(cloudReady)openKarte(data.history.filter(h=>h.uid===cloudUser?.uid),"自分の学習状況",learning?.sum.n?pastCells:null);};}};
   renderTeacher=function(){rt08();if(!["teacher","admin"].includes(cloudRole))return;const groups=new Map();for(const h of data.history){if(!h.uid)continue;if(!groups.has(h.uid))groups.set(h.uid,[]);groups.get(h.uid).push(h);}const target=$("teacher-insights"),panel=document.createElement("div");panel.className="panel";panel.style.padding="16px";panel.innerHTML='<h3>生徒別学習カルテ</h3><input type="search" placeholder="メールアドレスで検索" style="width:100%"><div data-k-list></div>';target.prepend(panel);const list=panel.querySelector("[data-k-list]"),search=panel.querySelector("input");function render(){list.replaceChildren();for(const [uid,rows] of groups){const name=rows[0].studentEmail||uid;if(!name.toLowerCase().includes(search.value.toLowerCase()))continue;const a=stats08(rows),b=document.createElement("button");b.className="secondary-button";b.style.cssText="display:block;width:100%;margin:8px 0;text-align:left";b.textContent=name+" · "+a.n+"問 · "+a.p+"%";b.onclick=()=>openKarte(rows,name);list.append(b);}if(!list.children.length)list.textContent="該当する学習記録がありません。";}search.oninput=render;render();};

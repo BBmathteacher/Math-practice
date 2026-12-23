@@ -66,6 +66,17 @@ service cloud.firestore {
         && request.resource.data.updatedBy == request.auth.uid;
     }
 
+    // Monthly learning state (learning-state.js): which classes use it. Only an approved administrator changes it.
+    match /mpSettings/learningState {
+      allow get: if signedIn();
+      allow create, update: if admin()
+        && request.resource.data.keys().hasOnly(['enabled', 'all', 'classes', 'updatedAt', 'updatedBy'])
+        && request.resource.data.enabled is bool && request.resource.data.all is bool
+        && request.resource.data.classes is list && request.resource.data.classes.size() <= 100
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.updatedBy == request.auth.uid;
+    }
+
     // Classes: names only (for example 2026-2-3 / 2年3組). No personal data.
     match /mpClasses/{classId} {
       function row() { return request.resource.data; }
@@ -585,37 +596,45 @@ service cloud.firestore {
         && st().cursor is number && nonempty(st().body, 1000000) && st().updatedAt == request.time;
       match /parts/{part} {
         allow get: if student() && own(uid);
-        allow create, update: if student() && own(uid) && part in ['recent','seen']
+        allow create, update: if student() && own(uid) && part == 'recent'
           && st().keys().hasOnly(['uid','rev','body']) && st().uid == uid && st().rev == next()
           && st().body is string && st().body.size() <= 1000000;
       }
     }
-    // Counts of one closed month of one student in one class. `proof` names a record of the student in that class and
-    // month, so nobody can add figures to a class they were not in. Teachers read only the classes they manage.
+    // The student's own closed months for 学習カルテ. Written together with the state (rev), read only by the student.
     match /mpLearningMonths/{id} {
       function mo() { return request.resource.data; }
-      function record() { return get(/databases/$(database)/documents/mathPracticeAttempts/$(mo().proof)).data; }
-      allow get: if resource == null ? (student() && id.matches('^' + request.auth.uid + '_.*'))
-        : (admin() || (student() && own(resource.data.uid)) || teaches(resource.data.classId));
-      allow list: if request.query.limit <= 100 && (admin() || (student() && own(resource.data.uid)) || teaches(resource.data.classId));
+      allow get: if student() && id.matches('^' + request.auth.uid + '_[0-9]{4}-[0-9]{2}$');
+      allow list: if student() && request.query.limit <= 100 && own(resource.data.uid);
       allow create, update: if student() && own(mo().uid)
-        && mo().keys().hasOnly(['uid','classId','month','proof','body','updatedAt'])
-        && mo().month is string && mo().month.matches('^[0-9]{4}-[0-9]{2}$') && nonempty(mo().classId, 60)
-        && id == mo().uid + '_' + mo().month + '_' + mo().classId
-        && nonempty(mo().proof, 200) && record().uid == request.auth.uid && record().classId == mo().classId
-        && record().date[0:7] == mo().month
+        && mo().keys().hasOnly(['uid','month','rev','body','updatedAt'])
+        && mo().month is string && mo().month.matches('^[0-9]{4}-[0-9]{2}$') && id == mo().uid + '_' + mo().month
+        && mo().rev == getAfter(/databases/$(database)/documents/mpLearning/$(mo().uid)).data.rev
+        && (resource == null || mo().rev > resource.data.rev)
         && nonempty(mo().body, 1000000) && mo().updatedAt == request.time;
     }
-    // First-answer accuracy of a class and month per unit and original question. No student ID or name.
+    // First-answer accuracy of a class and month (class-months.js): made by staff of the class from the raw records, no
+    // student in it, created once in the same request that moves mpClassFirst on, never changed or deleted.
     match /mpClassMonths/{id} {
       function cm() { return request.resource.data; }
-      function classOf() { return id[0:id.size() - 8]; }
-      allow get: if manages(classOf());
-      allow create, update: if manages(cm().classId)
-        && cm().keys().hasOnly(['classId','month','students','body','updatedAt','updatedBy'])
+      allow get: if id.size() > 8 && manages(id[0:id.size() - 8]);
+      allow create: if manages(cm().classId)
+        && cm().keys().hasOnly(['classId','month','students','body','createdAt','createdBy'])
         && cm().month is string && cm().month.matches('^[0-9]{4}-[0-9]{2}$') && id == cm().classId + '_' + cm().month
-        && cm().students is int && cm().students >= 1 && cm().students <= 100
-        && nonempty(cm().body, 1000000) && cm().updatedAt == request.time && cm().updatedBy == request.auth.uid;
+        && cm().students is int && cm().students >= 0 && cm().students <= 1000
+        && nonempty(cm().body, 1000000) && cm().createdAt == request.time && cm().createdBy == request.auth.uid
+        && getAfter(/databases/$(database)/documents/mpClassFirst/$(cm().classId + '_0')).data.through == cm().month;
+    }
+    // Which questions a student has already answered in the class, for "first answer". Staff of the class only.
+    match /mpClassFirst/{id} {
+      function cf() { return request.resource.data; }
+      allow get: if id.matches('.*_[0-7]$') && manages(id[0:id.size() - 2]);
+      allow create, update: if manages(cf().classId) && id.matches('.*_[0-7]$') && id[0:id.size() - 2] == cf().classId
+        && cf().keys().hasOnly(['classId','through','rev','body','updatedAt','updatedBy'])
+        && cf().through is string && cf().through.matches('^[0-9]{4}-[0-9]{2}$')
+        && cf().rev is int && cf().rev == (resource == null ? 1 : resource.data.rev + 1)
+        && (resource == null || cf().through > resource.data.through)
+        && nonempty(cf().body, 1000000) && cf().updatedAt == request.time && cf().updatedBy == request.auth.uid;
     }
     match /mathPracticeAttempts/{id} {
       function rec() { return request.resource.data; }

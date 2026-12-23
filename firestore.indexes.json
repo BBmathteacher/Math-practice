@@ -245,6 +245,11 @@
       "collectionGroup": "mpClassMonths",
       "fieldPath": "body",
       "indexes": []
+    },
+    {
+      "collectionGroup": "mpClassFirst",
+      "fieldPath": "body",
+      "indexes": []
     }
   ]
 }

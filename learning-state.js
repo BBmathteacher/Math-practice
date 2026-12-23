@@ -3,19 +3,17 @@
  * mpLearning/{uid}                 state of every answer dated up to `through` (a month end at least 35 days ago):
  *                                  苦手克服 / 間隔反復 per question family, totals; and the time up to which records were read
  * mpLearning/{uid}/parts/recent    the answers after `through` (35 to about 66 days), compact
- * mpLearning/{uid}/parts/seen      questions already answered up to `through` (read only when a month is closed)
- * mpLearningMonths/{uid}_{month}_{class}   counts of a closed month: days, units, modes, first answers. Read on demand
- * mpClassMonths/{class}_{month}    first-answer accuracy of a class per unit and original question, no student in it
+ * mpLearningMonths/{uid}_{month}   counts of a closed month for 学習カルテ: days, units, modes. Read on demand
  *
  * Sign-in reads the first two and the records created since; a feature gets exactly the result it would get from all
  * records (tests/learning-state.test.cjs). Raw records (mathPracticeAttempts) stay as they are and remain the record of
- * truth: everything here can be built again from them. The student's own browser writes it; Rules allow only the owner.
+ * truth: everything here can be built again from them. The student's own browser writes it and only the student reads it;
+ * class figures are never taken from here (class-months.js).
  * An answer that arrives more than 35 days late, after its month was closed, is added to the month and to the totals but
  * does not change 苦手克服 any more. */
 (function (root) {
   "use strict";
   const KEEP_DAYS = 35, WEAK_DAYS = 30, DAY = 86400000, MONTHS_PER_WRITE = 6, MAX_BODY = 950000, EPOCH = Date.UTC(2020, 0, 1);
-  const reviewModes = new Set(["freeRetry", "weeklyRetry", "retry", "spaced", "weak"]);
   const shift = (date, n) => new Date(Date.parse(date) + n * DAY).toISOString().slice(0, 10);
   const dayNo = date => Math.round((Date.parse(date) - EPOCH) / DAY), dateOf = n => new Date(EPOCH + n * DAY).toISOString().slice(0, 10);
   const timeOf = h => Number.isFinite(h.answeredAt) ? h.answeredAt : h.createdAt?.toMillis?.() || 0;
@@ -67,35 +65,22 @@
   // ---- Months ----
   const unitKey = h => JSON.stringify([h.subject || "", h.chapter || "", h.section || "", h.subunit || ""]);
   const emptyMonth = () => ({v: 1, days: {}, units: {}});
-  // units: key → {m: {mode: [answers, correct]}, f: [first answers, correct], q: {material|original: [first answers, correct]}}
-  function addMonth(month, h, first, family) {
+  // units: key → {mode: [answers, correct]}
+  function addMonth(month, h) {
     const add = (o, k) => { const v = o[k] ||= [0, 0]; v[0]++; v[1] += h.correct ? 1 : 0; };
     add(month.days, h.date.slice(8));
-    const u = month.units[unitKey(h)] ||= {m: {}, f: [0, 0], q: {}};
-    add(u.m, h.practiceMode || "normal");
-    if (first) { add(u, "f"); if (family) add(u.q, family); }
+    add(month.units[unitKey(h)] ||= {}, h.practiceMode || "normal");
   }
   // Flat counts for 学習カルテ.
-  function cells(months) {
+  function cells(months, unitOf = k => k) {
     return months.flatMap(m => Object.entries(m.units).flatMap(([k, u]) => {
-      const [subject, chapter, section, subunit] = JSON.parse(k);
-      return Object.entries(u.m).map(([mode, [n, c]]) => ({subject, chapter, section, subunit, mode, n, c}));
+      const [subject, chapter, section, subunit] = JSON.parse(unitOf(k));
+      return Object.entries(u).map(([mode, [n, c]]) => ({subject, chapter, section, subunit, mode, n, c}));
     }));
-  }
-  // Class month from the students' months: no student ID in the result.
-  function classMonth(months) {
-    const units = {};
-    for (const m of months) for (const [k, u] of Object.entries(m.units)) {
-      const t = units[k] ||= {a: [0, 0], f: [0, 0], s: 0, q: {}};
-      for (const [n, c] of Object.values(u.m)) { t.a[0] += n; t.a[1] += c; }
-      t.f[0] += u.f[0]; t.f[1] += u.f[1]; t.s += u.f[0] ? 1 : 0;
-      for (const [q, [n, c]] of Object.entries(u.q)) { const v = t.q[q] ||= [0, 0]; v[0] += n; v[1] += c; }
-    }
-    return {v: 1, students: months.length, units};
   }
 
   // ---- State ----
-  const create = uid => ({uid, rev: 0, through: "", cursor: 0, complete: false, sum: {n: 0, c: 0, free: 0}, spaced: new Map(), weak: new Map(), materials: new Set(), proofs: {}, late: [], recent: []});
+  const create = uid => ({uid, rev: 0, through: "", cursor: 0, complete: false, sum: {n: 0, c: 0, free: 0}, spaced: new Map(), weak: new Map(), materials: new Set(), late: [], recent: []});
   // Adds records just read (expanded rows with batchId, classId and createdAt). Rows already held are skipped.
   function add(state, rows) {
     const have = new Set([...state.recent.map(h => h.id), ...state.late]);
@@ -103,7 +88,6 @@
       if (!h.id || have.has(h.id) || h.uid !== state.uid || typeof h.correct !== "boolean" || !/^\d{4}-\d{2}-\d{2}$/.test(h.date || "")) continue;
       have.add(h.id); state.recent.push(h);
       state.cursor = Math.max(state.cursor, h.createdAt?.toMillis?.() || 0);
-      state.proofs[h.date.slice(0, 7) + "|" + (h.classId || "")] ||= h.batchId || h.id;
     }
     state.recent.sort((a, b) => timeOf(a) - timeOf(b));
     return state;
@@ -114,18 +98,16 @@
     const months = [...new Set(state.recent.filter(h => h.date <= end).map(h => h.date.slice(0, 7)))].sort().slice(0, MONTHS_PER_WRITE);
     return months;
   }
-  // Closes the months: moves their answers from `recent` into the state. seen: Set of question IDs; months: Map id → body.
-  function close(state, list, seen, months, byId) {
+  // Closes the months: moves their answers from `recent` into the state. months: Map id → body.
+  function close(state, list, months, byId) {
     if (!list.length) return state;
     const end = monthEnd(list.at(-1)), old = state.recent.filter(h => h.date <= end), onTime = old.filter(h => h.date > state.through);
     // Sign-ins read the last minutes again; an answer that is already counted must not be added a second time.
     state.late = [...state.late, ...old.filter(h => (h.createdAt?.toMillis?.() || 0) > state.cursor - 3600000).map(h => h.id)].slice(-300);
     for (const h of old) {
-      const key = h.materialId + "|" + h.questionId, first = !seen.has(key) && !reviewModes.has(h.practiceMode), q = byId.get(h.questionId);
-      seen.add(key);
-      const id = monthId(state.uid, h.date.slice(0, 7), h.classId);
+      const id = monthId(state.uid, h.date.slice(0, 7));
       if (!months.has(id)) months.set(id, emptyMonth());
-      addMonth(months.get(id), h, first, q?.originalId ? spacedKey(q) : "");
+      addMonth(months.get(id), h);
       state.sum.n++; state.sum.c += h.correct ? 1 : 0; state.sum.free += isFree(h) ? 1 : 0;
       state.materials.add(h.materialId || "");
     }
@@ -134,7 +116,7 @@
     if (end > state.through) state.through = end;
     return state;
   }
-  const monthId = (uid, month, classId) => uid + "_" + month + "_" + (classId || "");
+  const monthId = (uid, month) => uid + "_" + month;
 
   // ---- Compact text (one string field; Firestore does not index it) ----
   const b64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
@@ -181,12 +163,12 @@
     const alive = state.through ? shift(state.through, -WEAK_DAYS) : "";
     for (const [k, v] of state.weak) if (v.active && v.last >= alive) w[k] = [v.progress, dayNo(v.lastWrong), v.seed, [...v.used], dayNo(v.last)];
       else if (v.used.size) w[k] = [...v.used]; // finished or left alone: only which questions were used
-    return JSON.stringify({v: 1, complete: state.complete, sum: state.sum, materials: [...state.materials], proofs: state.proofs, late: state.late.map(packId), s, w});
+    return JSON.stringify({v: 1, complete: state.complete, sum: state.sum, materials: [...state.materials], late: state.late.map(packId), s, w});
   }
   function unpackState(data, recentText) {
     const p = JSON.parse(data.body); if (p.v !== 1) throw Error("version");
     const state = create(data.uid);
-    Object.assign(state, {rev: data.rev, through: data.through, cursor: data.cursor, complete: p.complete === true, sum: p.sum, proofs: p.proofs, late: p.late.map(unpackId), materials: new Set(p.materials)});
+    Object.assign(state, {rev: data.rev, through: data.through, cursor: data.cursor, complete: p.complete === true, sum: p.sum, late: p.late.map(unpackId), materials: new Set(p.materials)});
     for (const [m, families] of Object.entries(p.s)) for (const [o, e] of Object.entries(families)) {
       if (e === null) continue;
       const k = m + "|" + o, all = typeof e === "number" && e < 0, first = dateOf(Math.abs(typeof e === "number" ? e : e[0])), done = {};
@@ -208,7 +190,7 @@
 
   // ---- Firestore ----
   function store(db, uid, stamp) {
-    const main = db.collection("mpLearning").doc(uid), recent = main.collection("parts").doc("recent"), seen = main.collection("parts").doc("seen");
+    const main = db.collection("mpLearning").doc(uid), recent = main.collection("parts").doc("recent");
     const month = id => db.collection("mpLearningMonths").doc(id), server = {source: "server"};
     return {
       // The state, or null when there is none, it is unfinished, or it was being replaced while it was read.
@@ -222,16 +204,11 @@
       async save(state, today, byId) {
         const list = due(state, today), batch = db.batch();
         if (list.length) {
-          const end = monthEnd(list.at(-1)), ids = [...new Set(state.recent.filter(h => h.date <= end).map(h => monthId(uid, h.date.slice(0, 7), h.classId)))];
-          const [marks, ...olds] = await Promise.all([seen.get(server), ...ids.map(id => month(id).get(server))]);
-          const set = seenSet(marks.data()?.body), months = new Map(olds.flatMap((d, i) => d.exists ? [[ids[i], JSON.parse(d.data().body)]] : []));
-          close(state, list, set, months, byId);
-          batch.set(seen, {uid, rev: state.rev + 1, body: set.text()});
-          for (const id of ids) {
-            const [m, ...c] = id.slice(uid.length + 1).split("_"), classId = c.join("_"), key = m + "|" + classId;
-            batch.set(month(id), {uid, classId, month: m, proof: state.proofs[key], body: JSON.stringify(months.get(id)), updatedAt: stamp()});
-          }
-          for (const k of Object.keys(state.proofs)) if (monthEnd(k.slice(0, 7)) <= state.through) delete state.proofs[k];
+          const end = monthEnd(list.at(-1)), ids = [...new Set(state.recent.filter(h => h.date <= end).map(h => monthId(uid, h.date.slice(0, 7))))];
+          const olds = await Promise.all(ids.map(id => month(id).get(server)));
+          const months = new Map(olds.flatMap((d, i) => d.exists ? [[ids[i], JSON.parse(d.data().body)]] : []));
+          close(state, list, months, byId);
+          for (const id of ids) batch.set(month(id), {uid, month: id.slice(-7), rev: state.rev + 1, body: JSON.stringify(months.get(id)), updatedAt: stamp()});
         }
         const body = packState(state), rows = packRecent(state.recent);
         if (body.length > MAX_BODY || rows.length > MAX_BODY) throw Error("too large");
@@ -247,7 +224,7 @@
       }
     };
   }
-  const api = {KEEP_DAYS, WEAK_DAYS, closable, monthEnd, spacedKey, weakKey, spaced, weak, create, add, due, close, cells, classMonth, monthId,
+  const api = {KEEP_DAYS, WEAK_DAYS, closable, monthEnd, spacedKey, weakKey, spaced, weak, create, add, due, close, cells, monthId,
     packState, packRecent, unpackState, unpackRecent, seenSet, store};
   root.MathPracticeLearningState = api;
   if (typeof module !== "undefined") module.exports = api;

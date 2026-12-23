@@ -759,31 +759,58 @@
       el("div",{className:"account-controls"},load,download),note,out,closedMonths(classId));
     draw();return panel;
   }
-  // Closed months of the class, kept for years without any student in them (mpClassMonths). The first time a month is
-  // opened it is put together from the students' months; 「集計し直す」 takes in students counted since.
+  // Closed months of the class, kept for years (class-months.js): built from the raw records, never changed afterwards.
   function closedMonths(classId) {
-    const LS=window.MathPracticeLearningState, box=el("div",{className:"closed-months"});
-    if(!LS) return box;
-    const last=LS.closable(today()).slice(0,7), month=el("input",{type:"month",max:last,value:last,"aria-label":"過去の月"}), note=el("p",{className:"auth-note",role:"status"}), out=el("div",{});
-    const show=async rebuild=>{
-      const m=month.value;if(!/^\d{4}-\d{2}$/.test(m)||m>last) {note.textContent=last+" 以前の月を選んでください。";return;}
-      note.textContent="取得中…";out.replaceChildren();
+    const CM=window.MathPracticeClassMonths, LS=window.MathPracticeLearningState, app=window.MathPracticeApp, box=el("div",{className:"closed-months"});
+    if(!CM||!LS) return box;
+    const last=LS.closable(today()).slice(0,7), current=version, live=()=>current===version&&box.isConnected;
+    const months=CM.store({db:ctx.db,classId,uid:ctx.user.uid,stamp:()=>firebase.firestore.FieldValue.serverTimestamp(),seenSet:LS.seenSet,expand:window.MathPracticeOutbox.expand,
+      // The key and the original question of every question of the month, from the published catalog.
+      lookupFor:async rows=>{
+        const bank=app.bank(), subjects=new Map(app.materials().map(m=>[m.id,m.subject])), known=new Map();
+        if(!bank) throw Error("catalog");
+        await Promise.all([...new Map(rows.map(r=>[r.materialId,r.subject]))].map(async([id,subject])=>{
+          try {for(const q of await bank.load(subjects.get(id)||subject,id)) known.set(q.id,q);}
+          catch(error) {if(error.code!=="missing-catalog-scope") throw error;}
+        }));
+        const ids=[...new Set(rows.map(r=>r.questionId))].filter(id=>known.has(id));
+        for(const q of await bank.questions(ids)) known.set(q.id,{originalId:known.get(q.id).originalId||q.originalId,answer:Number(q.answer)});
+        return id=>known.get(id)||null;
+      }});
+    const from=el("input",{type:"month",max:last,value:last,"aria-label":"開始月"}), to=el("input",{type:"month",max:last,value:last,"aria-label":"終了月"}), note=el("p",{className:"auth-note",role:"status"}), out=el("div",{});
+    const run=el("button",{type:"button",className:"primary-button compact",textContent:"未集計の月を集計して保存"}), open=el("button",{type:"button",className:"secondary-button compact",textContent:"この期間を表示"}), file=el("button",{type:"button",className:"secondary-button compact",textContent:"集計JSONを保存（Test Craft用）",disabled:true});
+    let shown=null;
+    const show=async()=>{
+      open.disabled=true;file.disabled=true;note.textContent="取得中…";out.replaceChildren();
       try {
-        const ref=ctx.db.collection("mpClassMonths").doc(classId+"_"+m), kept=rebuild?null:(await ref.get({source:"server"})).data();
-        let body=kept&&JSON.parse(kept.body);
-        if(!body) {
-          const snap=await ctx.db.collection("mpLearningMonths").where("classId","==",classId).where("month","==",m).limit(100).get({source:"server"});
-          body=LS.classMonth(snap.docs.map(d=>JSON.parse(d.data().body)));
-          if(body.students) await ref.set({classId,month:m,students:body.students,body:JSON.stringify(body),updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:ctx.user.uid});
-        }
-        const units=Object.entries(body.units).filter(([,u])=>u.f[0]).sort((x,y)=>x[1].f[1]/x[1].f[0]-y[1].f[1]/y[1].f[0]);
-        note.textContent=body.students?m+"：集計済みの生徒 "+body.students+"人。月末から35日たった記録が対象です。":m+"：集計済みの記録はまだありません（生徒の次回ログイン時に作られます）。";
-        out.replaceChildren(el("div",{className:"unit-list"},...units.map(([k,u])=>{const [subject,,,subunit]=JSON.parse(k);return el("div",{className:"unit-row"},el("span",{className:"unit-name",textContent:[subject,subunit].filter(Boolean).join("｜")}),bar(u.f[1]/u.f[0]),el("span",{textContent:pct(u.f[1],u.f[0])+"（"+u.f[0]+"問・"+u.s+"人）"}));})));
-      } catch {note.textContent="取得できませんでした。接続と権限を確認してください。";}
+        const rows=await months.read(from.value,to.value);if(!live()) return;
+        const m=CM.merge(rows.map(r=>r.body),window.MathPracticeLearningLinks);
+        shown={months:rows.map(r=>r.month),merged:m};file.disabled=!m.f[0];
+        note.textContent=rows.length?rows.map(r=>r.month+"（"+r.students+"人）").join("・")+"：初回 "+m.f[0]+"問、正答率 "+pct(m.f[1],m.f[0])+(m.mismatch?"。正解と合わない記録 "+m.mismatch+"件を除外":"")+(m.unverified?"。公開終了などで正解を照合できない記録 "+m.unverified+"件を含む":""):"この期間の保存済みの集計はありません。";
+        const rate=f=>pct(f[1],f[0])+"（"+f[0]+"問）", low=(x,y)=>x.f[1]/x.f[0]-y.f[1]/y.f[0];
+        out.replaceChildren(el("div",{className:"unit-list"},...m.units.filter(u=>u.f[0]).sort(low).map(u=>el("details",{},el("summary",{className:"unit-row"},el("span",{className:"unit-name",textContent:[u.unit[0],u.unit[3]].filter(Boolean).join("｜")}),bar(u.f[1]/u.f[0]),el("span",{textContent:rate(u.f)})),
+          ...u.originals.sort(low).map(o=>el("div",{className:"unit-row"},el("span",{className:"unit-name",textContent:"原題 "+(o.originalId||"不明")}),bar(o.f[1]/o.f[0]),el("span",{textContent:rate(o.f)})))))));
+      } catch {if(live()) note.textContent="取得できませんでした。接続と権限を確認してください。";}
+      finally {open.disabled=false;}
     };
-    const open=el("button",{type:"button",className:"primary-button compact",textContent:"この月を表示"}), again=el("button",{type:"button",className:"secondary-button compact",textContent:"集計し直す"});
-    open.onclick=()=>show(false);again.onclick=()=>show(true);
-    box.append(el("h4",{textContent:"過去の月の初回正答率（長期保存）"}),el("div",{className:"account-controls"},month,open,again),note,out);
+    run.onclick=async()=>{
+      run.disabled=true;
+      try {
+        const done=await months.close(last,{live,progress:m=>{note.textContent=m+" を集計中…（途中で閉じても、次回は続きから始まります）";}});
+        if(!live()) return;
+        if(done.length) from.value=done[0];
+        await show();if(!done.length&&live()) note.textContent="新しく集計する月はありません。"+note.textContent;
+      } catch {if(live()) note.textContent="集計を中断しました。保存済みの月はそのままです。別の先生が集計中の場合は、少し待ってからもう一度押してください。";}
+      finally {run.disabled=false;}
+    };
+    open.onclick=show;
+    file.onclick=()=>{
+      if(!shown) return;
+      const url=URL.createObjectURL(new Blob([JSON.stringify(CM.exportFile(classId,shown.months,shown.merged))],{type:"application/json"})),a=el("a",{href:url,download:"first-accuracy-"+from.value+"-"+to.value+".json"});
+      a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    };
+    box.append(el("h4",{textContent:"過去の月の初回正答率（長期保存）"}),el("p",{className:"auth-note",textContent:"月末から35日たった月を、元の学習記録から集計して保存します。保存後は変更できません。生徒の情報は含みません。"}),
+      el("div",{className:"account-controls"},run),el("div",{className:"account-controls"},from,to,open,file),note,out);
     return box;
   }
   function renderAnalysis(target, days, onlyUid) {
@@ -901,6 +928,17 @@
       catch { alert("変更できませんでした。最新の Rules が適用されているか確認してください。"); }
       renderClassAdmin();
     };
+    // Monthly learning state: off, some classes (trial), or every class. Students' full records are kept either way.
+    const learningFlag=ctx.db.collection("mpSettings").doc("learningState");
+    let learningNow=null;try {learningNow=(await learningFlag.get({source:"server"})).data()||{};} catch {}
+    const learningSet=el("select",{multiple:true,size:Math.min(6,Math.max(2,classes.length)),"aria-label":"先行運用のクラス"},...classes.filter(c=>c.active).map(c=>el("option",{value:c.id,textContent:c.name,selected:(learningNow?.classes||[]).includes(c.id)})));
+    const learningSave=(text,next)=>{const b=el("button",{type:"button",className:"secondary-button compact",textContent:text,disabled:!learningNow});b.onclick=async()=>{
+      const value=next();if(!value||!confirm(text+"：よろしいですか？（学習記録そのものは変わりません）")) return;
+      try {await learningFlag.set({...value,updatedAt:stamp(),updatedBy:actor()});} catch {alert("変更できませんでした。最新のRulesが適用されているか確認してください。");}
+      renderClassAdmin();};return b;};
+    const learningBox=el("div",{className:"learning-switch"},el("h4",{textContent:"学習記録の月次集約"}),el("p",{className:"auth-note",textContent:!learningNow?"最新のRulesが未適用のため使えません。":learningNow.enabled!==true?"停止中":learningNow.all?"全クラスで有効":"先行運用中："+(learningNow.classes||[]).map(id=>className(id)).join("・")}),learningSet,
+      learningSave("選んだクラスで有効にする",()=>{const ids=[...learningSet.selectedOptions].map(o=>o.value);if(!ids.length) {alert("クラスを選んでください。");return null;}return {enabled:true,all:false,classes:ids};}),
+      learningSave("全クラスで有効にする",()=>({enabled:true,all:true,classes:[]})),learningSave("停止する",()=>({enabled:false,all:false,classes:[]})));
     const rankingToggle=el("button",{type:"button",className:"secondary-button",textContent:aggregateRanking?"新規配信の期間ランキングを停止":"新規配信の期間ランキングを有効化",disabled:weeklyOn!==true});
     rankingToggle.onclick=async()=>{
       if(!confirm("最新のRulesが適用済みであることを確認してください。既存配信は変更しません。新規配信の期間ランキング設定を変更しますか？"))return;
@@ -959,6 +997,7 @@
     if (systemHost) systemHost.replaceChildren(
       el("section", {className:"panel admin-block"}, el("h3", {textContent:"Weekly Challenge"}),
         el("p", {className:"auth-note", textContent:weeklyOn === null ? "状態を取得できません（Rules 更新前の可能性があります）。" : weeklyOn ? "有効：教員が授業集団へ配信でき、生徒は1日1回受験できます。" : "停止中：教員の配信と生徒の受験はできません。"}), weekly,rankingToggle),
+      el("section", {className:"panel admin-block"}, learningBox),
       el("section", {className:"panel admin-block danger-zone"}, el("h3", {textContent:"緊急停止"}),
         el("p", {className:"auth-note", textContent:paused ? "現在、緊急停止中です。管理者以外は利用できません。" : "通常運用中です。問題の漏えいなど緊急時のみ使用します。"}), stop),
       el("section", {className:"panel admin-block"}, el("h3", {textContent:"年度更新"}),

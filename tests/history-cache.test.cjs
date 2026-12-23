@@ -68,3 +68,12 @@ test("sign-out leaves nothing personal except work the server has not received",
   assert.deepEqual([...s.map.keys()].sort(), ["math-practice-weekly2:u1:now:all", "mp-outbox-v1:u1", "mp-review-run:u1:now"]);
   assert.equal(tab.map.size, 0);
 });
+
+test("recent answers of the monthly state are kept apart from a full history", () => {
+  const s = memory();
+  cache.save("u1", [row("a", "u1", 1000)], s); cache.save("u1", [row("b", "u1", 2000)], s, "2026-10-31");
+  assert.deepEqual([...s.map.keys()], ["mp-history-v2:u1"], "older code cannot take them for the full history");
+  assert.equal(cache.load("u1", s).through, "2026-10-31");
+  cache.save("u1", [row("a", "u1", 1000)], s); assert.equal(cache.load("u1", s).through, undefined);
+  cache.save("u1", [row("b", "u1", 2000)], s, "2026-10-31"); cache.clearAll(s, null); assert.equal(s.map.size, 0);
+});

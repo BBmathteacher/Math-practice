@@ -20,7 +20,7 @@ const device = page => page.evaluate(async () => {
   const server = await kit.serve(PORT), browser = await chromium.launch();
   try {
     await kit.seed("mpClasses/" + CLASS, {name: "退出 1組", schoolYear: 2026, active: true});
-    const units = [["数学A", "so-a", "場合の数", "場合の数", "順列", 8], ["数学A", "so-b", "確率", "確率", "独立", 8]];
+    const units = [["数学A", "so-a", "場合の数", "場合の数", "順列", 12], ["数学A", "so-b", "確率", "確率", "独立", 8]];
     await kit.publish("so1", units, {title: id => "教材 " + id});
     const t = await kit.openPage(browser, PORT, {width: 1280, height: 900}), teacher = await kit.signIn(t.page, "so-teacher");
     await kit.seed("mpAccess/" + teacher, {role: "teacher", status: "approved", classIds: [CLASS]});
@@ -68,6 +68,46 @@ const device = page => page.evaluate(async () => {
     await kit.publish("so2", [...units, ["数学B", "so-c", "数列", "数列", "等差数列", 8]], {title: id => "教材 " + id});
     check("new release: the old list is not used", await again() === "so-a,so-b,so-c", await materials());
     check("new release: the new unit is in the catalog", (await s.page.evaluate(async () => (await MathPracticeApp.bank().load("数学B", "so-c")).length)) === 8);
+
+    // ---- A shared device: student A signs out with unsent answers and an unfinished Weekly; student B signs in.
+    await signOut(s.page);
+    const EVENT = "55555555-5555-4555-8555-555555555555", B = "合成 別人";
+    await kit.seed("mpSettings/weeklyRelease", {enabled: true});
+    await kit.seed(`mpClasses/${CLASS}/weeklyEvents/${EVENT}`, {title: "共用端末の確認", comment: "", scopes: [JSON.stringify(["数学A", "so-a", "場合の数", "場合の数", "順列"])], n: 10, min: 60, lock: 5, attempts: "once",
+      from: new Date(Date.now() - 3600000), until: new Date(Date.now() + 864e5), createdAt: new Date(), updatedAt: new Date(), updatedBy: "x"});
+    await kit.signIn(s.page, "so-student"); await home();
+    const sent = (await kit.list("mathPracticeAttempts")).length;
+    await s.page.evaluate(() => { // the server refuses for now: answers stay in the device's queue
+      const W = firebase.firestore.DocumentReference.prototype, set = W.set; W.set = function (...a) { return this.path.startsWith("mathPracticeAttempts/") ? Promise.reject(Object.assign(new Error("offline"), {code: "unavailable"})) : set.apply(this, a); }; });
+    const weekly = s.page.locator("#student-view .material-card:has(h3:text-is('ウィークリーチャレンジ')) button");
+    if (await weekly.isHidden()) await s.page.locator("details.student-extra > summary").click();
+    await weekly.click(); await s.page.locator(".weekly-setup .weekly-card").getByRole("button", {name: "受験を始める"}).click();
+    await s.page.waitForSelector("#practice-view:not(.hidden)"); await s.page.locator("#question-choices button").first().click();
+    await s.page.waitForFunction(() => !document.querySelector("#check-answer").disabled, null, {timeout: 15000}); await s.page.click("#check-answer"); await s.page.waitForTimeout(500);
+    await s.page.reload(); await s.page.waitForFunction(() => window.mathPracticeFirebase?.auth?.currentUser);
+    await s.page.evaluate(() => { document.querySelector("#auth-logout").hidden = false; window.mathPracticeBeforeLogout = null; }); // sign out with the queue still full
+    await signOut(s.page);
+    const kept = await device(s.page), keys = Object.keys(kept).filter(k => /outbox|weekly2|review-run/.test(k)), leftover = JSON.stringify(keys.map(k => kept[k]));
+    check("shared device: only unsent work stays, filed under its owner", keys.length === 2 && keys.every(k => k.includes(student)), keys);
+    check("shared device: it holds no name, e-mail or question text", ![NAME, "@example", "合成問題", "合成解説"].some(x => leftover.includes(x)), leftover.slice(0, 300));
+    const b = await kit.signIn(s.page, "so-other"); await kit.seed("mpAccess/" + b, {role: "student", status: "approved", classId: CLASS, number: 4, name: B});
+    await home(); await s.page.waitForTimeout(1500);
+    const seen = await s.page.evaluate(() => ({own: MathPracticeApp.ownHistory().length, count: document.querySelector("#student-history-count").textContent, text: document.body.innerText}));
+    check("shared device: another student sees none of it", seen.own === 0 && seen.count === "0件" && !seen.text.includes(NAME), {own: seen.own, count: seen.count});
+    if (await weekly.isHidden()) await s.page.locator("details.student-extra > summary").click();
+    await weekly.click(); const cardB = s.page.locator(".weekly-setup .weekly-card"); await cardB.first().waitFor();
+    check("shared device: another student cannot continue the attempt", await cardB.getByRole("button", {name: "受験を始める"}).count() === 1 && await cardB.getByRole("button", {name: "受験を再開する"}).count() === 0);
+    await s.page.locator(".weekly-setup [data-close]").click();
+    await signOut(s.page);
+    const mine = await kit.list("mathPracticeAttempts");
+    check("shared device: nothing of the first student is sent under the other account", mine.length === sent && !mine.some(d => d.fields.uid.stringValue === b), [mine.length, sent]);
+    check("shared device: the first student's work is still there", (await s.page.evaluate(id => Object.keys(localStorage).filter(k => k.includes(id)).length, student)) === 2);
+    await kit.signIn(s.page, "so-student"); await home();
+    for (let i = 0; i < 60 && (await kit.list("mathPracticeAttempts")).length === sent; i++) await s.page.waitForTimeout(250);
+    check("shared device: it is sent when the owner signs in again", (await kit.list("mathPracticeAttempts")).filter(d => d.fields.uid.stringValue === student).length === sent + 1);
+    if (await weekly.isHidden()) await s.page.locator("details.student-extra > summary").click();
+    await weekly.click(); await s.page.locator(".weekly-setup .weekly-card").getByRole("button", {name: "受験を再開する"}).waitFor();
+    check("shared device: the owner can continue the attempt", true);
 
     // ---- Teacher: class records and group counts go too.
     await signOut(t.page);
