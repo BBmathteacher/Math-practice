@@ -106,6 +106,7 @@
         <details class="panel lesson-history">
           <summary>学習履歴 <span id="student-history-count">0件</span></summary>
           <div id="student-history" class="empty-state">まだ学習記録がありません。教材を選んで演習を始めましょう。</div>
+          <div id="student-history-past" hidden><label>これより前の記録 <input id="student-history-month" type="month"></label> <button type="button" id="student-history-load" class="secondary-button compact">この月を表示</button><div id="student-history-old" role="status"></div></div>
         </details>
       </section>
 
@@ -285,6 +286,7 @@
   <script src="import-check.js?v=figure1"></script>
 <script src="math-render.js?v=katex-lazy-1217"></script>
 <script src="learning-aggregate.js?v=1"></script>
+<script src="learning-state.js?v=1"></script>
 <script src="question-bank.js?v=figure1"></script>
 <script src="question-catalog.js?v=weekly-safari-1217"></script>
 <script src="net-retry.js?v=1"></script>
@@ -292,16 +294,16 @@
 <script src="attempt-outbox.js?v=1"></script>
 <script src="class-records.js?v=classroom-1216"></script>
 <script src="first-accuracy.js?v=individual-1218"></script>
-<script src="account-admin.js?v=individual-1218"></script>
-<script src="history-cache.js?v=signout-1223"></script>
+<script src="account-admin.js?v=monthly-1223"></script>
+<script src="history-cache.js?v=monthly-1223"></script>
 <script src="review-preview.js?v=1"></script>
 <script src="weekly-challenge.js?v=reads-1223"></script>
 <script src="staff-inventory.js?v=1"></script>
 <script src="practice-retry.js?v=1"></script>
 <script src="result-grade.js?v=1"></script>
 <script src="material-index.js?v=2"></script>
-<script src="app.js?v=reads-1223"></script>
-<script src="dashboard.js?v=teacher-actions-1218"></script>
+<script src="app.js?v=monthly-1223"></script>
+<script src="dashboard.js?v=monthly-1223"></script>
 <script src="review-studio-core.js?v=family-1218"></script>
 <script src="review-match.js?v=1"></script>
 <script src="review-studio.js?v=family-1218"></script>

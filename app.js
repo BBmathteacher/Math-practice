@@ -37,6 +37,101 @@
     }
   }
 
+  // ---- Monthly learning state (learning-state.js): old answers as a bounded state, recent ones as rows ----
+  // null = not available (no state yet, Rules not in place, preview): every feature then uses the full history as before.
+  let learning = null, learningSaved = 0, learningOff = false, learningBusy = false;
+  const LS = window.MathPracticeLearningState, LEARN_KEY = "mp-learning-v1:";
+  const LEARN_MIN_RECORDS = 30, LEARN_SAVE_EVERY = 10; // records
+  const learningStore = () => LS.store(cloud(), cloudUser.uid, () => firebase.firestore.FieldValue.serverTimestamp());
+  const noRecent = LS?.packRecent([]);
+  function keepLearning() {
+    if (!learning || preview) return;
+    try { localStorage.setItem(LEARN_KEY + cloudUser.uid, JSON.stringify({uid: cloudUser.uid, rev: learning.rev, through: learning.through, cursor: learningSaved, body: LS.packState(learning)})); }
+    catch { try { localStorage.removeItem(LEARN_KEY + cloudUser.uid); } catch {} }
+  }
+  const serverRows = () => [...studentHistory.values()].filter(h => !h.pending && !h.localTime);
+  // Rows of closed months leave the memory; unsent and just answered ones stay.
+  function useLearning(state) {
+    learning = state; learningSaved = state.cursor;
+    const extra = [...studentHistory.values()].filter(h => (h.pending || h.localTime || h.createdAt?.toMillis?.() > state.cursor) && h.date > state.through);
+    studentHistory.clear();
+    for (const row of state.recent) studentHistory.set(row.id, {...row, subunit:reviewedUnit(row,row.subunit), questionText: row.problemNumber || row.questionId || ""});
+    for (const row of extra) if (!studentHistory.has(row.id)) studentHistory.set(row.id, row);
+  }
+  async function hydrateLearning() {
+    if (!LS || learning || learningOff) return;
+    const current = session, uid = cloudUser.uid;
+    try {
+      const kept = historyInitialized && JSON.parse(localStorage.getItem(LEARN_KEY + uid) || "null");
+      if (kept?.uid === uid && historyCursor.toMillis() + HISTORY_OVERLAP_MS >= kept.cursor) {
+        const state = LS.unpackState(kept, noRecent);
+        state.recent = serverRows().filter(h => h.date > state.through);
+        useLearning(state);
+        return;
+      }
+    } catch {}
+    if (historyInitialized) return; // this device has the full history; maintainLearning takes over from here
+    try {
+      const state = await learningStore().read();
+      if (current !== session || !state?.complete) return;
+      useLearning(state);
+      historyCursor = firebase.firestore.Timestamp.fromMillis(Math.max(0, state.cursor - HISTORY_OVERLAP_MS));
+      historyInitialized = true;
+    } catch (error) { if (error.code === "permission-denied") learningOff = true; }
+  }
+  // After sign-in, once the catalog is known: saves the state when enough new records came, closes finished months, and
+  // builds it the first time. In the background; a failure changes nothing for the student.
+  async function maintainLearning() {
+    if (!LS || learningBusy || learningOff || preview || cloudRole !== "student" || !cloudReady || !historyInitialized || missingCatalog(data.materials.filter(m => m.published)).length) return;
+    const current = session, live = () => current === session && cloudUser, byId = new Map(data.questions.map(q => [q.id, q]));
+    const records = (rows, after) => new Set(rows.filter(h => h.createdAt.toMillis() > after).map(h => h.batchId || h.id)).size;
+    learningBusy = true;
+    try {
+      let state;
+      if (learning) {
+        state = LS.unpackState({uid: cloudUser.uid, rev: learning.rev, through: learning.through, cursor: learningSaved, body: LS.packState(learning)}, noRecent);
+        LS.add(state, serverRows());
+        if (records(state.recent, learningSaved) < LEARN_SAVE_EVERY && !LS.due(state, today()).length) return;
+      } else {
+        if (records(serverRows(), 0) < LEARN_MIN_RECORDS) return;
+        state = await buildLearning(live, byId);
+        if (!state) return;
+      }
+      do { if (!live()) return; await learningStore().save(state, today(), byId); } while (LS.due(state, today()).length);
+      if (!live()) return;
+      useLearning(state); refreshHistory(); persistHistory(); keepLearning();
+      if (!$("student-view").classList.contains("hidden")) renderStudent();
+    } catch (error) {
+      // Another device saved first (or the Rules are not in place): use the server's state at the next sign-in.
+      if (error.code === "permission-denied") { learningOff = true; try { localStorage.removeItem(LEARN_KEY + cloudUser.uid); } catch {} }
+    } finally { learningBusy = false; }
+  }
+  // The first state. From the records already on this device when the server has none older; otherwise all pages from the
+  // beginning, saved every few months so that a closed tab continues where it stopped.
+  async function buildLearning(live, byId) {
+    const store = learningStore(), owned = cloud().collection("mathPracticeAttempts").where("uid", "==", cloudUser.uid);
+    const at = ms => firebase.firestore.Timestamp.fromMillis(ms), rows = serverRows();
+    let state = await store.read() || LS.create(cloudUser.uid);
+    if (!live() || state.complete) return live() ? state : null;
+    if (!state.rev && historyWhole) {
+      const oldest = Math.min(...rows.map(h => h.createdAt.toMillis()));
+      if ((await owned.where("createdAt", "<", at(oldest)).orderBy("createdAt").limit(1).get({source:"server"})).empty) {
+        LS.add(state, rows); state.complete = true; return live() ? state : null;
+      }
+    }
+    for (let last = null; ;) {
+      let query = owned.where("createdAt", ">=", at(state.cursor)).orderBy("createdAt").limit(HISTORY_PAGE);
+      if (last) query = query.startAfter(last);
+      const snap = await netRetry(() => query.get({source:"server"}));
+      if (!live()) return null;
+      LS.add(state, snap.docs.flatMap(d => window.MathPracticeOutbox.expand(d.id, d.data())).map(a => ({...a, subunit:reviewedUnit(a,a.subunit)})));
+      if (snap.size < HISTORY_PAGE) { state.complete = true; return state; }
+      last = snap.docs.at(-1);
+      while (LS.due(state, today()).length) await store.save(state, today(), byId);
+    }
+  }
+  let historyWhole = false; // every record of the window was read (the per sign-in cap was not reached)
+
   // Overlap when resuming from the on-device cache, so records committed around the boundary are not missed.
   const HISTORY_OVERLAP_MS = 5 * 60 * 1000;
   // Upper bound of one sign-in's history read (P0 capacity): 400 days back on a new device (the Rules accept
@@ -66,6 +161,8 @@
     const attempts = db.collection("mathPracticeAttempts");
     if (staff || preview) return [];
     hydrateHistory();
+    await hydrateLearning();
+    historyWhole = false;
     const owned = attempts.where("uid", "==", cloudUser.uid);
     // Reads are bounded: pages of HISTORY_PAGE records in createdAt order, at most HISTORY_PAGES pages per
     // sign-in, from the cache cursor (or, on a device without a copy, from HISTORY_WINDOW_DAYS ago). When the
@@ -82,7 +179,7 @@
           if (cursor) query = query.startAfter(cursor);
           const snap = await netRetry(() => query.get({source:"server"}));
           docs.push(...snap.docs);
-          if (snap.size < HISTORY_PAGE) break;
+          if (snap.size < HISTORY_PAGE) { historyWhole = true; break; }
           cursor = snap.docs.at(-1);
         }
         return docs;
@@ -164,7 +261,7 @@
         if (!note) { note = document.createElement("p"); note.className = "preview-note"; note.setAttribute("role", "status"); note.textContent = PREVIEW_NOTE + "（生徒の画面と同じ内容です）"; $(view).prepend(note); }
         note.hidden = !preview;
       }
-      if (cloudRole === "student") renderStudent();
+      if (cloudRole === "student") { if (learning) keepLearning(); renderStudent(); maintainLearning(); }
       else renderTeacher();
       if (["teacher","admin"].includes(cloudRole)) setCloudStatus("ログイン中 · "+(cloudRole==="admin"?"管理者":"教員"));
       if (!staff) $("retry-catalog").hidden = catalog !== null;
@@ -253,7 +350,8 @@
       const count = publishedQuestions(m.id).length;
       return '<article class="material-card"><span class="material-tag">' + escapeHTML(m.unit) + '</span><h3>' + escapeHTML(materialLabel(m)) + '</h3><p>公開問題 ' + count + '問</p><button class="primary-button" data-start="' + escapeHTML(m.id) + '" ' + (count ? "" : "disabled") + '>演習を始める →</button></article>';
     }).join("") : '<div class="panel empty-state">現在公開されている教材はありません。</div>';
-    $("student-history-count").textContent = ownHistory.length + "件";
+    $("student-history-count").textContent = ownHistory.length + (learning?.sum.n || 0) + "件";
+    $("student-history-past").hidden = !learning?.sum.n;
     $("student-history").innerHTML = ownHistory.length ? [...ownHistory].reverse().slice(0, 10).map(h => '<div class="history-row"><div><strong>' + escapeHTML(h.materialTitle) + '</strong><small>' + escapeHTML(h.date) + ' · ' + richHTML({mathFormat:"texlite1"},h.questionText || h.questionId) + (h.pending ? ' · 未送信' : '') + '</small></div><span class="' + (h.correct ? "good" : "bad") + '">' + (h.correct ? "正解" : "不正解") + '</span></div>').join("") : "まだ学習記録がありません。教材を選んで演習を始めましょう。";
   }
   function renderTeacher() {
@@ -500,7 +598,7 @@
     activeMaterial = pendingAnswer = null;
     outbox = null; // unsent answers stay on this device and are sent once access is restored
     window.MathPracticeQuestionSource?.clear(); // no question bodies stay on a suspended device
-    studentHistory.clear();
+    studentHistory.clear(); learning = null;
     data = {materials:[],questions:[],history:[]};
     teacherInventory.clear();
     resetStaffPages();
@@ -524,6 +622,7 @@
     const role = e.detail.viewRole === "student" ? "student" : e.detail.viewRole === "teacher" ? "teacher" : e.detail.profile.role;
     if (cloudUser?.uid !== e.detail.user.uid || cloudRole !== role) {
       studentHistory.clear();
+      learning = null; learningOff = false;
       historyCursor = null;
       historyInitialized = false;
       historyIndexAvailable = true;
@@ -555,6 +654,22 @@
     if (current === session && cloudReady) show(cloudRole === "admin" ? "teacher-view" : cloudRole === "teacher" ? "teacher-home-view" : "student-view");
   });
   $("retry-catalog").onclick = () => loadCloudData();
+  // Older records are read only when the student asks for a month.
+  $("student-history-load").onclick = async event => {
+    const month = $("student-history-month").value, out = $("student-history-old"), button = event.currentTarget, current = session;
+    if (!/^\d{4}-\d{2}$/.test(month) || !cloudUser || !learning) return;
+    button.disabled = true; out.textContent = "読み込み中…";
+    try {
+      const from = Date.parse(month + "-01T00:00:00+09:00"), to = from + 33 * 86400000, T = firebase.firestore.Timestamp;
+      const snap = await cloud().collection("mathPracticeAttempts").where("uid", "==", cloudUser.uid).where("createdAt", ">=", T.fromMillis(from)).where("createdAt", "<", T.fromMillis(to))
+        .orderBy("createdAt").limit(HISTORY_PAGE).get({source:"server"});
+      if (current !== session) return;
+      const rows = snap.docs.flatMap(d => window.MathPracticeOutbox.expand(d.id, d.data())).filter(h => h.date.startsWith(month)).sort(byTime);
+      out.innerHTML = rows.map(h => '<div class="history-row"><div><strong>' + escapeHTML(h.materialTitle) + '</strong><small>' + escapeHTML(h.date + " · " + (h.subunit || "") + " · " + (h.problemNumber || "")) + '</small></div><span class="' + (h.correct ? "good" : "bad") + '">' + (h.correct ? "正解" : "不正解") + '</span></div>').join("") || "この月の記録はありません。";
+      if (snap.size === HISTORY_PAGE) out.insertAdjacentHTML("beforeend", '<p class="auth-note">記録が多いため、月の初めから' + rows.length + '問までを表示しています。</p>');
+    } catch { if (current === session) out.textContent = "取得できませんでした。通信を確認してください。"; }
+    finally { button.disabled = false; }
+  };
 
   function staffPage(form, field, collection, draw) {
     const status = form.querySelector("[role=status]");
@@ -889,7 +1004,7 @@
       if (!ok || reader !== bank || $("student-view").classList.contains("hidden")) return;
       if (choosing) panel.dispatchEvent(new Event("catalog-ready"));
       else renderStudent();
-    }).finally(() => { prefetching = null; });
+    }).finally(() => { prefetching = null; maintainLearning(); });
   }
   async function prepareCatalog(target, materials) {
     const current = session, reader = bank;
@@ -1124,8 +1239,9 @@
     const available=data.questions.filter(q=>q.published&&data.materials.some(m=>m.id===q.materialId&&m.published));
     const byId=new Map(available.map(q=>[q.id,q])),family=q=>q.materialId+"|"+(q.originalId||q.id);
     const groups=new Map();for(const q of available){const k=family(q);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(q);}
-    const first=new Map(),latest=new Map(),done=new Map();
-    for(const h of data.history){if(h.uid!==cloudUser?.uid)continue;const q=byId.get(h.questionId);if(!q)continue;const k=family(q);if(!h.practiceMode||h.practiceMode==="normal"){if(!first.has(k)||h.date<first.get(k))first.set(k,h.date);}latest.set(h.questionId,h);if(h.reviewKey&&h.practiceMode==="spaced"){if(!done.has(h.reviewKey))done.set(h.reviewKey,new Set());done.get(h.reviewKey).add(h.questionId);}}
+    const own=data.history.filter(h=>h.uid===cloudUser?.uid),first=new Map(),latest=new Map(),done=new Map();
+    for(const h of own) if(byId.has(h.questionId)) latest.set(h.questionId,h);
+    for(const [k,f] of LS.spaced(learning,own,byId)) {if(f.first)first.set(k,f.first);for(const [tag,ids] of Object.entries(f.done))done.set(tag,ids);}
     const spaced=[],tags=new Map(),used=new Set();let pending=0;
     for(const [k,date] of first){const pool=groups.get(k)||[],mat=data.materials.find(m=>m.id===pool[0]?.materialId);const days=Math.floor((Date.parse(today())-Date.parse(date))/86400000);for(const offset of [1,3,6]){if(days<offset)continue;const rk=k+"|"+date+"|"+offset,completed=done.get(rk)||new Set();const preferred=pool.filter(q=>q.kind==="類題"),target=Math.min(2,preferred.length||pool.length);if(completed.size>=target)continue;pending++;const candidates=(preferred.length?preferred:pool).filter(q=>!completed.has(q.id)&&!used.has(q.id));for(const q of candidates.slice(0,target-completed.size)){spaced.push(q);tags.set(q.id,rk);used.add(q.id);}break;}}
     const retry=[...latest.values()].filter(h=>h.date===today()&&!h.correct).map(h=>byId.get(h.questionId)).filter(Boolean);
@@ -1201,23 +1317,18 @@
  const open=new Set(data.materials.filter(m=>m.published).map(m=>m.id)),pool=data.questions.filter(q=>q.published&&open.has(q.materialId)),byId=new Map(pool.map(q=>[q.id,q]));
  const family=q=>JSON.stringify([q.materialId,q.originalId||q.problemNumber||q.id]);
  const families=new Map();for(const q of pool){const k=family(q),rows=families.get(k);if(rows)rows.push(q);else families.set(k,[q]);}
- const cutoff=new Date(today()+"T00:00:00Z");cutoff.setUTCDate(cutoff.getUTCDate()-13);const from=cutoff.toISOString().slice(0,10);
- const own=data.history.filter(h=>h.uid===cloudUser?.uid&&h.date<=today()),groups=new Map();
+ // Wrong answers of the last month (30 days).
+ const cutoff=new Date(today()+"T00:00:00Z");cutoff.setUTCDate(cutoff.getUTCDate()-29);const from=cutoff.toISOString().slice(0,10);
+ const own=data.history.filter(h=>h.uid===cloudUser?.uid&&h.date<=today()&&(!learning||h.date>learning.through)),groups=new Map();
  for(const h of own){const q=byId.get(h.questionId);if(!q)continue;const k=family(q);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(h);}
  const todayRows=own.filter(h=>h.date===today()&&h.practiceMode==="weak"&&h.reviewKey?.startsWith("weak3:"));
  const ranked=[];
- for(const [k,hs] of groups){
-  const tag="weak3:"+k,days=new Map();for(const h of hs){if(!days.has(h.date))days.set(h.date,[]);days.get(h.date).push(h);}
-  let progress=0,active=false,lastWrong="",seed=null;
-  for(const [day,rows] of [...days].sort((a,b)=>a[0].localeCompare(b[0]))){
-   const wrong=rows.filter(h=>!h.correct),practice=rows.filter(h=>h.practiceMode==="weak"&&h.reviewKey===tag);
-   if(wrong.length){active=true;progress=0;lastWrong=day;seed=wrong[wrong.length-1].questionId;}
-   else if(active&&new Set(practice.map(h=>h.questionId)).size>=2){progress++;if(progress>=3)active=false;}
-  }
-  if(!active||lastWrong<from&&!hs.some(h=>h.practiceMode==="weak"&&h.reviewKey===tag&&h.date>=from))continue;
+ for(const [k,w] of LS.weak(learning,own,byId)){
+  const tag="weak3:"+k,hs=groups.get(k)||[],{active,progress,lastWrong,seed}=w;
+  if(!families.has(k)||!active||lastWrong<from&&!hs.some(h=>h.practiceMode==="weak"&&h.reviewKey===tag&&h.date>=from))continue;
   const all=families.get(k),variants=all.filter(q=>["類題","variant"].includes(q.kind));
   if(all.length<2||!variants.length)continue;
-  ranked.push({k,tag,progress,seed,all,variants,lastWrong,name:all[0].subunit||"未分類",wrong:hs.filter(h=>!h.correct&&h.date>=from).length,used:new Set(hs.filter(h=>h.practiceMode==="weak"&&h.reviewKey===tag).map(h=>h.questionId))});
+  ranked.push({k,tag,progress,seed,all,variants,lastWrong,name:all[0].subunit||"未分類",wrong:hs.filter(h=>!h.correct&&h.date>=from).length,used:w.used});
  }
  ranked.sort((a,b)=>b.progress-a.progress||b.wrong-a.wrong||b.lastWrong.localeCompare(a.lastWrong));
  const chosen=todayRows.length?ranked.find(g=>g.tag===todayRows[0].reviewKey):ranked[0];
@@ -1238,16 +1349,24 @@
   renderStudent=function(){rs07();if(cloudRole==="student")render07();};
   const karte=document.createElement("dialog");karte.style.cssText="width:min(760px,94vw);max-height:85vh;overflow:auto;border:1px solid #c9d6e8;border-radius:16px;padding:24px";document.body.append(karte);
   function stats08(rows){const n=rows.length,c=rows.filter(h=>h.correct).length;return {n,c,p:n?Math.round(c/n*100):null};}
-  function report08(rows,subject="全科目"){
-    const filtered=rows.filter(h=>subject==="全科目"||normalizeSubject(h.subject||"数学A")===subject),total=stats08(filtered),groups=new Map();
-    for(const h of filtered){const q=data.questions.find(q=>q.id===h.questionId),k=JSON.stringify([normalizeSubject(h.subject||q?.subject||"数学A"),h.chapter||q?.chapter||"未分類",h.section||q?.section||"未分類",h.subunit||q?.subunit||"未分類"]);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(h);}
+  // past: counts of closed months ({subject,chapter,section,subunit,mode,n,c}); rows: the answers after them.
+  function report08(rows,subject="全科目",past=[]){
+    const within=h=>subject==="全科目"||normalizeSubject(h.subject||"数学A")===subject;
+    const filtered=rows.filter(within),old=past.filter(within),groups=new Map(),plus=(a,cells)=>{let {n,c}=a;for(const x of cells){n+=x.n;c+=x.c;}return {n,c,p:n?Math.round(c/n*100):null};},total=plus(stats08(filtered),old);
+    for(const h of filtered){const q=data.questions.find(q=>q.id===h.questionId),k=JSON.stringify([normalizeSubject(h.subject||q?.subject||"数学A"),h.chapter||q?.chapter||"未分類",h.section||q?.section||"未分類",h.subunit||q?.subunit||"未分類"]);if(!groups.has(k))groups.set(k,{hs:[],old:[]});groups.get(k).hs.push(h);}
+    for(const x of old){const k=JSON.stringify([normalizeSubject(x.subject||"数学A"),x.chapter||"未分類",x.section||"未分類",x.subunit||"未分類"]);if(!groups.has(k))groups.set(k,{hs:[],old:[]});groups.get(k).old.push(x);}
+    const units=[...groups].map(([k,g])=>[k,plus(stats08(g.hs),g.old)]);
     const bar=(p)=>'<div style="height:8px;background:#e3ebf5;border-radius:8px"><div style="height:8px;border-radius:8px;background:'+(p<50?"#d46b6b":"#3978bd")+';width:'+p+'%"></div></div>';
     const days=Array.from({length:7},(_,i)=>new Date(Date.parse(today())-(6-i)*86400000).toISOString().slice(0,10));
-    return '<div class="stats-grid"><article class="stat-card">累計回答<strong>'+total.n+'</strong></article><article class="stat-card">正解<strong>'+total.c+'</strong></article><article class="stat-card">正答率<strong>'+(total.p===null?"—":total.p+"%")+'</strong></article></div><h3>直近7日間</h3>'+days.map(d=>{const a=stats08(filtered.filter(h=>h.date===d));return '<div style="margin:8px 0">'+d.slice(5)+' · '+a.n+'問 · '+(a.p===null?"未演習":a.p+"%")+(a.n?bar(a.p):"")+'</div>';}).join("")+'<h3>小単元別の正答率</h3>'+([...groups].sort((a,b)=>stats08(a[1]).p-stats08(b[1]).p).map(([k,hs])=>{const [sub,ch,sec,u]=JSON.parse(k),a=stats08(hs);return '<div style="padding:10px 0;border-bottom:1px solid #e3ebf5"><small>'+escapeHTML(sub+" / "+ch+" / "+sec)+'</small><div><strong>'+escapeHTML(u)+'</strong> · '+a.c+'/'+a.n+'問 · '+a.p+'%</div>'+bar(a.p)+(a.n<5?'<small>回答数が少ないため参考値</small>':"")+'</div>';}).join("")||'<p>まだ学習記録がありません。</p>')+'<h3>取り組み別</h3>'+[["normal","フリー演習"],["spaced","間隔反復"],["retry","解き直し"],["daily5","5分チャレンジ"],["review5","先生の5min Review"],["weak","苦手克服"],["unitTest","確認テスト"]].map(([k,n])=>{const a=stats08(filtered.filter(h=>(h.practiceMode||"normal")===k));return '<p>'+n+' · '+a.n+'問 · '+(a.p===null?"—":a.p+"%")+'</p>';}).join("");
+    return '<div class="stats-grid"><article class="stat-card">累計回答<strong>'+total.n+'</strong></article><article class="stat-card">正解<strong>'+total.c+'</strong></article><article class="stat-card">正答率<strong>'+(total.p===null?"—":total.p+"%")+'</strong></article></div><h3>直近7日間</h3>'+days.map(d=>{const a=stats08(filtered.filter(h=>h.date===d));return '<div style="margin:8px 0">'+d.slice(5)+' · '+a.n+'問 · '+(a.p===null?"未演習":a.p+"%")+(a.n?bar(a.p):"")+'</div>';}).join("")+'<h3>小単元別の正答率</h3>'+(units.sort((a,b)=>a[1].p-b[1].p).map(([k,a])=>{const [sub,ch,sec,u]=JSON.parse(k);return '<div style="padding:10px 0;border-bottom:1px solid #e3ebf5"><small>'+escapeHTML(sub+" / "+ch+" / "+sec)+'</small><div><strong>'+escapeHTML(u)+'</strong> · '+a.c+'/'+a.n+'問 · '+a.p+'%</div>'+bar(a.p)+(a.n<5?'<small>回答数が少ないため参考値</small>':"")+'</div>';}).join("")||'<p>まだ学習記録がありません。</p>')+'<h3>取り組み別</h3>'+[["normal","フリー演習"],["spaced","間隔反復"],["retry","解き直し"],["daily5","5分チャレンジ"],["review5","先生の5min Review"],["weak","苦手克服"],["unitTest","確認テスト"]].map(([k,n])=>{const a=plus(stats08(filtered.filter(h=>(h.practiceMode||"normal")===k)),old.filter(x=>x.mode===k));return '<p>'+n+' · '+a.n+'問 · '+(a.p===null?"—":a.p+"%")+'</p>';}).join("");
   }
-  function openKarte(rows,name){karte.innerHTML='<button type="button" class="back-link" data-k-close>閉じる ×</button><h2>学習カルテ</h2><p>'+escapeHTML(name)+'</p><label>科目 <select data-k-sub>'+opts(["全科目",...Object.keys(curriculum)])+'</select></label><div data-k-report></div>';const select=karte.querySelector("[data-k-sub]"),out=karte.querySelector("[data-k-report]");const render=()=>out.innerHTML=report08(rows,select.value);select.onchange=render;karte.querySelector("[data-k-close]").onclick=()=>karte.close();render();if(!karte.open)karte.showModal();}
+  function openKarte(rows,name,closed=null){karte.innerHTML='<button type="button" class="back-link" data-k-close>閉じる ×</button><h2>学習カルテ</h2><p>'+escapeHTML(name)+'</p><label>科目 <select data-k-sub>'+opts(["全科目",...Object.keys(curriculum)])+'</select></label><div data-k-report></div>';const select=karte.querySelector("[data-k-sub]"),out=karte.querySelector("[data-k-report]");let past=closed?null:[],failed=false;const render=()=>{out.innerHTML=past?report08(rows,select.value,past):'<p role="status">'+(failed?"過去の記録を取得できませんでした。通信を確認して、もう一度カルテを開いてください。":"過去の記録を読み込み中…")+'</p>';};
+    closed?.().then(x=>{past=x;render();},()=>{failed=true;render();});select.onchange=render;karte.querySelector("[data-k-close]").onclick=()=>karte.close();render();if(!karte.open)karte.showModal();}
+  // Closed months are read when 学習カルテ is opened, once per sign-in.
+  let pastOf=null;
+  const pastCells=()=>pastOf?.key===session+":"+learning?.through?pastOf.cells:(pastOf={key:session+":"+learning?.through,cells:learningStore().months().then(m=>LS.cells(m),error=>{pastOf=null;throw error;})}).cells;
   const rt08=renderTeacher,rs08=renderStudent;
-  renderStudent=function(){rs08();if(cloudRole!=="student")return;const c=reviewCard("学習カルテ");if(c){c.querySelector(".material-tag").textContent="学習記録";const b=c.querySelector("button");b.disabled=false;b.textContent="カルテを見る";b.onclick=()=>{if(cloudReady)openKarte(data.history.filter(h=>h.uid===cloudUser?.uid),"自分の学習状況");};}};
+  renderStudent=function(){rs08();if(cloudRole!=="student")return;const c=reviewCard("学習カルテ");if(c){c.querySelector(".material-tag").textContent="学習記録";const b=c.querySelector("button");b.disabled=false;b.textContent="カルテを見る";b.onclick=()=>{if(cloudReady)openKarte(data.history.filter(h=>h.uid===cloudUser?.uid),"自分の学習状況",learning?.sum.n?pastCells:null);};}};
   renderTeacher=function(){rt08();if(!["teacher","admin"].includes(cloudRole))return;const groups=new Map();for(const h of data.history){if(!h.uid)continue;if(!groups.has(h.uid))groups.set(h.uid,[]);groups.get(h.uid).push(h);}const target=$("teacher-insights"),panel=document.createElement("div");panel.className="panel";panel.style.padding="16px";panel.innerHTML='<h3>生徒別学習カルテ</h3><input type="search" placeholder="メールアドレスで検索" style="width:100%"><div data-k-list></div>';target.prepend(panel);const list=panel.querySelector("[data-k-list]"),search=panel.querySelector("input");function render(){list.replaceChildren();for(const [uid,rows] of groups){const name=rows[0].studentEmail||uid;if(!name.toLowerCase().includes(search.value.toLowerCase()))continue;const a=stats08(rows),b=document.createElement("button");b.className="secondary-button";b.style.cssText="display:block;width:100%;margin:8px 0;text-align:left";b.textContent=name+" · "+a.n+"問 · "+a.p+"%";b.onclick=()=>openKarte(rows,name);list.append(b);}if(!list.children.length)list.textContent="該当する学習記録がありません。";}search.oninput=render;render();};
 
   const reportReasons=["問題文がよくわからない","解説がよくわからない","正答・選択肢に誤りがある","数式や文字の表示がおかしい","この単元にふさわしくない問題"];
@@ -2124,7 +2243,7 @@ function renderWeakOverview(){
  const aggregate=window.MathPracticeAggregate?.aggregate(own)[0];
  const week=new Date(today()+"T00:00:00Z");week.setUTCDate(week.getUTCDate()-((week.getUTCDay()+6)%7));const weekStart=week.toISOString().slice(0,10);
  for(const h of recent){const k=JSON.stringify([h.subject,h.chapter,h.section,h.subunit]);const g=groups.get(k)||{n:0,c:0};g.n++;g.c+=h.correct?1:0;groups.set(k,g);}
- weakOverview.replaceChildren();const title=document.createElement("h3");title.textContent="フリー演習・苦手演習の進捗";weakOverview.append(title);const counts=document.createElement("div");counts.className="learning-progress-metrics";for(const [label,n] of [["今日",aggregate?.days[today()]?.free??0],["今週",Object.entries(aggregate?.days||{}).filter(([d])=>d>=weekStart&&d<=today()).reduce((n,[,v])=>n+v.free,0)],["累計",aggregate?.total.free??0]]) { const item=document.createElement("div");item.innerHTML='<small>'+label+'</small><strong>'+n+'<span> 問</span></strong>';counts.append(item); }weakOverview.append(counts);
+ weakOverview.replaceChildren();const title=document.createElement("h3");title.textContent="フリー演習・苦手演習の進捗";weakOverview.append(title);const counts=document.createElement("div");counts.className="learning-progress-metrics";for(const [label,n] of [["今日",aggregate?.days[today()]?.free??0],["今週",Object.entries(aggregate?.days||{}).filter(([d])=>d>=weekStart&&d<=today()).reduce((n,[,v])=>n+v.free,0)],["累計",(aggregate?.total.free??0)+(learning?.sum.free||0)]]) { const item=document.createElement("div");item.innerHTML='<small>'+label+'</small><strong>'+n+'<span> 問</span></strong>';counts.append(item); }weakOverview.append(counts);
  const w=weakOptions(),seen=new Set();for(const g of w.ranked){if(seen.has(g.name))continue;seen.add(g.name);const p=document.createElement("p");p.textContent=g.name+"：克服進捗 "+g.progress+"/3日";weakOverview.append(p);if(seen.size===3)break;}
  if(!seen.size){const p=document.createElement("p");p.textContent="現在、苦手演習の対象はありません。";weakOverview.append(p);}
 }
@@ -2132,6 +2251,8 @@ const rsWeakOverview=renderStudent;
 // Read-only view for the dashboards (dashboard.js): figures only, no writes.
 window.MathPracticeApp={
   dailyCount:()=>cloudReady&&["teacher","admin"].includes(cloudRole)?data.materials.filter(m=>m.published&&m.dailyChallenge?.enabled).length:null,
+  // Totals of closed months, which ownHistory no longer holds.
+  pastTotals:()=>learning?.sum||{n:0,c:0,free:0},
   ownHistory:()=>data.history.filter(h=>h.uid===cloudUser?.uid),
   dailyOptions:()=>cloudRole==="student"?dailyOptions().map(x=>({id:x.m.id,title:x.m.title,count:Math.min(x.qs.length,x.m.dailyChallenge?.count||5),done:data.history.some(h=>h.uid===cloudUser?.uid&&h.date===today()&&h.practiceMode==="daily5"&&h.materialId===x.m.id)})):[],
   openDaily:id=>launchDaily?.(id),
@@ -2149,7 +2270,7 @@ renderStudent=function(){
   window.MathPracticeDashboard?.renderStudentHome();
   window.MathPracticeExamPlan?.renderCard();
   const visible = data.materials.filter(m=>m.published);
-  const historyMaterials = new Set(data.history.filter(h=>h.uid===cloudUser?.uid).map(h=>h.materialId || null));
+  const historyMaterials = new Set(data.history.filter(h=>h.uid===cloudUser?.uid).map(h=>h.materialId || null).concat([...learning?.materials||[]]));
   const historyScope = visible.filter(m=>historyMaterials.has(m.id) || historyMaterials.has(null));
   const modeScopes = [
     ["間隔反復トレーニング",historyScope],["今日の解き直し",historyScope],["今日の苦手克服",historyScope],

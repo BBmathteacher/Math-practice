@@ -225,6 +225,26 @@
       "collectionGroup": "mpReleases",
       "fieldPath": "body",
       "indexes": []
+    },
+    {
+      "collectionGroup": "mpLearning",
+      "fieldPath": "body",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "parts",
+      "fieldPath": "body",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "mpLearningMonths",
+      "fieldPath": "body",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "mpClassMonths",
+      "fieldPath": "body",
+      "indexes": []
     }
   ]
 }

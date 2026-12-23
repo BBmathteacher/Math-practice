@@ -66,11 +66,12 @@
     const monday = shiftDay(today, -((new Date(today + "T00:00:00Z").getUTCDay() + 6) % 7));
     setCount("week-count", own.filter(h => h.date >= monday && h.date <= today).length, "問");
     const recent = own.filter(h => h.date >= shiftDay(today, -6) && h.date <= today);
-    const base = recent.length >= 5 ? recent : own;
+    const past = app.pastTotals?.() || {n:0, c:0};
+    const base = recent.length >= 5 ? recent : own, use = base === recent ? {n:0, c:0} : past, n = base.length + use.n;
     const rate = $("accuracy-rate");
-    if (rate) rate.textContent = base.length ? Math.round(base.filter(h => h.correct).length / base.length * 100) + "%" : "—";
+    if (rate) rate.textContent = n ? Math.round((base.filter(h => h.correct).length + use.c) / n * 100) + "%" : "—";
     const rateNote = $("accuracy-note");
-    if (rateNote) rateNote.textContent = !base.length ? "まだ記録がありません" : base === recent ? "直近7日" : "これまで全体";
+    if (rateNote) rateNote.textContent = !n ? "まだ記録がありません" : base === recent ? "直近7日" : "これまで全体";
     // 14-day chart
     const trend = $("student-trend");
     if (trend) {

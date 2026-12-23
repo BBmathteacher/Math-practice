@@ -571,6 +571,52 @@ service cloud.firestore {
     // Two shapes are accepted: a legacy document holding one answer, and (v: 2) one document holding
     // up to five answers of the same day, sent together from the device's queue. Every answer of a
     // batch is validated field by field. Create only: a resend of the same batch ID is refused.
+    // Learning state for long use, derived from the student's own mathPracticeAttempts (learning-state.js). Only the
+    // owner reads and writes it; the raw records stay create-only and are not touched by any of this.
+    // rev goes up by one, so a device with an older copy cannot overwrite a newer state.
+    match /mpLearning/{uid} {
+      function st() { return request.resource.data; }
+      function next() { return getAfter(/databases/$(database)/documents/mpLearning/$(uid)).data.rev; }
+      allow get: if student() && own(uid);
+      allow create, update: if student() && own(uid)
+        && st().keys().hasOnly(['uid','rev','through','cursor','body','updatedAt'])
+        && st().uid == uid && st().rev is int && st().rev == (resource == null ? 1 : resource.data.rev + 1)
+        && st().through is string && st().through.matches('^([0-9]{4}-[0-9]{2}-[0-9]{2})?$')
+        && st().cursor is number && nonempty(st().body, 1000000) && st().updatedAt == request.time;
+      match /parts/{part} {
+        allow get: if student() && own(uid);
+        allow create, update: if student() && own(uid) && part in ['recent','seen']
+          && st().keys().hasOnly(['uid','rev','body']) && st().uid == uid && st().rev == next()
+          && st().body is string && st().body.size() <= 1000000;
+      }
+    }
+    // Counts of one closed month of one student in one class. `proof` names a record of the student in that class and
+    // month, so nobody can add figures to a class they were not in. Teachers read only the classes they manage.
+    match /mpLearningMonths/{id} {
+      function mo() { return request.resource.data; }
+      function record() { return get(/databases/$(database)/documents/mathPracticeAttempts/$(mo().proof)).data; }
+      allow get: if resource == null ? (student() && id.matches('^' + request.auth.uid + '_.*'))
+        : (admin() || (student() && own(resource.data.uid)) || teaches(resource.data.classId));
+      allow list: if request.query.limit <= 100 && (admin() || (student() && own(resource.data.uid)) || teaches(resource.data.classId));
+      allow create, update: if student() && own(mo().uid)
+        && mo().keys().hasOnly(['uid','classId','month','proof','body','updatedAt'])
+        && mo().month is string && mo().month.matches('^[0-9]{4}-[0-9]{2}$') && nonempty(mo().classId, 60)
+        && id == mo().uid + '_' + mo().month + '_' + mo().classId
+        && nonempty(mo().proof, 200) && record().uid == request.auth.uid && record().classId == mo().classId
+        && record().date[0:7] == mo().month
+        && nonempty(mo().body, 1000000) && mo().updatedAt == request.time;
+    }
+    // First-answer accuracy of a class and month per unit and original question. No student ID or name.
+    match /mpClassMonths/{id} {
+      function cm() { return request.resource.data; }
+      function classOf() { return id[0:id.size() - 8]; }
+      allow get: if manages(classOf());
+      allow create, update: if manages(cm().classId)
+        && cm().keys().hasOnly(['classId','month','students','body','updatedAt','updatedBy'])
+        && cm().month is string && cm().month.matches('^[0-9]{4}-[0-9]{2}$') && id == cm().classId + '_' + cm().month
+        && cm().students is int && cm().students >= 1 && cm().students <= 100
+        && nonempty(cm().body, 1000000) && cm().updatedAt == request.time && cm().updatedBy == request.auth.uid;
+    }
     match /mathPracticeAttempts/{id} {
       function rec() { return request.resource.data; }
       // Rules stop after 1,000 evaluated expressions, so one answer is checked with few expressions.

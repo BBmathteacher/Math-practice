@@ -6,6 +6,8 @@ function opened(path, write) {
   const p = path.split("/"), sub = p[2];
   if (p[0] === "mpSettings") return write ? ["access"] : [];
   if (p[0] === "mpWeeklyClaims" || p[0] === "mpWeeklyDaily") return write ? [...WEEKLY, "class", "event"] : WEEKLY;
+  if (write && p[0] === "mpLearning") return p[2] ? [...BASE, "state"] : BASE;
+  if (write && p[0] === "mpLearningMonths") return [...BASE, "record:" + path];
   if (p[0] !== "mpClasses") return BASE;
   if (!sub) return p[1] && !write ? [] : BASE;
   if (sub === "examPlans") {

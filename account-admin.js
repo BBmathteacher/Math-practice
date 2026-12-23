@@ -756,8 +756,35 @@
     };
     panel.append(el("h4",{textContent:"集団別・初回正答率（定期テスト作成用）"}),
       el("p",{className:"auth-note",textContent:"同じ生徒の同じ問題は最初の記録1回だけ。問題・単元・月別の件数と正答数をJSONに保存します。未送信分は次回取得時に反映。"}),
-      el("div",{className:"account-controls"},load,download),note,out);
+      el("div",{className:"account-controls"},load,download),note,out,closedMonths(classId));
     draw();return panel;
+  }
+  // Closed months of the class, kept for years without any student in them (mpClassMonths). The first time a month is
+  // opened it is put together from the students' months; 「集計し直す」 takes in students counted since.
+  function closedMonths(classId) {
+    const LS=window.MathPracticeLearningState, box=el("div",{className:"closed-months"});
+    if(!LS) return box;
+    const last=LS.closable(today()).slice(0,7), month=el("input",{type:"month",max:last,value:last,"aria-label":"過去の月"}), note=el("p",{className:"auth-note",role:"status"}), out=el("div",{});
+    const show=async rebuild=>{
+      const m=month.value;if(!/^\d{4}-\d{2}$/.test(m)||m>last) {note.textContent=last+" 以前の月を選んでください。";return;}
+      note.textContent="取得中…";out.replaceChildren();
+      try {
+        const ref=ctx.db.collection("mpClassMonths").doc(classId+"_"+m), kept=rebuild?null:(await ref.get({source:"server"})).data();
+        let body=kept&&JSON.parse(kept.body);
+        if(!body) {
+          const snap=await ctx.db.collection("mpLearningMonths").where("classId","==",classId).where("month","==",m).limit(100).get({source:"server"});
+          body=LS.classMonth(snap.docs.map(d=>JSON.parse(d.data().body)));
+          if(body.students) await ref.set({classId,month:m,students:body.students,body:JSON.stringify(body),updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:ctx.user.uid});
+        }
+        const units=Object.entries(body.units).filter(([,u])=>u.f[0]).sort((x,y)=>x[1].f[1]/x[1].f[0]-y[1].f[1]/y[1].f[0]);
+        note.textContent=body.students?m+"：集計済みの生徒 "+body.students+"人。月末から35日たった記録が対象です。":m+"：集計済みの記録はまだありません（生徒の次回ログイン時に作られます）。";
+        out.replaceChildren(el("div",{className:"unit-list"},...units.map(([k,u])=>{const [subject,,,subunit]=JSON.parse(k);return el("div",{className:"unit-row"},el("span",{className:"unit-name",textContent:[subject,subunit].filter(Boolean).join("｜")}),bar(u.f[1]/u.f[0]),el("span",{textContent:pct(u.f[1],u.f[0])+"（"+u.f[0]+"問・"+u.s+"人）"}));})));
+      } catch {note.textContent="取得できませんでした。接続と権限を確認してください。";}
+    };
+    const open=el("button",{type:"button",className:"primary-button compact",textContent:"この月を表示"}), again=el("button",{type:"button",className:"secondary-button compact",textContent:"集計し直す"});
+    open.onclick=()=>show(false);again.onclick=()=>show(true);
+    box.append(el("h4",{textContent:"過去の月の初回正答率（長期保存）"}),el("div",{className:"account-controls"},month,open,again),note,out);
+    return box;
   }
   function renderAnalysis(target, days, onlyUid) {
     if (!target) return;

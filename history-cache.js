@@ -47,7 +47,7 @@
   // Sign-out: everything on this device that belongs to a person. What the server has not received yet stays, so that
   // it is not lost: the answer queue (mp-outbox-v1, the student is asked), a Weekly attempt that is not saved yet and
   // an unsubmitted 5min Review. They hold question IDs and answers, no names and no question text.
-  const PERSONAL = [PREFIX, "mp-class-records-", "mp-weekly-claim:", "mp-review-done:", "mp-review-hist:", "mp-review-scope:"];
+  const PERSONAL = [PREFIX, "mp-learning-", "mp-class-records-", "mp-weekly-claim:", "mp-review-done:", "mp-review-hist:", "mp-review-scope:"];
   const KEEP_MS = 33 * 86400000; // longer than any delivery period
   function unsent(k, value, now) {
     try {
