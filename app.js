@@ -5,7 +5,10 @@
   const levelLabels = {beginner:"初級編",standard:"標準編",advanced:"上級編"};
   const materialLabel = m => (m.title || m.id) + " · " + levelLabels[materialLevel(m)];
   const STORE = "bb-math-practice-v01";
-  const today = () => new Date().toLocaleDateString("sv-SE",{timeZone:"Asia/Tokyo"});
+  // Japanese calendar day (UTC+9, no daylight saving). Asked once per learning record in several places, so it is kept for
+  // the running second: the locale formatter alone took about 20 s for 10,000 records on a slow phone.
+  let todaySecond = 0, todayText = "";
+  const today = () => { const s = Math.floor(Date.now() / 1000); if (s !== todaySecond) { todaySecond = s; todayText = new Date(s * 1000 + 32400000).toISOString().slice(0, 10); } return todayText; };
   const initial = {
     materials: [{ id: "math-a-prob", title: "場合の数と確率", unit: "数学A", published: true }],
     questions: [
