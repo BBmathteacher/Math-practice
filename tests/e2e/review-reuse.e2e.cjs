@@ -332,15 +332,15 @@ async function main() {
     // No similar question: the shortage is shown and leads to 教材から作成.
     await pane.getByLabel("問題文（主要な部分）").fill("ベクトル a と b の内積を求めよ。");
     await pane.locator("button:text-is('似た問題を探す')").click();
-    await t.page.locator(".rv-pane .rv-warn").first().waitFor();
-    check("photo: shortage explained", /十分に見つかりません/.test(await pane.locator(".rv-warn").first().textContent()));
+    const short = pane.locator(".rv-cands:not(.rv-found) .rv-warn").first(); await short.waitFor();
+    check("photo: shortage explained", /十分に見つかりません/.test(await short.textContent()));
     const quantum = pane.locator("details.rv-quantum");
     check("P2: the BB QUANTUM request panel opens when candidates are short", await quantum.evaluate(d => d.open));
     await quantum.getByLabel("正答").fill("12");
     await quantum.locator("button:text-is('依頼ファイルを保存')").click();
     check("P2: 数学Ⅱ requests are refused with the reason (QUANTUM intake takes 数学A)", /数学A/.test(await quantum.locator(".rv-status").textContent()));
     check("P2: nothing written to Firestore", (await ops(t.page)).writes === 0);
-    await pane.locator(".rv-warn button").first().click();
+    await short.locator("button").first().click();
     await waitInfo(t.page);
     check("photo: shortage leads to 教材から作成 with a unit chosen", await t.page.locator(".rv-tabs button[aria-selected=true]").textContent() === "教材から作成"
       && /条件に合う問題 4問/.test(await pane.textContent()));
