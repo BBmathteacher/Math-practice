@@ -23,6 +23,8 @@ jobs:
         run: python3 tests/test-firebase-rules-release.py
       - name: Keyless connection check (offline)
         run: python3 tests/test-firebase-connection.py
+      - name: Material registration gate (offline)
+        run: python3 tests/test-material-gate.py
       - name: Private bank preflight and budget (synthetic, offline)
         run: node --test tests/private-bank-preflight.test.cjs tests/private-bank-gateway.test.cjs tests/private-bank-client.test.cjs
       - name: No question bodies in the public repository

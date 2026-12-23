@@ -1,0 +1,63 @@
+# The administrator's review of a material registration (docs/material-approval.md). The registration itself runs in the
+# private bb-quantum repository; here are only counts, a commit and hashes. Without the review nothing is opened.
+name: Material registration approval
+run-name: ${{ inputs.operation == 'stop' && 'stop' || inputs.request }}
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: "approve = ask for the review / stop = close the writer now (no review needed)"
+        type: choice
+        options: [approve, stop]
+        default: approve
+      request:
+        description: "REQUEST line of the dry run (approve only)"
+        type: string
+        required: false
+permissions: {}
+jobs:
+  describe:
+    if: github.repository == 'BBmathteacher/Math-practice' && github.ref == 'refs/heads/main' && inputs.operation == 'approve' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {contents: read}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - run: python3 tests/test-material-gate.py
+      - run: python3 scripts/material-gate.py describe "$REQUEST"
+        env: {REQUEST: "${{ inputs.request }}"}
+  open:
+    needs: describe
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: mp-rules-production # required reviewer: the administrator; no bypass; main only
+    concurrency: {group: mp-material-gate, cancel-in-progress: false}
+    permissions: {contents: read, id-token: write, actions: read}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - run: python3 scripts/material-gate.py open "$REQUEST"
+        env: {REQUEST: "${{ inputs.request }}", GH_TOKEN: "${{ github.token }}"}
+  close:
+    needs: open
+    if: always() && needs.open.result != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 130
+    environment: mp-rules-inspect # no review: this identity can only close
+    permissions: {contents: read, id-token: write}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - run: python3 scripts/material-gate.py close $WAIT
+        env: {WAIT: "${{ needs.open.result == 'success' && '--wait' || '' }}"}
+  stop:
+    if: github.repository == 'BBmathteacher/Math-practice' && github.ref == 'refs/heads/main' && inputs.operation == 'stop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: mp-rules-inspect
+    permissions: {contents: read, id-token: write}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {persist-credentials: false}
+      - run: python3 scripts/material-gate.py close
