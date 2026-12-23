@@ -246,9 +246,6 @@ body:has(#auth-logout[hidden]) .topbar:has(#auth-logout){display:none!important}
 .preview-note[hidden]{display:none}
 
 .lesson-subjects { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: .5rem; margin-bottom: 1rem; }
-.lesson-unit-options { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .5rem; margin-block: .75rem; }
-.lesson-unit-options label { display: flex; align-items: center; gap: .6rem; padding: .6rem; border: 1px solid #dbe5f2; border-radius: .6rem; }
-.lesson-unit-options small { display: block; color: #52657c; }
 .lesson-history { padding: .75rem 1rem; }
 .lesson-history summary { cursor: pointer; font-weight: 700; }
 .lesson-history summary span { margin-inline-start: .5rem; font-weight: 500; color: #52657c; }
@@ -258,7 +255,7 @@ body:has(#auth-logout[hidden]) .topbar:has(#auth-logout){display:none!important}
 .weekly-fields :is(input,select) { max-width: 100%; }
 .weekly-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-block: .75rem; }
 @media (max-width: 620px) {
-  .lesson-unit-options, .weekly-fields { grid-template-columns: 1fr; }
+  .weekly-fields { grid-template-columns: 1fr; }
 }
 .weekly-setup textarea { display: block; width: 100%; min-height: 4rem; }
 .weekly-setup fieldset { margin-block: .75rem; min-width: 0; }

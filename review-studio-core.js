@@ -247,25 +247,35 @@
     return rows;
   }
 
-  // Catalog metadata (no bodies) → chapter / section / subunit outline with counts, in catalog order.
+  // 章・節・小単元 as shown to teachers: the common curriculum (curriculum.js) when it is loaded, else the registered names.
+  // Learning records and delivery references keep the registered names.
+  function placed(q) {
+    const p = root.MathPracticeCurriculum?.place(q);
+    return p ? {chapter:p.chapter, section:p.section, subunit:p.unit, form:p.known ? p.form : "", rank:p.rank}
+      : {chapter:q.chapter || "（章なし）", section:q.section || "（節なし）", subunit:q.subunit || "（小単元なし）", form:"", rank:[0, 0, 0, 0]};
+  }
+  // Catalog metadata (no bodies) → chapter / section / subunit outline with counts, in textbook order.
   function outline(meta) {
-    const chapters = new Map();
+    const chapters = new Map(), order = (map, name, rank, make) => { let x = map.get(name); if (!x) map.set(name, x = {name, count:0, rank, ...make}); x.rank = Math.min(x.rank, rank); x.count++; return x; };
     for (const q of meta || []) {
-      const c = q.chapter || "（章なし）", s = q.section || "（節なし）", u = q.subunit || "（小単元なし）";
-      if (!chapters.has(c)) chapters.set(c, {name:c, count:0, sections:new Map()});
-      const ch = chapters.get(c); ch.count++;
-      if (!ch.sections.has(s)) ch.sections.set(s, {name:s, count:0, subunits:new Map()});
-      const se = ch.sections.get(s); se.count++;
-      se.subunits.set(u, (se.subunits.get(u) || 0) + 1);
+      const p = placed(q), ch = order(chapters, p.chapter, p.rank[0], {sections:null});
+      const se = order(ch.sections ||= new Map(), p.section, p.rank[1], {subunits:null});
+      order(se.subunits ||= new Map(), p.subunit, p.rank[2]);
     }
-    return [...chapters.values()].map(c => ({name:c.name, count:c.count, sections:[...c.sections.values()].map(s => ({name:s.name, count:s.count,
-      subunits:[...s.subunits].map(([name, count]) => ({name, count}))}))}));
+    const sorted = map => [...map.values()].sort((a, b) => a.rank - b.rank);
+    return sorted(chapters).map(c => ({name:c.name, count:c.count, sections:sorted(c.sections).map(s => ({name:s.name, count:s.count,
+      subunits:sorted(s.subunits).map(u => ({name:u.name, count:u.count}))}))}));
   }
   // 出題形式: variants made from the same original share its ID (same structure and solution method).
   const familyOf = q => q.originalId ? "o:" + q.originalId : "q:" + q.id;
   function filterBank(meta, f = {}) {
-    return (meta || []).filter(q => (!f.chapter || (q.chapter || "（章なし）") === f.chapter) && (!f.section || (q.section || "（節なし）") === f.section)
-      && (!f.subunit || (q.subunit || "（小単元なし）") === f.subunit) && (!f.kind || q.kind === f.kind) && (!f.family || familyOf(q) === f.family));
+    const any = !f.chapter && !f.section && !f.subunit;
+    return (meta || []).filter(q => {
+      if (f.kind && q.kind !== f.kind || f.family && familyOf(q) !== f.family) return false;
+      if (any) return true;
+      const p = placed(q);
+      return (!f.chapter || p.chapter === f.chapter) && (!f.section || p.section === f.section) && (!f.subunit || p.subunit === f.subunit);
+    });
   }
   // Same type grouping across all subjects, using the catalog's stable source IDs.
   function groupFamilies(meta) {
@@ -275,8 +285,12 @@
       if(!groups.has(key))groups.set(key,{key,representative:q,rows:[]});
       groups.get(key).rows.push(q);
     }
-    return [...groups.values()];
+    // The picker names a type by its 出題形式; the list follows the textbook.
+    return [...groups.values()].map(g=>({g,p:placed(g.representative)}))
+      .sort((a,b)=>compareRank(a.p.rank,b.p.rank))
+      .map(({g,p})=>p.form?{...g,representative:{...g.representative,subunit:p.form}}:g);
   }
+  const compareRank=(a,b)=>{const i=a.findIndex((v,k)=>v!==b[k]);return i<0?0:a[i]-b[i];};
   // Random choice of n questions: different 出題形式 first, recently delivered questions last. rand: () → [0, 1).
   function pickRandom(pool, n, {exclude = new Set(), rand = Math.random} = {}) {
     const shuffled = [...(pool || [])];
@@ -295,6 +309,6 @@
 
   const api = {LABELS, LIMITS, DEFAULTS, FORMATS, ORIGINS, STATUS, numeric, normalize, check, serialize, parse, digest, segments,
     placeholders, markBlank, grade, buildDelivery, encodeResponses, decodeResponses, summarize, deadline,
-    bankUsable, fromBank, buildBankDelivery, bankRefs, historyRows, outline, filterBank, familyOf, groupFamilies, pickRandom, unitName};
+    bankUsable, fromBank, buildBankDelivery, bankRefs, historyRows, placed, outline, filterBank, familyOf, groupFamilies, pickRandom, unitName};
   if (typeof module !== "undefined") module.exports = api; else root.MathPracticeReviewCore = api;
 })(typeof window === "undefined" ? globalThis : window);

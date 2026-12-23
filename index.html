@@ -49,10 +49,7 @@
 #student-view #student-free-settings[hidden]{display:none!important}
 #student-view #student-free-settings{margin:12px 0;padding:18px!important}
 #student-view #student-free-settings select,#student-view #student-free-settings input[type=number]{font:inherit;border:1px solid #c9d6e8;border-radius:8px;padding:8px;background:white;color:#142e50}
-#student-view #student-free-settings [data-f=units]{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px!important}
-#student-view #student-free-settings [data-f=units] label{font-size:14px;padding:7px;background:#f1f5fa;border-radius:7px}
-@media(max-width:600px){#student-view #student-free-settings [data-f=units]{grid-template-columns:1fr}}
-</style></head>
+</style><link rel="stylesheet" href="curriculum.css?v=1"></head>
 <body>
   <div class="app-shell">
     <button type="button" id="title-banner" class="title-banner" aria-label="Math Practice ホームへ"><img src="banner-wide.webp" width="1844" height="258" decoding="async" alt="Math Practice"></button>
@@ -306,11 +303,14 @@
 <script src="practice-retry.js?v=1"></script>
 <script src="result-grade.js?v=1"></script>
 <script src="material-index.js?v=2"></script>
-<script src="app.js?v=long-1224"></script>
+<script src="curriculum-master.js?v=1"></script>
+<script src="curriculum.js?v=1"></script>
+<script src="curriculum-picker.js?v=1"></script>
+<script src="app.js?v=curriculum-1224"></script>
 <script src="dashboard.js?v=monthly-1223"></script>
-<script src="review-studio-core.js?v=family-1218"></script>
+<script src="review-studio-core.js?v=curriculum-1224"></script>
 <script src="review-match.js?v=1"></script>
-<script src="review-studio.js?v=long-1224"></script>
+<script src="review-studio.js?v=curriculum-1224"></script>
 <script src="exam-plan-core.js?v=1"></script>
 <script src="exam-plan.js?v=reads-1223"></script>
 </body>

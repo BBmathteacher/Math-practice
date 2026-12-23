@@ -77,7 +77,8 @@
   {"id": "rules-controlled-release", "title": "Rules 承認付き反映の準備", "implemented": true, "verified": true, "released": false, "evidence": "最新統合CI3/3（50216178406）、PR #51 main統合5d2513b。本番操作無効。"},
   {"id": "private-bank-runner-budget", "title": "非公開登録クライアント：単一ランナーの永続日次予約・再送停止", "implemented": true, "verified": true, "released": false, "evidence": "tests/private-bank-client.test.cjs ローカル5件合格。模擬通信のみ、本番未接続。分散上限ではない"},
   {"id": "low-cost-operations", "title": "低コスト運用：読み取りの統合・節約モード・端末内の計測・読み取り箇所の監視", "implemented": true, "verified": true, "released": false, "evidence": "CI 全件合格。実測：教員ログイン 190→144、生徒 36→34（読み取り）。docs/low-cost-operations.md"},
-  {"id": "load-matrix", "title": "大規模総合負荷試験（10万問・300人同時）", "implemented": true, "verified": true, "released": false, "evidence": "エミュレータで10条件、エラー・欠損・二重保存0。docs/load-test-2026-12-24.md"}
+  {"id": "load-matrix", "title": "大規模総合負荷試験（10万問・300人同時）", "implemented": true, "verified": true, "released": false, "evidence": "エミュレータで10条件、エラー・欠損・二重保存0。docs/load-test-2026-12-24.md"},
+  {"id": "curriculum-master", "title": "全6科目の教科書順・節単位の教材選択（共通カリキュラム分類マスタ）", "implemented": true, "verified": true, "released": false, "evidence": "tests/curriculum.test.cjs、docs/curriculum-report.md"}
  ],
  "tasks": [
   {"id": "combined-refresh-ci", "title": "PR #54回帰・権限・本番反映前承認", "status": "検証待ち", "priority": "高"},
@@ -123,6 +124,6 @@
   {"app": "BB Education", "status": "planned", "kind": "共通名簿・生徒カルテ（Firebaseは別プロジェクト。連携方式は未定）"},
   {"app": "BB QUANTUM", "status": "implemented", "kind": "単元別エクスポート（unit-bank、schemaVersion 2）を --from-unit-bank で取り込み、Firestore に公開。承認済みは現在0問"}
  ],
- "resources": {"firebaseProject": "pc-challenge-7245a", "notes": "専用プロジェクト（Spark）。本番の読み書き・容量は未取得（null）。推計（100人・教員1人）：改修後の読み取り/日 30問 約5,440・100問 約11,040（改修前 23,734・72,734）、書き込み/日 30問 700・100問 2,100。容量は30問/日で3年 約1.05 GiB（docs/answer-queue-2026-12-14.md）。共有プロジェクト bb-education-cf310 は main の公開版が使用中。数学C ベクトル（推計、未登録）：問題文書 約1.6 MB＋配信ファイル 約1.6 MB、登録時の書き込み 約1,370回（1回限り）、教員の「従来の教材管理」を開くたびの読み取り +約1,370"},
+ "resources": {"firebaseProject": "pc-challenge-7245a", "notes": "専用プロジェクト（Spark）。本番の読み書き・容量は未取得（null）。推計（100人・教員1人）：改修後の読み取り/日 30問 約5,440・100問 約11,040（改修前 23,734・72,734）、書き込み/日 30問 700・100問 2,100。容量は30問/日で3年 約1.05 GiB（docs/answer-queue-2026-12-14.md）。共有プロジェクト bb-education-cf310 は main の公開版が使用中"},
  "handover": "HANDOVER.md"
 }

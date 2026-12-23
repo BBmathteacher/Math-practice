@@ -1,5 +1,10 @@
 # HANDOVER — Math Practice
 
+## 2026-12-24 カリキュラム分類マスタ（claude/curriculum-architecture、未マージ）
+- 並び順・節・小単元・出題形式は `curriculum-master.js` の行順で決まる。教材を追加したら対応キーを1行足す（忘れても登録名で最後に並び、選べる）。手順・反映・戻し方：`docs/curriculum.md`。
+- 登録名（section・subunit）は配信設定・Weekly・学習記録の鍵なので変えない。画面だけがマスタを引く。
+- 教員の判断待ち：数学C の節の順、数学Ⅰ「二次関数」章の1次不等式80問、旧 数学Ⅱ 2,121問の反映後確認（`docs/curriculum-report.md`）。
+
 ## 2026-12-24 月次集約の先行運用の準備
 - 通し稽古（`tests/load/months-rehearsal.cjs`）に合格。結果は `docs/learning-months.md`。本番での有効化は管理者が別に行う。進め方と止める条件は dev-core `docs/monthly-aggregation-operation.md`。
 

@@ -1010,12 +1010,11 @@
     }catch(e){alert("登録中断: "+e.message+"（今回登録済み "+saved+"問）");await loadStaffQuestions();}
     finally{picker.value="";importButton.disabled=false;importButton.textContent="問題データ一括登録（JSON）";}
   };
-  const curriculum={"数学Ⅰ":["数と式","集合と命題","二次関数","図形と計量","データの分析"],"数学Ⅱ":["式と証明","複素数と方程式","図形と方程式","三角関数","指数関数・対数関数","微分法と積分法"],"数学Ⅲ":["関数と極限","微分法","積分法"],"数学A":["場合の数","確率","図形の性質","数学と人間の活動"],"数学B":["数列","統計的な推測","数学と社会生活"],"数学C":["ベクトル","平面上の曲線と複素数平面","数学的な表現の工夫"]};
-  // Units are listed in lesson (textbook) order, not in the catalog's character order. Unknown units follow.
-  const lessonOrder=["集合の要素の個数","場合の数","順列","組合せ","事象と確率","確率の基本性質","独立な試行と確率","条件付き確率","期待値",
-    "3次式の展開と因数分解","二項定理","整式の除法","分数式","恒等式","等式の証明","不等式の証明","相加平均と相乗平均",
-    "複素数","二次方程式の解と判別式","解と係数の関係","剰余の定理と因数定理","高次方程式"];
-  const lessonRank=u=>{const i=lessonOrder.indexOf(u);return i<0?lessonOrder.length:i;};
+  // 科目・章・節・小単元・出題形式 and their textbook order come from curriculum-master.js. Unknown names follow.
+  const textbook=window.MathPracticeCurriculum, rangePicker=window.MathPracticeCurriculumPicker;
+  const curriculum=Object.fromEntries(textbook.subjects.map(s=>[s,textbook.chapters(s)]));
+  // Registered unit names of saved delivery ranges, listed under their 節 in textbook order. option(label) → HTML.
+  const unitList=(labels,option)=>labels.map((x,i)=>(i&&labels[i-1].section===x.section&&labels[i-1].chapter===x.chapter?"":'<strong class="cur-heading">'+escapeHTML(x.section)+'</strong>')+option(x)).join("");
   // One spelling per subject (数学2 / 数学II / 数学Ⅱ / 数学２ → 数学Ⅱ), the same rule as the catalog reader.
   const normalizeSubject=s=>window.MathPracticeQuestionCatalog.normalizeSubject(s);
   // Catalog pages hold no question bodies and are cached on the device by content hash, so they are
@@ -1122,12 +1121,11 @@
     if (reader===bank && teacherDelivery.get(subject)===entry && scope.teacher===subject) hierarchy("teacher");
   }
   const chapterOf=m=>m.chapter||m.title.replace(/（QS）$/,"");
-  const sections={"場合の数":["集合の要素の個数","場合の数","順列","組合せ"],"確率":["事象と確率","確率の基本性質","独立な試行と確率","条件付き確率","期待値"]};
   function counts(qs){const practice=qs.filter(q=>q.kind==="演習").length;return qs.length+"問 · 原題 "+qs.filter(q=>q.kind==="原題").length+" · 類題 "+qs.filter(q=>q.kind==="類題").length+(practice?" · 演習 "+practice:"")+" · 公開 "+qs.filter(q=>q.published).length;}
   function hierarchy(role){
     const teacher=role==="teacher", subject=scope[role], target=$(teacher?"teacher-materials":"student-materials");
     const mats=data.materials.filter(m=>(teacher||m.published)&&normalizeSubject(m.subject||m.unit)===subject);
-    const chapters=[...new Set([...curriculum[subject],...mats.map(chapterOf)])];
+    const chapters=textbook.sortChapters(subject,[...curriculum[subject],...mats.map(chapterOf)]);
     const needsCatalog = m => !teacher && bank?.hierarchical && missingCatalog([m]).length > 0;
     const delivery=teacher ? teacherDelivery.get(subject) : null;
     const openChapters=new Set([...target.querySelectorAll("details[data-material-chapter][open]")].map(el=>el.dataset.materialChapter));
@@ -1139,6 +1137,11 @@
       : delivery?.state==="error"?"配信数 取得失敗":"配信数 未取得";
     const buttons=Object.keys(curriculum).map(k=>'<button type="button" data-subject="'+k+'" style="padding:18px 8px;border:1px solid #c9d6e8;border-radius:12px;font:inherit;font-weight:700;background:'+(k===subject?'#2358ac;color:white':'white;color:#2358ac')+'">'+k+'</button>').join("");
     const summary=(name,qs,label=counts(qs))=>'<summary style="cursor:pointer;padding:12px;font-weight:700">'+escapeHTML(name)+' <small style="font-weight:400;color:#65758b">'+escapeHTML(label)+'</small></summary>';
+    const branch=(groups,label)=>groups.map(g=>'<details style="margin-left:16px">'+summary(g.name,g.rows,label(g.rows))+(g.children.length?branch(g.children,label):problems(g.rows,label))+'</details>').join("");
+    const problems=(rows,label)=>{
+      const byNumber=new Map();for(const q of rows){const n=q.problemNumber||q.id,x=byNumber.get(n);if(x)x.push(q);else byNumber.set(n,[q]);}
+      return [...byNumber].map(([n,qs])=>'<div style="padding:8px 16px">問題 '+escapeHTML(n)+' · '+escapeHTML(label(qs))+'</div>').join("");
+    };
     const deliveryStatus=!teacher || delivery?.state==="ready" ? "" : delivery?.state==="error"
       ? '<p role="status">配信目録を取得できません。科目を選び直すと再試行できます。</p>'
       : '<p role="status">配信目録を確認中です。</p>';
@@ -1154,17 +1157,8 @@
       const inventoryButton=teacher&&ms.length?'<button class="secondary-button" type="button" data-load-inventory="'+escapeHTML(ch)+'"'+
         (entry?.state==="loading"?' disabled':'')+'>'+ (entry?.state==="ready"?'登録数を更新':entry?.state==="loading"?'登録数を確認中…':'登録数を取得')+'</button><p role="status">'+escapeHTML(staffInventoryApi.label(entry))+'</p>':'';
 
-      const secNames=[...new Set([...(subject==="数学A"&&ch==="場合の数と確率"?Object.keys(sections):[]),...qs.map(q=>q.section||"未分類")])];
       const materialRows=ms.slice().sort((a,b)=>Object.keys(levelLabels).indexOf(materialLevel(a))-Object.keys(levelLabels).indexOf(materialLevel(b))).map(m=>'<div class="admin-row"><div>'+escapeHTML(materialLabel(m))+'</div>'+(teacher?'<label><input type="checkbox" data-publish-material="'+escapeHTML(m.id)+'" '+(m.published?'checked':'')+'> 公開</label>':'<button class="primary-button" data-start="'+escapeHTML(m.id)+'" '+(publishedQuestions(m.id).length||needsCatalog(m)?'':'disabled')+'>'+ (needsCatalog(m)?'教材の単元を読み込む':'演習を始める')+'</button>')+'</div>').join("");
-      return '<details class="panel" data-material-chapter="'+escapeHTML(key)+'"'+(openChapters.has(key)?' open':'')+' style="margin:10px 0">'+summary(ch,qs,chapterLabel)+inventoryButton+materialRows+(!ms.length?'<p style="padding:12px">教材未登録</p>':'')+secNames.map(sec=>{
-        const sq=qs.filter(q=>(q.section||"未分類")===sec);
-        const units=[...new Set([...(subject==="数学A"&&ch==="場合の数と確率"?sections[sec]||[]:[]),...sq.map(q=>q.subunit||"未分類")])].sort((a,b)=>lessonRank(a)-lessonRank(b));
-        return '<details style="margin-left:16px">'+summary(sec,sq,detailLabel(sq))+units.map(u=>{
-          const uq=sq.filter(q=>(q.subunit||"未分類")===u);
-          const numbers=[...new Set(uq.map(q=>q.problemNumber||q.id))];
-          return '<details style="margin-left:16px">'+summary(u,uq,detailLabel(uq))+numbers.map(n=>'<div style="padding:8px 16px">問題 '+escapeHTML(n)+' · '+escapeHTML(detailLabel(uq.filter(q=>(q.problemNumber||q.id)===n)))+'</div>').join("")+'</details>';
-        }).join("")+'</details>';
-      }).join("")+'</details>';
+      return '<details class="panel" data-material-chapter="'+escapeHTML(key)+'"'+(openChapters.has(key)?' open':'')+' style="margin:10px 0">'+summary(ch,qs,chapterLabel)+inventoryButton+materialRows+(!ms.length?'<p style="padding:12px">教材未登録</p>':'')+branch(textbook.tree(qs,{from:1}),detailLabel)+'</details>';
     }).join("");
   }
   const oldTeacher=renderTeacher, oldStudent=renderStudent;
@@ -1201,47 +1195,61 @@
   }
   const opts=values=>values.map(v=>'<option value="'+escapeHTML(v)+'">'+escapeHTML(v)+'</option>').join("");
   function setupRange(root,teacher){
-    root.innerHTML='<h3>'+(teacher?'単元の一括公開管理':rangeMode==='challenge10'?'10分チャレンジの設定':'フリー演習の設定')+'</h3><label>科目 <select data-f="subject">'+opts(Object.keys(curriculum))+'</select></label> <label>章 <select data-f="chapter"></select></label> <label>教材レベル <select data-f="level"><option value="beginner">初級編</option><option value="standard" selected>標準編</option><option value="advanced">上級編</option></select></label><div data-f="units" class="lesson-unit-options"></div><button type="button" data-f="all" class="secondary-button">全選択／解除</button> '+(teacher?'<button type="button" data-f="publish" class="primary-button">選択範囲を公開</button> <button type="button" data-f="unpublish" class="secondary-button">非公開にする</button>':'<div style="display:flex;flex-wrap:wrap;gap:12px;margin:12px 0"><label>出題数 <select data-f="count">'+opts(["5","10","20","30","50","100","全問"])+'</select></label></div><button type="button" data-f="start" class="primary-button">演習開始</button>')+' <span data-f="status" aria-live="polite"></span>';
+    root.innerHTML='<h3>'+(teacher?'単元の一括公開管理':rangeMode==='challenge10'?'10分チャレンジの設定':'フリー演習の設定')+'</h3><div class="cur-filters"><label>科目 <select data-f="subject">'+opts(Object.keys(curriculum))+'</select></label> <label>章 <select data-f="chapter"></select></label> <label>教材レベル <select data-f="level"><option value="beginner">初級編</option><option value="standard" selected>標準編</option><option value="advanced">上級編</option></select></label></div><div class="cur-tools" data-f="tools"><button type="button" data-f="all" class="secondary-button compact">全選択／解除</button></div><div data-f="units" class="cur-tree"></div><div class="cur-actions">'+(teacher?'<button type="button" data-f="publish" class="primary-button">選択範囲を公開</button> <button type="button" data-f="unpublish" class="secondary-button">非公開にする</button>':'<label>出題数 <select data-f="count">'+opts(["5","10","20","30","50","100","全問"])+'</select></label> <button type="button" data-f="start" class="primary-button">演習開始</button>')+' <span data-f="status" aria-live="polite"></span></div>';
     const f=k=>root.querySelector('[data-f="'+k+'"]');
-    const mats=()=>data.materials.filter(m=>(teacher||m.published)&&normalizeSubject(m.subject||m.unit)===f("subject").value&&chapterOf(m)===f("chapter").value&&materialLevel(m)===f("level").value);
+    // Students may choose across the chapters of a subject. Bulk publication stays one chapter at a time.
+    const ALL="*", practice=q=>["類題","variant","演習"].includes(q.kind);
+    let tree=null;
+    const mats=()=>data.materials.filter(m=>(teacher||m.published)&&normalizeSubject(m.subject||m.unit)===f("subject").value&&(f("chapter").value===ALL||chapterOf(m)===f("chapter").value)&&materialLevel(m)===f("level").value);
     // The chosen materials are resolved once, not once per question (30,000 questions froze the screen for seconds).
     const base=()=>{const ids=new Set(mats().map(m=>m.id));return data.questions.filter(q=>ids.has(q.materialId)&&(teacher||q.published));};
-    const key=q=>JSON.stringify([q.section||"未分類",q.subunit||"未分類"]);
-    function selected(){const keys=new Set([...f("units").querySelectorAll("input:checked")].map(x=>x.value));return base().filter(q=>keys.has(key(q)));}
-    function candidates(){const qs=selected();return teacher?qs:qs.filter(q=>["類題","variant","演習"].includes(q.kind));}
+    function candidates(){return tree?tree.rows():[];}
     function status(){
       const needs = !teacher && missingCatalog(mats()).length;
       f("status").textContent=needs ? "科目・章を選んで単元目録を取得してください" : "対象 "+candidates().length+"問";
       if (!teacher) { const label = needs ? "単元目録を取得" : "演習開始"; if (f("start").textContent !== label) f("start").dataset.relabelled = String(Date.now()); f("start").textContent = label; }
     }
-    function units(){const keys=[...new Set(base().map(key))].sort((a,b)=>lessonRank(JSON.parse(a)[1])-lessonRank(JSON.parse(b)[1]));f("units").innerHTML=keys.map(k=>{const [sec,u]=JSON.parse(k);return '<label><input type="checkbox" checked value="'+escapeHTML(k)+'"><span><strong>'+escapeHTML(u)+'</strong><small>'+escapeHTML(sec)+'</small></span></label>';}).join("")||"登録済みの対象問題がありません";status();}
-    function chapters(){f("chapter").innerHTML=opts([...new Set([...curriculum[f("subject").value],...data.materials.filter(m=>normalizeSubject(m.subject||m.unit)===f("subject").value).map(chapterOf)])]);units();}
+    // keep: carry the choice over (another level, or a redraw). Otherwise one chapter starts selected and a whole subject starts empty.
+    function units(keep=false){
+      const all=f("chapter").value===ALL, chapters=new Map(mats().map(m=>[m.id,chapterOf(m)]));
+      if(!keep){mem.open=new Set();mem.chosen=null;}
+      const rows=base().filter(q=>teacher||practice(q)), checked=rangePicker.recall(mem.chosen,!all);
+      tree=rows.length?rangePicker.mount(f("units"),textbook.tree(rows,all?{chapterOf:q=>chapters.get(q.materialId)}:{from:1}),
+        {checked,tools:f("tools"),open:mem.open||(mem.open=new Set()),onChange:()=>{status();remember();}}):null;
+      if(!tree){rangePicker.clear(f("tools"));f("units").textContent=missingCatalog(mats()).length?"":"登録済みの対象問題がありません";}
+      status();
+    }
+    function chapters(){const subject=f("subject").value,names=textbook.sortChapters(subject,[...curriculum[subject],...data.materials.filter(m=>normalizeSubject(m.subject||m.unit)===subject).map(chapterOf)]);
+      f("chapter").innerHTML=(teacher?"":'<option value="'+ALL+'">すべての章</option>')+opts(names);f("chapter").value=names[0];}
     // Keep the subject, chapter and unit selection across re-renders (e.g. the reload after a bulk publish).
     const mem=(setupRange.memory||(setupRange.memory={}))[teacher?"teacher":"student"]||(setupRange.memory[teacher?"teacher":"student"]={});
     const has=(sel,v)=>[...sel.options].some(o=>o.value===v);
-    function remember(){mem.subject=f("subject").value;mem.chapter=f("chapter").value;mem.level=f("level").value;mem.off=[...f("units").querySelectorAll("input:not(:checked)")].map(x=>x.value);}
+    function remember(){mem.subject=f("subject").value;mem.chapter=f("chapter").value;mem.level=f("level").value;if(tree)mem.chosen=tree.state();}
     if(mem.level&&has(f("level"),mem.level))f("level").value=mem.level;
     const preferred = data.materials.some(m=>m.published && normalizeSubject(m.subject||m.unit)==="数学Ⅱ" && chapterOf(m)==="式と証明") ? "数学Ⅱ" : "数学A";
     f("subject").value=mem.subject&&has(f("subject"),mem.subject)?mem.subject:teacher?"数学A":preferred;chapters();
-    if(mem.chapter&&has(f("chapter"),mem.chapter)&&f("chapter").value!==mem.chapter){f("chapter").value=mem.chapter;units();}
-    if(mem.off&&mem.subject===f("subject").value&&mem.chapter===f("chapter").value){const off=new Set(mem.off);f("units").querySelectorAll("input").forEach(b=>{if(off.has(b.value))b.checked=false;});status();}
+    const same=mem.subject===f("subject").value&&has(f("chapter"),mem.chapter);
+    if(same)f("chapter").value=mem.chapter;
+    units(same);
     remember();
-    root.onchange=e=>{if(e.target===f("subject"))chapters();else if(e.target===f("chapter")||e.target===f("level"))units();else status();remember();};
-    root.oninput=status;
-    // Background catalog load finished while the panel is open: fill an empty unit list, keep any existing choice.
+    root.onchange=e=>{
+      if(e.target===f("subject")){chapters();units();}else if(e.target===f("chapter"))units();else if(e.target===f("level"))units(true);else return;
+      remember();
+    };
+    // Background catalog load finished while the panel is open: list what arrived, keep any existing choice.
     if (root.refreshCatalogRange) root.removeEventListener("catalog-ready",root.refreshCatalogRange);
-    root.refreshCatalogRange = ()=>{if(!f("units").querySelector("input"))units();else status();};
+    root.refreshCatalogRange = ()=>{units(true);remember();};
     root.addEventListener("catalog-ready",root.refreshCatalogRange);
-    f("all").onclick=()=>{const boxes=[...f("units").querySelectorAll("input")],check=!boxes.every(b=>b.checked);boxes.forEach(b=>b.checked=check);status();remember();};
+    f("all").onclick=()=>tree?.toggleAll();
     if(teacher){
-      async function publish(value){if(!["teacher","admin"].includes(cloudRole)||!cloudReady)return;const qs=selected();if(!qs.length||!confirm(qs.length+"問を"+(value?"公開":"非公開")+"にしますか？"))return;let done=0;f("publish").disabled=f("unpublish").disabled=true;try{const db=cloud();for(let i=0;i<qs.length;i+=100){const batch=db.batch();for(const q of qs.slice(i,i+100))batch.update(db.collection("mathPracticeQuestions").doc(q.id),{published:value});await batch.commit();done+=qs.slice(i,i+100).length;f("status").textContent=done+"/"+qs.length;}for(const m of mats()){const ids=new Set(qs.map(q=>q.id));const any=data.questions.some(q=>q.materialId===m.id&&(ids.has(q.id)?value:q.published));await writeCloud("mathPracticeMaterials",m.id,{published:any});}alert("更新完了 "+done+"問");}catch(e){alert("中断: "+done+"問更新済み / "+e.message);}finally{await loadStaffQuestions();}}
+      async function publish(value){if(!["teacher","admin"].includes(cloudRole)||!cloudReady)return;const qs=candidates();if(!qs.length||!confirm(qs.length+"問を"+(value?"公開":"非公開")+"にしますか？"))return;let done=0;f("publish").disabled=f("unpublish").disabled=true;try{const db=cloud();for(let i=0;i<qs.length;i+=100){const batch=db.batch();for(const q of qs.slice(i,i+100))batch.update(db.collection("mathPracticeQuestions").doc(q.id),{published:value});await batch.commit();done+=qs.slice(i,i+100).length;f("status").textContent=done+"/"+qs.length;}for(const m of mats()){const ids=new Set(qs.map(q=>q.id));const any=data.questions.some(q=>q.materialId===m.id&&(ids.has(q.id)?value:q.published));await writeCloud("mathPracticeMaterials",m.id,{published:any});}alert("更新完了 "+done+"問");}catch(e){alert("中断: "+done+"問更新済み / "+e.message);}finally{await loadStaffQuestions();}}
       f("publish").onclick=()=>publish(true);f("unpublish").onclick=()=>publish(false);
     }else f("start").onclick=async()=>{if(!cloudReady||cloudRole!=="student")return;
       // A tap that lands just as 「単元目録を取得」 turns into 「演習開始」 must not start practice with every unit selected.
       if (Date.now() - Number(f("start").dataset.relabelled || 0) < 600) return;
       const missing = missingCatalog(mats());
       if (missing.length) {
-        if (await prepareCatalog(f("start"),missing) && root.contains(f("start"))) units();
+        if (await prepareCatalog(f("start"),missing) && root.contains(f("start"))) {units(true);remember();}
         return;
       }
       let qs=candidates();if(!qs.length)return alert("対象問題がありません");for(let i=qs.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[qs[i],qs[j]]=[qs[j],qs[i]];}if(f("count").value!=="全問")qs=qs.slice(0,Number(f("count").value));const mode=rangeMode;
@@ -1308,7 +1316,7 @@
     // Staff do not hold question data; the units come from the delivered catalog (IDs, unit names and the
     // publication flag only, no question bodies). Only questions delivered as published can be chosen.
     let syncing=0;
-    async function sync(){const current=++syncing,m=data.materials.find(m=>m.id===f("material").value),cfg=m?.dailyChallenge||{};f("count").value=cfg.count||5;f("enabled").checked=!!cfg.enabled;f("save").disabled=true;if(!m){f("units").textContent="";return;}f("units").textContent="単元を読み込み中…";let rows=data.questions.filter(q=>q.materialId===m.id);if(!rows.length&&bank){try{rows=await bank.load(normalizeSubject(m.subject||m.unit),m.id);}catch(error){rows=[];if(error.code!=="missing-catalog-scope"&&current===syncing){f("units").textContent="単元を読み込めませんでした。通信状態を確認して教材を選び直してください。";return;}}}if(current!==syncing)return;const count=new Map();for(const q of rows.filter(q=>q.published)){const u=reviewedUnit(q,q.subunit)||"未分類";count.set(u,(count.get(u)||0)+1);}const saved=(cfg.units||[]).filter(u=>!count.has(u));if(!count.size){f("units").textContent="この教材には配信済みの公開問題がまだありません（公開問題のみ出題されます）。";f("save").disabled=false;return;}f("units").innerHTML=[...count].sort((a,b)=>lessonRank(a[0])-lessonRank(b[0])).map(([u,n])=>'<label><input type="checkbox" value="'+escapeHTML(u)+'" '+(!cfg.units||cfg.units.includes(u)?"checked":"")+'> '+escapeHTML(u)+'（'+n+'問）</label>').join("")+(saved.length?'<small>配信されていない単元（'+escapeHTML(saved.join("、"))+'）は保存時に外れます。</small>':"");f("save").disabled=false;}
+    async function sync(){const current=++syncing,m=data.materials.find(m=>m.id===f("material").value),cfg=m?.dailyChallenge||{};f("count").value=cfg.count||5;f("enabled").checked=!!cfg.enabled;f("save").disabled=true;if(!m){f("units").textContent="";return;}f("units").textContent="単元を読み込み中…";let rows=data.questions.filter(q=>q.materialId===m.id);if(!rows.length&&bank){try{rows=await bank.load(normalizeSubject(m.subject||m.unit),m.id);}catch(error){rows=[];if(error.code!=="missing-catalog-scope"&&current===syncing){f("units").textContent="単元を読み込めませんでした。通信状態を確認して教材を選び直してください。";return;}}}if(current!==syncing)return;const units=textbook.labels(rows.filter(q=>q.published),q=>reviewedUnit(q,q.subunit)||"未分類"),count=new Set(units.map(x=>x.key));const saved=(cfg.units||[]).filter(u=>!count.has(u));if(!count.size){f("units").textContent="この教材には配信済みの公開問題がまだありません（公開問題のみ出題されます）。";f("save").disabled=false;return;}f("units").innerHTML=unitList(units,({key:u,count:n})=>'<label><input type="checkbox" value="'+escapeHTML(u)+'" '+(!cfg.units||cfg.units.includes(u)?"checked":"")+'> '+escapeHTML(u)+'（'+n+'問）</label>')+(saved.length?'<small>配信されていない単元（'+escapeHTML(saved.join("、"))+'）は保存時に外れます。</small>':"");f("save").disabled=false;}
     f("material").onchange=sync;sync();
     f("save").onclick=async()=>{if(!["teacher","admin"].includes(cloudRole)||!cloudReady)return;const m=data.materials.find(m=>m.id===f("material").value),units=[...f("units").querySelectorAll("input:checked")].map(x=>x.value),count=Number(f("count").value),enabled=f("enabled").checked;if(!m||!Number.isInteger(count)||count<1||count>30||(enabled&&!units.length))return alert("範囲と問題数を確認してください");const cfg={units,count,enabled};try{await writeCloud("mathPracticeMaterials",m.id,{dailyChallenge:cfg});m.dailyChallenge=cfg;alert("保存しました");}catch(e){alert(e.message);}};
   }
@@ -1337,7 +1345,7 @@
   function testSettings(){
     testPanel.innerHTML='<h3>単元確認テスト設定</h3><label>教材 <select data-t="material">'+data.materials.map(m=>'<option value="'+escapeHTML(m.id)+'">'+escapeHTML(materialLabel(m))+'</option>').join("")+'</select></label><div data-t="units" style="display:flex;flex-wrap:wrap;gap:12px;margin:12px 0"></div><label>問題数 <input data-t="count" type="number" min="1" max="100" value="10"></label> <label><input data-t="enabled" type="checkbox"> 配信する</label> <button data-t="save" class="primary-button">設定を保存</button>';
     const f=k=>testPanel.querySelector('[data-t="'+k+'"]');
-    function sync(){const m=data.materials.find(m=>m.id===f("material").value),cfg=m?.unitTest||{};const units=[...new Set(data.questions.filter(q=>q.materialId===m?.id&&q.published).map(q=>q.subunit||"未分類"))];f("units").innerHTML=units.map(u=>'<label><input type="checkbox" value="'+escapeHTML(u)+'" '+(!cfg.units||cfg.units.includes(u)?"checked":"")+'> '+escapeHTML(u)+'</label>').join("");f("count").value=cfg.count||10;f("enabled").checked=!!cfg.enabled;f("save").disabled=!m;}
+    function sync(){const m=data.materials.find(m=>m.id===f("material").value),cfg=m?.unitTest||{};const units=textbook.labels(data.questions.filter(q=>q.materialId===m?.id&&q.published));f("units").innerHTML=unitList(units,({key:u})=>'<label><input type="checkbox" value="'+escapeHTML(u)+'" '+(!cfg.units||cfg.units.includes(u)?"checked":"")+'> '+escapeHTML(u)+'</label>');f("count").value=cfg.count||10;f("enabled").checked=!!cfg.enabled;f("save").disabled=!m;}
     f("material").onchange=sync;sync();
     f("save").onclick=async()=>{if(!["teacher","admin"].includes(cloudRole)||!cloudReady)return;const m=data.materials.find(m=>m.id===f("material").value),units=[...f("units").querySelectorAll("input:checked")].map(x=>x.value),count=Number(f("count").value),enabled=f("enabled").checked;if(!m||!Number.isInteger(count)||count<1||count>100||(enabled&&!units.length))return alert("範囲と問題数を確認してください");const cfg={units,count,enabled};try{await writeCloud("mathPracticeMaterials",m.id,{unitTest:cfg});m.unitTest=cfg;alert("保存しました");}catch(e){alert(e.message);}};
   }
@@ -2142,25 +2150,27 @@
     const find=name=>body.querySelector("[data-"+name+"]");
     const status=body.querySelector("[role=status]"), ranges=new Set();
     const options=(select,items)=>select.replaceChildren(...items.map(([value,label])=>new Option(label,value)));
-    const keys=[...new Set(pool.map(weekly.scope))].map(value=>({value,parts:JSON.parse(value)}));
+    // The saved range keeps its registered names; only the order and the 節 headings come from the curriculum.
+    const keys=textbook.labels(pool,weekly.scope).map(x=>({value:x.key,parts:JSON.parse(x.key),section:x.section}));
+    const levelOf=new Map(data.materials.map(m=>[m.id,levelLabels[materialLevel(m)]]));
     const subject=find("subject"), chapter=find("chapter");
     const updateUnits=()=>{
       const box=find("units");box.replaceChildren();
-      const rows=keys.filter(k=>k.parts[0]===subject.value&&k.parts[2]===chapter.value).sort((a,b)=>lessonRank(a.parts[4])-lessonRank(b.parts[4]));
-      for(const section of [...new Set(rows.map(k=>k.parts[3]))]){
-        const group=rows.filter(k=>k.parts[3]===section), heading=document.createElement("div");
+      const rows=keys.filter(k=>k.parts[0]===subject.value&&k.parts[2]===chapter.value), levels=new Set(rows.map(k=>levelOf.get(k.parts[1]))).size>1;
+      for(const section of [...new Set(rows.map(k=>k.section))]){
+        const group=rows.filter(k=>k.section===section), heading=document.createElement("div");
         heading.className="weekly-unit-heading";const title=document.createElement("strong");title.textContent=section||"単元";
         const all=document.createElement("button");all.type="button";all.className="weekly-select-all";all.textContent=group.every(k=>ranges.has(k.value))?"選択解除":"すべて選択";
         all.onclick=()=>{const clear=group.every(k=>ranges.has(k.value));for(const k of group){if(clear)ranges.delete(k.value);else ranges.add(k.value);}updateUnits();showRanges();};
         heading.append(title,all);box.append(heading);
-        for(const k of group){const label=document.createElement("label"),cb=document.createElement("input");label.className="weekly-option";cb.type="checkbox";cb.value=k.value;cb.checked=ranges.has(k.value);cb.onchange=()=>{if(cb.checked)ranges.add(k.value);else ranges.delete(k.value);all.textContent=group.every(k=>ranges.has(k.value))?"選択解除":"すべて選択";showRanges();};label.append(cb,k.parts[4]||section);box.append(label);}
+        for(const k of group){const label=document.createElement("label"),cb=document.createElement("input");label.className="weekly-option";cb.type="checkbox";cb.value=k.value;cb.checked=ranges.has(k.value);cb.onchange=()=>{if(cb.checked)ranges.add(k.value);else ranges.delete(k.value);all.textContent=group.every(k=>ranges.has(k.value))?"選択解除":"すべて選択";showRanges();};label.append(cb,(k.parts[4]||section)+(levels&&levelOf.get(k.parts[1])?"（"+levelOf.get(k.parts[1])+"）":""));box.append(label);}
       }
     };
     const updateChapters=()=>{
-      options(chapter,[...new Set(keys.filter(k=>k.parts[0]===subject.value).map(k=>k.parts[2]))].map(v=>[v,v]));
+      options(chapter,textbook.sortChapters(subject.value,keys.filter(k=>k.parts[0]===subject.value).map(k=>k.parts[2])).map(v=>[v,v]));
       updateUnits();
     };
-    options(subject,[...new Set(keys.map(k=>k.parts[0]))].map(v=>[v,v]));
+    options(subject,[...textbook.subjects,...keys.map(k=>k.parts[0])].filter((v,i,a)=>a.indexOf(v)===i&&keys.some(k=>k.parts[0]===v)).map(v=>[v,v]));
     if([...subject.options].some(o=>o.value==="数学Ⅱ")) subject.value="数学Ⅱ";
     const preferredClass=window.MathPracticeStaff?.classId?.();
     const destinations=find("destinations");

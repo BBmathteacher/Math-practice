@@ -1,0 +1,39 @@
+/* 教材選択（curriculum-picker.js）と単元一覧の見出し */
+.cur-filters { display: flex; flex-wrap: wrap; gap: .5rem 1rem; margin-block: .75rem; }
+.cur-tree { margin-block: 0 .75rem; }
+.cur-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: .5rem; }
+.cur-hint { color: #52657c; font-size: .8125rem; margin-inline-start: auto; }
+.cur-list { list-style: none; margin: 0; padding: 0; }
+.cur-list[hidden] { display: none; }
+.cur-top { border: 1px solid #dbe5f2; border-radius: .6rem; overflow: hidden; background: #fff; }
+.cur-top > .cur-item + .cur-item { border-top: 1px solid #dbe5f2; }
+.cur-item .cur-item { border-top: 1px solid #edf2f8; }
+.cur-item > .cur-list { padding-inline-start: 1.25rem; }
+.cur-row { display: flex; align-items: stretch; }
+/* The arrow and the check box have separate touch areas of at least 44px. */
+#student-free-settings .cur-toggle, .admin-setting-body .cur-toggle, .cur-toggle {
+  flex: 0 0 44px; min-height: 44px; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; color: #2358ac; font: inherit; cursor: pointer; }
+.cur-toggle::before { content: ""; display: block; width: .5em; height: .5em; margin: auto; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(-45deg); }
+.cur-toggle[aria-expanded="true"]::before { transform: rotate(45deg); }
+.cur-leaf > .cur-row { padding-inline-start: 44px; }
+.cur-row .cur-pick, #student-free-settings .cur-row .cur-pick, .admin-setting-body .cur-row .cur-pick {
+  display: flex; flex: 1; align-items: center; gap: .6rem; min-width: 0; min-height: 44px; margin: 0; padding: .35rem .75rem .35rem .25rem; cursor: pointer; font-size: .9375rem; }
+.cur-pick input { flex: none; width: 1.25rem; height: 1.25rem; margin: 0; accent-color: #2358ac; }
+.cur-name { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.4; color: #142e50; }
+.cur-name small { display: block; color: #52657c; font-size: .8125rem; }
+.cur-count { flex: none; color: #52657c; font-size: .8125rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cur-item:not([data-state="none"]) > .cur-row .cur-count { color: #2358ac; font-weight: 700; }
+.cur-item[data-level="chapter"] > .cur-row { background: #eaf1fb; }
+.cur-item[data-level="chapter"] > .cur-row .cur-name { font-weight: 800; }
+.cur-item[data-level="section"] > .cur-row { background: #f5f8fc; }
+.cur-item[data-level="section"] > .cur-row .cur-name { font-weight: 700; }
+@media (hover: hover) { .cur-row:hover { background: #e6effb !important; } }
+.cur-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem .75rem; padding-block: .6rem; }
+.cur-actions label { margin: 0; }
+.cur-actions [data-f="status"] { font-weight: 700; color: #16305a; }
+.cur-heading { flex-basis: 100%; margin-top: .25rem; color: #52657c; font-size: .8125rem; font-weight: 700; }
+@media (max-width: 600px) {
+  .cur-item > .cur-list { padding-inline-start: .75rem; }
+  /* The number of chosen questions and the start button stay in view while a long list is scrolled. */
+  .cur-actions { position: sticky; bottom: 0; z-index: 2; margin-inline: -18px; padding: .6rem 18px calc(.6rem + env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid #dbe5f2; box-shadow: 0 -4px 12px rgba(20, 44, 80, .08); }
+}

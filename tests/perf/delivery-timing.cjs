@@ -103,11 +103,12 @@ async function measure(browser, profile, mode, context) {
   await page.waitForTimeout(700);
   // Select the first unit only (set state directly; long unit lists may be partly scrolled out of view).
   await page.evaluate(() => {
-    const boxes = [...document.querySelectorAll('#student-free-settings [data-f="units"] input')];
-    boxes.forEach((box, i) => { box.checked = i === 0; });
-    boxes[0].dispatchEvent(new Event("change", {bubbles: true}));
+    const panel = document.querySelector("#student-free-settings");
+    panel.querySelector('[data-cur="open"]').click();
+    panel.querySelector('[data-f="all"]').click();
+    panel.querySelector('[data-f="units"] li[data-level="unit"] input').click();
   });
-  const checkedBeforeStart = await page.evaluate(() => document.querySelectorAll('#student-free-settings [data-f="units"] input:checked').length);
+  const checkedBeforeStart = await page.evaluate(() => document.querySelectorAll('#student-free-settings [data-f="units"] li[data-level="unit"] > .cur-row input:checked').length);
   await panel.locator('[data-f="start"]').click();
   await page.waitForSelector("#practice-view:not(.hidden) .choice-button", {timeout: 120000});
   const firstQuestion = Date.now() - t1 - 700; // excludes the fixed 700 ms pause above

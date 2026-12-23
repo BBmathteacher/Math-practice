@@ -260,7 +260,10 @@ async function startFree(page) {
     return start?.textContent === "演習開始" && Date.now()-Number(start.dataset.relabelled || 0)>=600;
   });
   // One unit only, so the number of unit files fetched can be checked exactly.
-  for (let i = 0, n = await boxes.count(); i < n; i++) await boxes.nth(i).setChecked(i === 0);
+  await panel.locator('[data-cur="open"]').click();
+  await panel.locator('[data-f="all"]').click();
+  await panel.getByText("対象 0問", {exact:true}).waitFor();
+  await panel.locator('[data-f="units"] li[data-level="unit"] input').first().check();
   await panel.locator('[data-f="start"]').click();
   await page.waitForSelector("#practice-view:not(.hidden) .choice-button");
 }

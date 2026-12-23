@@ -115,6 +115,23 @@ async function run(name){
     for(const [s,c,l,n] of list){set("subject",s);set("chapter",c);set("level",l);if(f("status").textContent!=="対象 "+n+"問")bad.push([s,c,l,f("status").textContent]);}
     return bad;},cells);
   assert.deepEqual(wrong,[]);
+  // 章 → 節 → 小単元 over a whole subject: starts empty, a branch is chosen at once, a part shows as partly chosen, the
+  // choice follows to another level, and the page never scrolls sideways.
+  const pick=await page.evaluate(()=>{
+    const f=k=>document.querySelector('#student-free-settings [data-f="'+k+'"]'),set=(k,v)=>{f(k).value=v;f(k).dispatchEvent(new Event("change",{bubbles:true}));};
+    const row=(level,i)=>f("units").querySelectorAll('li[data-level="'+level+'"] > .cur-row')[i],box=(l,i)=>row(l,i).querySelector("input"),out=[];
+    set("subject","数学A");set("chapter","*");set("level","standard");
+    out.push(f("status").textContent,[...f("units").querySelectorAll('li[data-level="chapter"] > .cur-row .cur-name')].map(x=>x.textContent).join());
+    box("chapter",1).click();out.push(f("status").textContent);
+    f("tools").querySelector('[data-cur="open"]').click();
+    const unit=[...f("units").querySelectorAll('li[data-level="chapter"]')][1].querySelector('li[data-level="unit"] input');unit.click();
+    out.push(f("status").textContent,box("chapter",1).indeterminate,row("chapter",1).querySelector(".cur-count").textContent);
+    set("level","advanced");out.push(f("status").textContent,box("chapter",1).indeterminate);
+    out.push(document.documentElement.scrollWidth<=innerWidth+1,Math.min(...[...f("units").querySelectorAll("label,button.cur-toggle")].filter(x=>x.offsetHeight).map(x=>x.offsetHeight))>=44);
+    f("all").click();const all=f("status").textContent;f("all").click();out.push(all,f("status").textContent);
+    set("chapter","確率");set("level","standard");return out;});
+  const part=(UNITS-1)*60,nf=n=>n.toLocaleString("ja-JP");
+  assert.deepEqual(pick,["対象 0問","場合の数,確率,図形の性質","対象 "+UNITS*60+"問","対象 "+part+"問",true,nf(part)+" / "+nf(UNITS*60)+"問","対象 "+part+"問",true,true,true,"対象 "+UNITS*180+"問","対象 0問"]);
   const inPractice=()=>page.waitForFunction(()=>!document.querySelector("#practice-view").classList.contains("hidden"),null,{timeout:20000});
   let asked=0;
   async function answer(n){
