@@ -26,7 +26,7 @@ function student(uid, classId, questions, {start, days, perDay = 6, seed = 1, od
       if (r() < odd) { const {id, answeredAt, ...one} = answers[0], kind = Math.floor(r() * 5); // forms the columns do not cover
         if (kind === 0) rec.data = {uid, classId, date: rec.data.date, ...one, createdAt: rec.data.createdAt};
         if (kind === 1) rec.data.note = {深い: [1.5, null, true, time(5, 7)]};
-        if (kind === 2) rec.id = "legacy_" + d + "_" + k;
+        if (kind === 2) rec.id = "legacy_" + uid + "_" + d + "_" + k;
         if (kind === 3) delete rec.data.studentEmail;
         if (kind === 4) rec.data.answers[2].problemNumber = 12; }
       out.push(rec);
