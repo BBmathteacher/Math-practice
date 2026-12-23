@@ -1,5 +1,8 @@
 # HANDOVER — Math Practice
 
+## 2026-12-24 月次集約の先行運用の準備
+- 通し稽古（`tests/load/months-rehearsal.cjs`）に合格。結果は `docs/learning-months.md`。本番での有効化は管理者が別に行う。進め方と止める条件は dev-core `docs/monthly-aggregation-operation.md`。
+
 ## 2026-12-24 長く使った時に一覧から欠ける不具合（P0-07 と同じPR）
 - 教材は200件、5min Review の自作教材は100件、生徒の Review の記録は30件を超えると、知らせなしに一部が見えなくなっていた。すべて続けて読むように修正。
 - 生徒の記録は並び順なしで30件だけ読んでいたため、**最新の記録が欠けることもあった**。今は新しい順に30件ずつ表示する。索引と Rules の変更は不要。
