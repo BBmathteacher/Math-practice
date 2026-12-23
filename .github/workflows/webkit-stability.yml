@@ -1,0 +1,31 @@
+# 300 runs of the large catalog in WebKit (docs/webkit-stability.md). Synthetic questions only. Before a large release.
+name: WebKit stability
+on:
+  workflow_dispatch:
+permissions: {contents: read}
+concurrency: {group: "webkit-stability-${{ github.sha }}"}
+jobs:
+  repeat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        units: [16, 31]
+        part: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/tools" --no-audit --no-fund playwright@1.63.0
+          "$RUNNER_TEMP/tools/node_modules/.bin/playwright" install --with-deps webkit
+          mkdir -p "$RUNNER_TEMP/out"; nproc; free -m
+      - env:
+          NODE_PATH: ${{ runner.temp }}/tools/node_modules
+          BROWSERS: webkit
+          UNITS: ${{ matrix.units }}
+          OUT: ${{ runner.temp }}/out
+        run: node tests/load/webkit-repeat.cjs 50
+      - if: always()
+        run: sudo dmesg | grep -iE "oom|killed|segfault|webkit" | tail -20; grep -hiE "crash|CRITICAL|GPU|EGL|fatal|assert" "$RUNNER_TEMP"/out/*.log 2>/dev/null | sort | uniq -c | sort -rn | cut -c1-300 | head -5
