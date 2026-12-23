@@ -75,6 +75,9 @@ async function run(name){
     ignoreHTTPSErrors:true,viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:name!=="firefox",hasTouch:true});
   await context.route(/gstatic\.com\/firebasejs/,r=>r.fulfill({contentType:"text/javascript",body:r.request().url().includes("app-compat")?sdk:""}));
   await context.route(/fonts\.(googleapis|gstatic)\.com/,r=>r.fulfill({contentType:"text/css",body:""}));
+  if(process.env.CSS_OFF)await context.addInitScript(css=>addEventListener("DOMContentLoaded",()=>{const e=document.createElement("style");e.textContent=css;document.head.append(e);}),{motion:"*,*::before,*::after{transition:none!important;animation:none!important}",
+    filter:"*,*::before,*::after,::backdrop{filter:none!important;backdrop-filter:none!important}",transform:"button,button:hover,button:active{transform:none!important}",
+    all:"*,*::before,*::after,::backdrop{transition:none!important;animation:none!important;filter:none!important;backdrop-filter:none!important}button,button:hover,button:active{transform:none!important}"}[process.env.CSS_OFF]);
   const page=await context.newPage(),errors=[],shot=async n=>{if(process.env.E2E_OUT){fs.mkdirSync(process.env.E2E_OUT,{recursive:true});await page.screenshot({path:path.join(process.env.E2E_OUT,name+"-"+n+".png"),fullPage:true});}};
   page.on("pageerror",e=>errors.push(e.message));
   page.on("dialog",d=>d.accept());
