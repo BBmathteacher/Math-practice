@@ -1,8 +1,7 @@
-# Diagnosis of the WebKit failures of 2026-12-23. Synthetic questions only. Runs on its own branch.
+# 300 runs of the large catalog in WebKit (docs/webkit-stability.md). Synthetic questions only. Before a large release.
 name: WebKit stability
 on:
-  push:
-    branches: [claude/webkit-stability]
+  workflow_dispatch:
 permissions: {contents: read}
 concurrency: {group: "webkit-stability-${{ github.sha }}"}
 jobs:

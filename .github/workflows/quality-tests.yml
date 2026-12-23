@@ -81,7 +81,10 @@ jobs:
           NODE_PATH: ${{ runner.temp }}/tools/node_modules
           BROWSERS: chromium,webkit
           E2E_OUT: ${{ runner.temp }}/e2e/large-catalog
-        run: node tests/large-catalog-browser.cjs
+        run: |
+          node tests/large-catalog-browser.cjs
+          # 5 more in WebKit at 51,840 questions: one failure fails the job.
+          BROWSERS=webkit UNITS=16 node tests/load/webkit-repeat.cjs 5
       - name: Administrator, legacy clean-up and question release scripts (emulator)
         env:
           NODE_PATH: ${{ runner.temp }}/tools/node_modules

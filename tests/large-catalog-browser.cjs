@@ -90,7 +90,7 @@ async function run(name){
       addEventListener("unhandledrejection",e=>say("UNHANDLED "+e.reason));addEventListener("error",e=>say("ERROR "+e.message));addEventListener("pagehide",()=>say("pagehide"));});
     page.on("console",m=>{if(m.text().startsWith("DOC ")){step(m.text());if(/UNHANDLED|ERROR/.test(m.text()))errors.push(m.text());}});
   }
-  page.on("pageerror",e=>{if(name==="webkit"&&e.message==="Cache API operation failed: Context is stopped"){left++;return;}errors.push(e.message);console.log("STEP PAGE ERROR "+(e.name+": "+e.message+" "+(e.stack||"")).replace(/\s+/g," ").slice(0,500));});
+  page.on("pageerror",e=>{if(name==="webkit"&&(e.name+": "+e.message).includes("Cache API operation failed: Context is stopped")){left++;return;}errors.push(e.message);console.log("STEP PAGE ERROR "+(e.name+": "+e.message+" "+(e.stack||"")).replace(/\s+/g," ").slice(0,500));});
   page.on("dialog",d=>d.accept());
   const signIn=async()=>{
     step("sign in");
