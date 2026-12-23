@@ -1,798 +1,127 @@
 {
-  "schemaVersion": 1,
-  "app": "Math Practice",
-  "repository": "BBmathteacher/Math-practice",
-  "version": "2.2.0-rc（通信安定化・Weekly 複数配信）",
-  "stage": "検証待ち",
-  "publicUrl": "https://bbmathteacher.github.io/Math-practice/",
-  "updatedAt": "2026-12-20T12:00:00+09:00",
-  "features": [
-    {
-      "id": "catalog-chapter-keyless-publish-1220",
-      "title": "数学Ⅲの章名を教材と一致・管理スクリプトの鍵なし連携対応",
-      "implemented": true,
-      "verified": true,
-      "released": false,
-      "evidence": "数学Ⅲの章「極限」→「関数と極限」。admin-target は鍵ファイルを引き続き拒否し、鍵なし連携（external_account）だけ許可。単体5/5（tests/admin-target.test.cjs）、既存単体・管理スクリプトのエミュレータ試験合格。本番変更なし。"
-    },
-    {
-      "id": "combined-refresh-1218",
-      "title": "5min Review選択改善・個人カルテ・SABC・Weekly期間ランキング・定期テスト対策",
-      "implemented": true,
-      "verified": false,
-      "released": false,
-      "evidence": "対象単体34/34。権限・ブラウザ・負荷CI待ち。外部OCR/QUANTUM接続と本番設定は未実施。"
-    },
-    {
-      "id": "classroom-refresh-1218",
-      "title": "生徒ホーム・名簿・配信課題導線とフリー演習終了時の誤答＋類題再挑戦",
-      "implemented": true,
-      "verified": false,
-      "released": false,
-      "evidence": "ローカル再挑戦単体合格。ブラウザ/エミュレータCI待ち。"
-    },
-    {
-      "id": "cohort-first-accuracy",
-      "title": "集団別初回正答率・集計JSON・差分収集CLI",
-      "implemented": true,
-      "verified": false,
-      "released": false,
-      "evidence": "合成単体6/6（再挑戦を含む）。本番定期収集未設定、元記録維持。"
-    },
-    {
-      "id": "private-bank-gateway",
-      "title": "非公開登録専用窓口（候補）",
-      "implemented": true,
-      "verified": true,
-      "released": false,
-      "evidence": "最新main統合CI3/3（50216118232）、PR #50 main統合4f1e861。実認証・クラウド配置未検証。"
-    },
-    {
-      "id": "private-bank-preflight",
-      "title": "非公開登録前のオフライン検査・文書件数予算",
-      "implemented": true,
-      "verified": true,
-      "released": false,
-      "evidence": "合成1,368問を含むローカル12/12（tests/private-bank-preflight.test.cjs）。全CI3/3（50173360894）、main統合 b2d3475。本番データ操作なし。"
-    },
-    {
-      "id": "staff-chapter-registration-count",
-      "title": "教材管理：章別の登録数と配信数を分離",
-      "implemented": true,
-      "verified": true,
-      "released": true,
-      "evidence": "単体5/5・全CI3/3（49992861397）・Pages 49993619500成功（82e7568）。本番管理画面でベクトル登録1,368問・公開設定0・配信0を確認。Rules・データ変更なし。"
-    },
-    {
-      "id": "auth-roles",
-      "title": "生徒・教員・管理者の入口分離と役割確認",
-      "implemented": true,
-      "verified": false,
-      "released": true,
-      "evidence": "2026-12-08〜09 のコミット群。自動テスト・検証記録なし（本番）。GitHub Pages「pages build and deployment」成功（run 48220984335, 2026-12-09, ed47ba7）"
-    },
-    {
-      "id": "materials-sync",
-      "title": "教材・問題の Firestore 同期と公開設定",
-      "implemented": true,
-      "verified": true,
-      "released": true,
-      "evidence": "エミュレータ E2E 58/58（docs/e2e-2026-12-07/results.json、2026-12-07 時点の版）。GitHub Pages「pages build and deployment」成功（run 48220984335, 2026-12-09, ed47ba7）"
-    },
-    {
-      "id": "bulk-import",
-      "title": "一括登録（schemaVersion 1・2、既存 ID は上書きしない）",
-      "implemented": true,
-      "verified": true,
-      "released": true,
-      "evidence": "tests/unit.test.js 7/7（2026-12-09 Dev Core 側で実行）、エミュレータ E2E 58/58（2026-12-07）。GitHub Pages「pages build and deployment」成功（run 48220984335, 2026-12-09, ed47ba7）"
-    },
-    {
-      "id": "math-render",
-      "title": "数式表示（texlite1、文字はすべてエスケープ）",
-      "implemented": true,
-      "verified": true,
-      "released": true,
-      "evidence": "tests/unit.test.js（renderer の2件）7/7（2026-12-09）。GitHub Pages「pages build and deployment」成功（run 48220984335, 2026-12-09, ed47ba7）"
-    },
-    {
-      "id": "math2",
-      "title": "数学Ⅱの教材・章・単元選択",
-      "implemented": true,
-      "verified": true,
-      "released": true,
-      "evidence": "エミュレータ E2E（数学Ⅱ 408問の取込・非公開登録、2026-12-07）。GitHub Pages「pages build and deployment」成功（run 48220984335, 2026-12-09, ed47ba7）"
-    },
-    {
-      "id": "guest-trial",
-      "title": "ゲスト体験演習（trial.html、TeX 表示、単元選択）",
-      "implemented": true,
-      "verified": false,
-      "released": true,
-      "evidence": "2026-12-09 のコミット群。GitHub Pages「pages build and deployment」成功（run 48220984335, 2026-12-09, ed47ba7）"
-    },
-    {
-      "id": "learning-karte",
-      "title": "学習カルテ（生徒本人・教員の生徒別表示）",
-      "implemented": true,
-      "verified": false,
-      "released": true,
-      "evidence": "app.js（openKarte）。BB Education の生徒カルテとは未連携。GitHub Pages「pages build and deployment」成功（run 48220984335, 2026-12-09, ed47ba7）"
-    },
-    {
-      "id": "teacher-dashboard",
-      "title": "教員ダッシュボード（未実装項目は「準備中」と明示）",
-      "implemented": true,
-      "verified": false,
-      "released": true,
-      "evidence": "2026-12-08 のコミット群。GitHub Pages「pages build and deployment」成功（run 48220984335, 2026-12-09, ed47ba7）"
-    },
-    {
-      "id": "question-reports",
-      "title": "問題の不具合報告（ログイン・匿名ゲスト）と管理者の確認画面",
-      "implemented": true,
-      "verified": false,
-      "released": true,
-      "evidence": "2026-12-09 のコミット。GitHub Pages「pages build and deployment」成功（run 48220984335, 2026-12-09, ed47ba7）"
-    },
-    {
-      "id": "streak",
-      "title": "演習回数と連続日数の表示",
-      "implemented": true,
-      "verified": false,
-      "released": true,
-      "evidence": "2026-12-08 のコミット。GitHub Pages「pages build and deployment」成功（run 48220984335, 2026-12-09, ed47ba7）"
-    },
-    {
-      "id": "stamps",
-      "title": "得点に応じた評価スタンプ（体験）",
-      "implemented": true,
-      "verified": false,
-      "released": true,
-      "evidence": "2026-12-09 のコミット。GitHub Pages「pages build and deployment」成功（run 48220984335, 2026-12-09, ed47ba7）"
-    },
-    {
-      "id": "weak-review",
-      "title": "苦手分野の復習・間隔反復",
-      "implemented": false,
-      "verified": false,
-      "released": false,
-      "evidence": "README「Next milestones」に記載（未実装）"
-    },
-    {
-      "id": "dedicated-firebase",
-      "title": "専用Firebase（pc-challenge-7245a）への接続と接続先の固定",
-      "implemented": true,
-      "verified": true,
-      "released": false,
-      "evidence": "tests/firebase-target.test.cjs、公開APIで apiKey・プロジェクト番号・承認済みドメインの一致を確認（2026-12-14）。本番未デプロイ"
-    },
-    {
-      "id": "student-application",
-      "title": "氏名・クラス・出席番号による利用申請と重複防止",
-      "implemented": true,
-      "verified": true,
-      "released": false,
-      "evidence": "tests/e2e/account-access.py 81/81、tests/e2e/accounts-browser.e2e.cjs 73/73。エミュレータ検証のみ（2026-12-14）。本番未適用・未デプロイ"
-    },
-    {
-      "id": "class-review",
-      "title": "担当クラス単位の承認・停止・再開・却下・クラス変更、管理者の卒業処理",
-      "implemented": true,
-      "verified": true,
-      "released": false,
-      "evidence": "同上。エミュレータ検証のみ（2026-12-14）。本番未適用・未デプロイ"
-    },
-    {
-      "id": "class-code",
-      "title": "クラスコードによる申請（教員承認は必須）・承認待ちからの自動開始・2回目以降コード不要",
-      "implemented": true,
-      "verified": true,
-      "released": false,
-      "evidence": "tests/e2e/account-access.py 171/171、tests/e2e/accounts-browser.e2e.cjs 154/154、40人同時 docs/load-test-class-start-2026-12-15.json（2026-12-15）。エミュレータ検証のみ。本番未適用・未デプロイ"
-    },
-    {
-      "id": "bulk-approval",
-      "title": "名簿のライブ表示・登録人数と未登録番号・複数選択の一括承認（20件ずつ）",
-      "implemented": true,
-      "verified": true,
-      "released": false,
-      "evidence": "同上。40人の一括承認で全員が約0.5秒で自動開始（エミュレータ）"
-    },
-    {
-      "id": "daily5-ready",
-      "title": "5min Review：配信済み公開単元からの範囲設定・終了時の結果・履歴に基づく出題順",
-      "implemented": true,
-      "verified": true,
-      "released": false,
-      "evidence": "tests/e2e/accounts-browser.e2e.cjs 154/154（範囲設定・初回生徒・解説・結果・記録・5分で終了）、40人同時 docs/load-test-class-start-2026-12-15.json（2026-12-15）。エミュレータ検証のみ"
-    },
-    {
-      "id": "material-registration",
-      "title": "公開時に教材文書のない教材を報告し、--create-materials で非公開作成（既存は不変）",
-      "implemented": true,
-      "verified": true,
-      "released": false,
-      "evidence": "tests/admin-scripts.e2e.cjs 42/42（2026-12-15）。エミュレータ検証のみ"
-    },
-    {
-      "id": "emergency-stop",
-      "title": "管理者の緊急停止と解除（ログイン中の画面にも反映）",
-      "implemented": true,
-      "verified": true,
-      "released": false,
-      "evidence": "account-access.py、accounts-browser.e2e.cjs、負荷試験で100セッション拒否。エミュレータ検証のみ（2026-12-14）。本番未適用・未デプロイ"
-    },
-    {
-      "id": "class-learning",
-      "title": "教員のクラス学習状況",
-      "implemented": true,
-      "verified": true,
-      "released": false,
-      "evidence": "accounts-browser.e2e.cjs。エミュレータ検証のみ（2026-12-14）。本番未適用・未デプロイ"
-    },
-    {
-      "id": "history-cache",
-      "title": "本人の学習記録の端末キャッシュと差分取得",
-      "implemented": true,
-      "verified": true,
-      "released": false,
-      "evidence": "tests/history-cache.test.cjs 7/7、accounts-browser.e2e.cjs、負荷試験（2回目ログインの履歴取得 9,000→100件）。エミュレータ検証のみ（2026-12-14）。本番未適用・未デプロイ"
-    },
-    {
-      "id": "staff-provisioning",
-      "title": "管理環境からの管理者・教員登録",
-      "implemented": true,
-      "verified": true,
-      "released": false,
-      "evidence": "tests/admin-scripts.e2e.cjs 26/26。本番未実行"
-    },
-    {
-      "id": "legacy-cleanup",
-      "title": "旧PC-challengeの匿名アカウント・rankings整理（dry-run付き）",
-      "implemented": true,
-      "verified": true,
-      "released": false,
-      "evidence": "tests/admin-scripts.e2e.cjs 26/26。本番未実行"
-    },
-    {
-      "id": "question-release",
-      "title": "承認済み問題の出力・件数照合・公開・ロールバック（管理環境）",
-      "implemented": true,
-      "verified": true,
-      "released": false,
-      "evidence": "tests/question-release.test.cjs 6/6（QUANTUM 単元別エクスポートの取込2件を含む）、tests/admin-scripts.e2e.cjs 39/39（エミュレータ）。本番の問題一覧・台帳との照合は未実施。教員承認済みは0問"
-    },
-    {
-      "id": "auth-delivery",
-      "title": "問題本文の認証付き配信（Firestore＋Rules＋端末キャッシュ）",
-      "implemented": true,
-      "verified": true,
-      "released": false,
-      "evidence": "account-access.py 148/148、accounts-browser.e2e.cjs 95/95、tests/question-source.test.cjs 4/4（停止後は端末キャッシュも使えず消去）。本番未適用"
-    },
-    {
-      "id": "hierarchy-catalog",
-      "title": "階層目録の標準化と先読み",
-      "implemented": true,
-      "verified": true,
-      "released": false,
-      "evidence": "docs/delivery-timing-2026-12-14.json（エミュレータ・合成320問）。合成10万問でルート258バイト"
-    },
-    {
-      "id": "weekly-formal-class",
-      "title": "ウィークリー設定の保存先を正式クラスへ（生徒側は準備中）",
-      "implemented": true,
-      "verified": true,
-      "released": false,
-      "evidence": "final-access.py・account-access.py"
-    },
-    {
-      "id": "import-transaction",
-      "title": "一括取込の同時実行対策（#11 から移植）",
-      "implemented": true,
-      "verified": true,
-      "released": false,
-      "evidence": "tests/import-transaction.test.cjs 2/2"
-    },
-    {
-      "id": "public-repo-guard",
-      "title": "公開リポジトリに問題本文を入れない検査（CI）",
-      "implemented": true,
-      "verified": true,
-      "released": false,
-      "evidence": "tests/public-repo-guard.cjs。旧体験版ファイル2件を削除"
-    },
-    {
-      "id": "answer-queue",
-      "title": "解答の送信待ちキュー（端末保存・5問まとめ送信・再送・二重保存防止）",
-      "implemented": true,
-      "verified": true,
-      "released": false,
-      "evidence": "tests/attempt-outbox.test.cjs 12/12、account-access.py 148/148、accounts-browser.e2e.cjs 95/95（5問で読み取り0・書き込み1）、tests/load/load-batch-100.cjs（19,000回答で欠損・重複0）。エミュレータのみ（docs/answer-queue-2026-12-14.md）"
-    },
-    {
-      "id": "class-records-cache",
-      "title": "教員のクラス学習状況の端末保存と差分取得",
-      "implemented": true,
-      "verified": true,
-      "released": false,
-      "evidence": "tests/class-records.test.cjs 4/4、accounts-browser.e2e.cjs（2回目は差分・1クエリ）。エミュレータのみ"
-    },
-    {
-      "id": "monthly-checkpoint",
-      "title": "学習記録の月次集約の計算（苦手克服・間隔反復と一致、書き込みなし）",
-      "implemented": true,
-      "verified": true,
-      "released": false,
-      "evidence": "tests/learning-monthly.test.cjs 5/5（全件計算との一致、変異4件を検出）。保存先・切り替えは未実装、元データ削除は未承認"
-    },
-    {
-      "id": "teacher-trial",
-      "title": "教員・管理者が生徒用画面を試用（5min Review・フリー演習。回答は保存しない）",
-      "implemented": true,
-      "verified": true,
-      "released": false,
-      "evidence": "tests/e2e/accounts-browser.e2e.cjs 154/154（PC・タブレット・スマホ、教員の記録0件を確認）。エミュレータ検証のみ（2026-12-15）"
-    },
-    {
-      "id": "classroom-free-history",
-      "title": "数Ⅱの初期選択・章別表示・本人履歴の折りたたみ",
-      "implemented": true,
-      "verified": false,
-      "released": false,
-      "evidence": "授業向け統合候補"
-    },
-    {
-      "id": "weekly-scope-preview",
-      "title": "Weeklyの教員用範囲プレビュー",
-      "implemented": true,
-      "verified": false,
-      "released": false,
-      "evidence": "正式受験は準備中"
-    },
-    {
-      "id": "review-numeric-preview",
-      "title": "5min Reviewの数値入力プレビュー",
-      "implemented": true,
-      "verified": true,
-      "released": false,
-      "evidence": "tests/review-preview.test.cjsの数値入力検査。正式配信は準備中"
-    },
-    {
-      "id": "weekly-class-event",
-      "title": "Weeklyの既存教材からの日別出題と日次参加制限",
-      "implemented": true,
-      "verified": true,
-      "released": false,
-      "evidence": "Firebase Emulatorで40人の参加・結果保存とRulesを検証。本番未反映。"
-    },
-    {
-      "id": "review-trusted-grading-core",
-      "title": "新5min Reviewの数値採点と内容版の検証",
-      "implemented": true,
-      "verified": true,
-      "released": false,
-      "evidence": "review-grading.test.cjs。配信・提出APIとの接続は開発中。"
-    },
-    {
-      "id": "timed-ten-minute-practice",
-      "title": "フリー演習基盤の10分チャレンジ",
-      "implemented": true,
-      "verified": false,
-      "released": false,
-      "evidence": "授業向けのブラウザ回帰試験で確認対象"
-    },
-    {
-      "id": "subject-replacement-release",
-      "title": "1科目の教材差し替え（他科目は公開中の版を引き継ぐ）と数学Aの章分け（場合の数・確率）",
-      "implemented": true,
-      "verified": true,
-      "released": false,
-      "evidence": "2026-12-15 エミュレータで差し替え・公開・教材切替・ロールバックを確認、ブラウザー15/15、node --test 69/69。本番は管理者承認待ち。docs/subject-replacement-2026…"
-    },
-    {
-      "id": "classroom-ui-1216",
-      "title": "授業運用向け画面改修：教員ホーム（主要指標・授業集団カード・操作4区分）、名簿の表形式、学習状況・分析、管理者タブ整理、生徒ホームのカードとグラフ",
-      "implemented": true,
-      "verified": true,
-      "released": true,
-      "evidence": "ブラウザE2E 199/199（tests/e2e/accounts-browser.e2e.cjs、PC・タブレット・スマホ、エミュレータ、2026-12-16）。docs/classroom-release-2026-12-16.md。GitHub Pages「pages build and deployment」成功（2026-12-16, dfdecf2、PR #26）"
-    },
-    {
-      "id": "weekly-production",
-      "title": "Weekly Challenge の本番対応（管理者の有効化スイッチ、配信終了、生徒の受験状況表示、教員の結果確認）",
-      "implemented": true,
-      "verified": true,
-      "released": true,
-      "evidence": "Rules 182/182（account-access.py）、役割行列（final-access.py）、40人試験（weekly-emulator.cjs）、ブラウザE2E 199/199。本番は Rules 適用…"
-    },
-    {
-      "id": "attendance-4digit",
-      "title": "出席番号4桁（1〜9999）の受付。既存番号の移行なし",
-      "implemented": true,
-      "verified": true,
-      "released": true,
-      "evidence": "Rules テスト（2301 可・10000 不可）、ブラウザE2E（2308 で申請・名簿表示）。様式の確定は管理者確認待ち。GitHub Pages「pages build and deployment」成功（2026-12-16, dfdecf2、PR #26）。4桁は Rules 適用後に有効"
-    },
-    {
-      "id": "google-login-guidance",
-      "title": "Googleログイン失敗（missing initial state・ポップアップ遮断・アプリ内ブラウザ）時の案内",
-      "implemented": true,
-      "verified": false,
-      "released": true,
-      "evidence": "実端末での再現確認なし（エミュレータはパスワード認証のため対象外）。GitHub Pages「pages build and deployment」成功（2026-12-16, dfdecf2、PR #26）"
-    },
-    {
-      "id": "mathC-vector-figures",
-      "title": "数学C「ベクトル」の受け入れ：texlite1 のベクトル記法と、検査済み SVG の問題図（取込・配信・表示）",
-      "implemented": true,
-      "verified": true,
-      "released": true,
-      "evidence": "tests/math-figure.test.cjs 4件、エミュレータ E2E 44/44（確定版パッケージ、2026-12-16、docs/e2e-mathC-vector/results.json）、管理スクリプト…"
-    },
-    {
-      "id": "publish-keeps-live-materials",
-      "title": "配信版の公開で、公開中の教材が抜けた版を拒否（--allow-removal で意図的な取り下げのみ）",
-      "implemented": true,
-      "verified": true,
-      "released": true,
-      "evidence": "tests/admin-scripts.e2e.cjs 45/45（2026-12-16、エミュレータ）。2026-12-16 管理者承認により main にマージ（GitHub Pages に反映。Rules・索引の変更なし）"
-    },
-    {
-      "id": "net-stability",
-      "title": "通信の安定化：一時的な失敗の再試行・読み込み表示・読み取り上限（本人履歴・管理者集計・旧問題一覧）",
-      "implemented": true,
-      "verified": true,
-      "released": false,
-      "evidence": "エミュレータ（#36統合後）：ブラウザ240・Rules182・複数Weekly23・管理61・単体95。本番 Rules は 25e8f93 版、アプリ未反映"
-    },
-    {
-      "id": "publish-resume",
-      "title": "公開処理の中断・再開（工程別チェックポイント、ロック、公開後の自動照合）",
-      "implemented": true,
-      "verified": true,
-      "released": false,
-      "evidence": "admin-scripts.e2e.cjs 61/61（中断・再開・同時実行の9件を追加、PR #33 の非公開登録と統合）。Cloud Shell 実機は未試験"
-    },
-    {
-      "id": "weekly-multi",
-      "title": "Weekly 1クラス複数配信（タイトル・コメント・個別終了・チャレンジ別の受験制限とランキング）",
-      "implemented": true,
-      "verified": true,
-      "released": false,
-      "evidence": "net-stability と同じ"
-    },
-    {
-      "id": "weekly-ranking-v2",
-      "title": "Weekly ランキング刷新（表彰台・TOP10・自分の順位、更新時刻・手動更新・表示中のみ自動更新）と教員ランキング",
-      "implemented": true,
-      "verified": true,
-      "released": false,
-      "evidence": "net-stability と同じ"
-    },
-    {
-      "id": "weekly-wrong-retry",
-      "title": "Weekly 誤答一覧（展開時に解説描画）・解き直し（成績不変）・苦手克服との連携",
-      "implemented": true,
-      "verified": true,
-      "released": false,
-      "evidence": "net-stability と同じ"
-    },
-    {
-      "id": "review-studio-authoring",
-      "title": "5min Review 教材作成：問題文・数式・空欄・正答（数字／選択）・解説の直接入力、自動検査、下書き→承認（内容変更で承認解除）、教材の一覧・複製・保管",
-      "implemented": true,
-      "verified": true,
-      "released": false,
-      "evidence": "ブランチ claude/5min-review-studio。単体11・Rules 83（tests/e2e/review-access.py）・ブラウザ52（docs/e2e-review-studio/results.json、PC・タブレット・スマホ）。すべてエミュレータ。本番未反映"
-    },
-    {
-      "id": "review-studio-delivery",
-      "title": "5min Review クラス配信：承認済み問題のみ（初期値2問・5分）、生徒の解答・1回提出・時間切れ自動提出・〇×と解説、教員の空欄別正答率・生徒別結果、生徒画面プレビュー",
-      "implemented": true,
-      "verified": true,
-      "released": true,
-      "evidence": "同上。正答は提出後か受付終了2分後まで生徒に非公開（Rules）。設計：docs/5min-review-studio.md。Rules 適用と本番確認は管理者承認待ち"
-    },
-    {
-      "id": "review-bank-reuse",
-      "title": "5min Review 教材から作成（承認済み問題を参照で配信）",
-      "implemented": true,
-      "verified": true,
-      "released": true,
-      "evidence": "PR #43（985c462、Pages 49976473656）。単体・Rules 104・ブラウザ55。本番ログイン後は未確認"
-    },
-    {
-      "id": "review-photo-pdf",
-      "title": "5min Review 写真から作成（規則ベースの類題候補、SPECTRA読込、QUANTUM依頼）",
-      "implemented": true,
-      "verified": true,
-      "released": true,
-      "evidence": "PR #43。写真のOCRは未接続"
-    },
-    {
-      "id": "weekly-catalog-recovery",
-      "title": "Weekly教材取得・Safari互換性",
-      "implemented": true,
-      "verified": true,
-      "released": true,
-      "evidence": "単体22/22・Pages 49933882098。実機未確認。"
-    },
-    {
-      "id": "math-katex-progressive",
-      "title": "KaTeX 数式遅延描画（旧方式へのフォールバック）",
-      "implemented": true,
-      "verified": true,
-      "released": true,
-      "evidence": "最新main統合後CI 3/3（49970608405）、ローカル単体103・ブラウザ9。GitHub Pages run 49971422840（2c66324）。公開ホームで新スクリプト版とWeekly/Safari修正版を確認。認証後の実機確認は未実施。"
-    },
-    {
-      "id": "wif-smoke",
-      "title": "Firebase鍵なし接続（DBメタデータ確認のみ）",
-      "implemented": true,
-      "verified": true,
-      "released": true,
-      "evidence": "GitHub Actions run 49996548639：main 手動起動、OIDC認証・メタデータ確認成功。"
-    },
-    {
-      "id": "weekly-life",
-      "title": "Weekly 誤答ライフ・受験中は正誤非表示",
-      "implemented": true,
-      "verified": false,
-      "released": false,
-      "evidence": "前版CI合格。最新main統合後CI待ち。"
-    },
-    {
-      "id": "rules-controlled-release",
-      "title": "Rules 承認付き反映の準備",
-      "implemented": true,
-      "verified": true,
-      "released": false,
-      "evidence": "最新統合CI3/3（50216178406）、PR #51 main統合5d2513b。本番操作無効。"
-    },
-    {
-      "id": "private-bank-runner-budget",
-      "title": "非公開登録クライアント：単一ランナーの永続日次予約・再送停止",
-      "implemented": true,
-      "verified": true,
-      "released": false,
-      "evidence": "tests/private-bank-client.test.cjs ローカル5件合格。模擬通信のみ、本番未接続。分散上限ではない"
-    }
-  ],
-  "tasks": [
-    {
-      "id": "combined-refresh-ci",
-      "title": "PR #54回帰・権限・本番反映前承認",
-      "status": "検証待ち",
-      "priority": "高"
-    },
-    {
-      "id": "staff-chapter-count-check",
-      "title": "教材管理の章別登録数と配信数の本番表示確認",
-      "status": "完了",
-      "priority": "高",
-      "evidence": "本番管理者画面で登録1,368問・公開設定0・配信0を確認（2026-12-17）。PR #48。"
-    },
-    {
-      "id": "urgent-1216",
-      "title": "緊急一斉改修の本番反映：CI 合格 → 管理者確認 → Rules 適用 → PR マージ（docs/urgent-stability-weekly-2026-12-16.md）。数学Ⅱ公開完了までスクリプト更新しない",
-      "status": "検証待ち",
-      "priority": "高"
-    },
-    {
-      "id": "review-studio-release",
-      "title": "5min Review 本番確認：テストクラスで教材から作成・写真から作成・自作の配信（管理者）",
-      "status": "検証待ち",
-      "priority": "高"
-    },
-    {
-      "id": "scale-300",
-      "title": "300人規模の読み取り（推定5.8万〜10万回/日）を5万回以内にする（ランキング集計方式の検討）",
-      "status": "未着手",
-      "priority": "中"
-    },
-    {
-      "id": "review-real-problems",
-      "title": "5min Review：実際の問題で手入力の所要時間と、写真から作成の候補の適合率を確認（教員）",
-      "status": "未着手",
-      "priority": "中"
-    },
-    {
-      "id": "classroom-1216",
-      "title": "授業運用向け改修の本番反映：Rules 適用 → PR マージ → Weekly 有効化（docs/classroom-release-2026-12-16.md）",
-      "status": "検証待ち",
-      "priority": "高"
-    },
-    {
-      "id": "first-lesson",
-      "title": "授業での利用開始：クラスコード登録・5min Review・数学Ⅱフリー演習（docs/first-lesson-2026-12-15.md。本番は管理者承認待ち）",
-      "status": "検証待ち",
-      "priority": "高"
-    },
-    {
-      "id": "merge-stack",
-      "title": "PR #13〜#18・integration-ready・#19 の順にレビュー・マージ（問題の公開後）",
-      "status": "検証待ち",
-      "priority": "高"
-    },
-    {
-      "id": "rules-prod",
-      "title": "専用プロジェクトへ索引・Rulesを適用（runbook 2、管理者承認待ち）",
-      "status": "保留",
-      "priority": "高"
-    },
-    {
-      "id": "admin-bootstrap",
-      "title": "管理者登録とテスト生徒での確認（runbook 3〜4、管理者承認待ち）",
-      "status": "保留",
-      "priority": "高"
-    },
-    {
-      "id": "legacy-audit",
-      "title": "旧匿名アカウント・rankings の audit と削除判断（runbook 5）",
-      "status": "未着手",
-      "priority": "中"
-    },
-    {
-      "id": "migration",
-      "title": "共有Firebaseからの学習履歴移行スクリプト（方針は runbook 6）",
-      "status": "未着手",
-      "priority": "中"
-    },
-    {
-      "id": "weak-review",
-      "title": "苦手分野の復習・間隔反復（エミュレータで画面確認済み、本番未確認）",
-      "status": "検証待ち",
-      "priority": "中"
-    },
-    {
-      "id": "roster",
-      "title": "BB Education 共通名簿・生徒カルテとの連携",
-      "status": "未着手",
-      "priority": "低"
-    },
-    {
-      "id": "publish-first-release",
-      "title": "承認済み問題の最初の版を公開（runbook 8、本番の件数照合を含む）",
-      "status": "保留",
-      "priority": "高"
-    },
-    {
-      "id": "reads-reduction",
-      "title": "読み取り削減案A〜D（採用・実装済み。本番の使用量で推計を照合）",
-      "status": "検証待ち",
-      "priority": "高"
-    },
-    {
-      "id": "monthly-aggregate",
-      "title": "古い学習記録の月次集約（計算は実装済み。保存先・切り替え・元データの扱いは未承認）",
-      "status": "開発中",
-      "priority": "中"
-    },
-    {
-      "id": "trial-history",
-      "title": "旧体験版ファイルの履歴の書き換え（調査済み・保留。docs/trial-banks-2026-12-14.md §5）",
-      "status": "保留",
-      "priority": "中"
-    },
-    {
-      "id": "weekly-student",
-      "title": "ウィークリーの生徒側（正式クラス・1日1回・順位）",
-      "status": "未着手",
-      "priority": "低"
-    },
-    {
-      "id": "sync-boundary-test",
-      "title": "履歴差分の境界試験を #10 から移植",
-      "status": "未着手",
-      "priority": "低"
-    },
-    {
-      "id": "storage-plan",
-      "title": "学習記録の容量対策（改修後も30問/日・100人で3年目に1 GiB 超の推計。月次集約の保存・アーカイブ、またはBlaze判断）",
-      "status": "未着手",
-      "priority": "中"
-    },
-    {
-      "id": "unit-trial",
-      "title": "1単元の試験運用（QUANTUM で設計確認・評価・教員承認 → 取込 → 公開。docs/unit-trial-release-2026-12-14.md）",
-      "status": "保留",
-      "priority": "高"
-    },
-    {
-      "id": "math2-duplicates",
-      "title": "数学Ⅱ 内容重複22組と QUANTUM「同値重複0」の食い違いを QUANTUM 側で確認",
-      "status": "未着手",
-      "priority": "中"
-    },
-    {
-      "id": "mathC-vector-release",
-      "title": "数学C ベクトル 1,368問（公開候補として確定）：非公開登録済み（管理画面で全件確認）→ 教員確認（50形式・159問）→ 管理者承認後に配信版（数学A・Ⅱを含む）の公開",
-      "status": "検証待ち",
-      "priority": "中"
-    },
-    {
-      "id": "math-katex-release-check",
-      "title": "KaTeXのiPhone/iPad実機確認",
-      "status": "検証待ち",
-      "priority": "高",
-      "evidence": "全体CI合格、本番Pages公開済。教員プレビュー等で実問題・解説・選択肢・長い数式・Weekly動作を実端末確認。障害時は ?mathRenderer=legacy。"
-    },
-    {
-      "id": "wif-live",
-      "title": "鍵なし接続の初回確認",
-      "status": "完了",
-      "priority": "高",
-      "evidence": "GitHub Actions run 49996548639 のOIDC認証・DBメタデータ確認ステップ成功。文書操作なし。"
-    },
-    {
-      "id": "rules-live-approval",
-      "title": "Rules専用IAMと承認環境の設定・実接続",
-      "status": "検証待ち",
-      "priority": "高"
-    }
-  ],
-  "bugs": [
-    {
-      "id": "no-delivery-files",
-      "title": "積み重ねのままでは問題配信ファイルがなく生徒に問題が出ない（#19で修正。最初の版の公開は未実施）",
-      "status": "fixed"
-    },
-    {
-      "id": "trial-banks-public",
-      "title": "旧体験版の問題ファイルが公開URLから取得可能（ツリーから削除（マージで反映）。履歴は残存）",
-      "status": "open"
-    },
-    {
-      "id": "prefetch-selection-reset",
-      "title": "目録の先読み完了時に単元選択が全選択に戻る（低速回線）（低速回線で発生。修正済み）",
-      "status": "fixed"
-    }
-  ],
-  "tests": {
-    "lastRunAt": "2026-12-18",
-    "passed": 34,
-    "failed": 0,
-    "skipped": 0,
-    "source": "対象単体（combined-refresh、classroom-refresh、review-reuse、weekly-multi）。CI待ち。"
-  },
-  "deploy": {
-    "status": "success",
-    "at": "2026-12-17",
-    "url": "https://bbmathteacher.github.io/Math-practice/",
-    "source": "GitHub Pages run 49971422840（2c66324）。公開ホームで新スクリプト版とWeekly/Safari修正版を確認。認証後の実機確認は未実施。 今回はフロントエンドのみ。Firestore Rulesの適用状態は別途確認。"
-  },
-  "dependencies": [
-    {
-      "app": "BB Education",
-      "status": "implemented",
-      "kind": "ポータルからのリンク（2026-12-09 確認）"
-    },
-    {
-      "app": "Test Craft",
-      "status": "planned",
-      "kind": "定期テスト前の反復確認テスト（docs/test-craft-repeat-review.md、提案段階）"
-    },
-    {
-      "app": "Class Reaction",
-      "status": "planned",
-      "kind": "自己申告と正答率の比較（docs/class-reaction-integration.md、実装待ち）"
-    },
-    {
-      "app": "BB Education",
-      "status": "planned",
-      "kind": "共通名簿・生徒カルテ（Firebaseは別プロジェクト。連携方式は未定）"
-    },
-    {
-      "app": "BB QUANTUM",
-      "status": "implemented",
-      "kind": "単元別エクスポート（unit-bank、schemaVersion 2）を --from-unit-bank で取り込み、Firestore に公開。承認済みは現在0問"
-    }
-  ],
-  "resources": {
-    "firebaseProject": "pc-challenge-7245a",
-    "notes": "専用プロジェクト（Spark）。本番の読み書き・容量は未取得（null）。推計（100人・教員1人）：改修後の読み取り/日 30問 約5,440・100問 約11,040（改修前 23,734・72,734）、書き込み/日 30問 700・100問 2,100。容量は30問/日で3年 約1.05 GiB（docs/answer-queue-2026-12-14.md）。共有プロジェクト bb-education-cf310 は main の公開版が使用中。数学C ベクトル（推計、未登録）：問題文書 約1.6 MB＋配信ファイル 約1.6 MB、登録時の書き込み 約1,370回（1回限り）、教員の「従来の教材管理」を開くたびの読み取り +約1,370"
-  },
-  "handover": "HANDOVER.md"
+ "schemaVersion": 1,
+ "app": "Math Practice",
+ "repository": "BBmathteacher/Math-practice",
+ "version": "2.2.0-rc（通信安定化・Weekly 複数配信）",
+ "stage": "検証待ち",
+ "publicUrl": "https://bbmathteacher.github.io/Math-practice/",
+ "updatedAt": "2026-12-24T00:00:00+09:00",
+ "features": [
+  {"id": "catalog-chapter-keyless-publish-1220", "title": "数学Ⅲの章名を教材と一致・管理スクリプトの鍵なし連携対応", "implemented": true, "verified": true, "released": false, "evidence": "数学Ⅲの章「極限」→「関数と極限」。"},
+  {"id": "combined-refresh-1218", "title": "5min Review選択改善・個人カルテ・SABC・Weekly期間ランキング・定期テスト対策", "implemented": true, "verified": false, "released": false, "evidence": "対象単体34/34。権限・ブラウザ・負荷CI待ち。外部OCR/QUANTUM接続と本番設定は未実施。"},
+  {"id": "classroom-refresh-1218", "title": "生徒ホーム・名簿・配信課題導線とフリー演習終了時の誤答＋類題再挑戦", "implemented": true, "verified": false, "released": false, "evidence": "ローカル再挑戦単体合格。ブラウザ/エミュレータCI待ち。"},
+  {"id": "cohort-first-accuracy", "title": "集団別初回正答率・集計JSON・差分収集CLI", "implemented": true, "verified": false, "released": false, "evidence": "合成単体6/6（再挑戦を含む）。本番定期収集未設定、元記録維持。"},
+  {"id": "private-bank-gateway", "title": "非公開登録専用窓口（候補）", "implemented": true, "verified": true, "released": false, "evidence": "最新main統合CI3/3（50216118232）、PR #50 main統合4f1e861。実認証・クラウド配置未検証。"},
+  {"id": "private-bank-preflight", "title": "非公開登録前のオフライン検査・文書件数予算", "implemented": true, "verified": true, "released": false, "evidence": "合成1,368問を含むローカル12/12（tests/private-bank-preflight.test.cjs）。全CI3/3（50173360894）、main統合 b2d3475。本番データ操作なし。"},
+  {"id": "staff-chapter-registration-count", "title": "教材管理：章別の登録数と配信数を分離", "implemented": true, "verified": true, "released": true, "evidence": "単体5/5・全CI3/3（49992861397）・Pages 49993619500成功（82e7568）。"},
+  {"id": "auth-roles", "title": "生徒・教員・管理者の入口分離と役割確認", "implemented": true, "verified": false, "released": true, "evidence": "2026-12-08〜09 のコミット群。自動テスト・検証記録なし（本番）。Pages 48220984335"},
+  {"id": "materials-sync", "title": "教材・問題の Firestore 同期と公開設定", "implemented": true, "verified": true, "released": true, "evidence": "エミュレータ E2E 58/58（docs/e2e-2026-12-07/results.json、2026-12-07 時点の版）。Pages 48220984335"},
+  {"id": "bulk-import", "title": "一括登録（schemaVersion 1・2、既存 ID は上書きしない）", "implemented": true, "verified": true, "released": true, "evidence": "tests/unit.test.js 7/7（2026-12-09 Dev Core 側で実行）、エミュレータ E2E 58/58（2026-12-07）。Pages 48220984335"},
+  {"id": "math-render", "title": "数式表示（texlite1、文字はすべてエスケープ）", "implemented": true, "verified": true, "released": true, "evidence": "tests/unit.test.js（renderer の2件）7/7（2026-12-09）。Pages 48220984335"},
+  {"id": "math2", "title": "数学Ⅱの教材・章・単元選択", "implemented": true, "verified": true, "released": true, "evidence": "エミュレータ E2E（数学Ⅱ 408問の取込・非公開登録、2026-12-07）。Pages 48220984335"},
+  {"id": "guest-trial", "title": "ゲスト体験演習（trial.html、TeX 表示、単元選択）", "implemented": true, "verified": false, "released": true, "evidence": "2026-12-09 のコミット群。Pages 48220984335"},
+  {"id": "learning-karte", "title": "学習カルテ（生徒本人・教員の生徒別表示）", "implemented": true, "verified": false, "released": true, "evidence": "app.js（openKarte）。BB Education の生徒カルテとは未連携。Pages 48220984335"},
+  {"id": "teacher-dashboard", "title": "教員ダッシュボード（未実装項目は「準備中」と明示）", "implemented": true, "verified": false, "released": true, "evidence": "2026-12-08 のコミット群。Pages 48220984335"},
+  {"id": "question-reports", "title": "問題の不具合報告（ログイン・匿名ゲスト）と管理者の確認画面", "implemented": true, "verified": false, "released": true, "evidence": "2026-12-09 のコミット。Pages 48220984335"},
+  {"id": "streak", "title": "演習回数と連続日数の表示", "implemented": true, "verified": false, "released": true, "evidence": "2026-12-08 のコミット。Pages 48220984335"},
+  {"id": "stamps", "title": "得点に応じた評価スタンプ（体験）", "implemented": true, "verified": false, "released": true, "evidence": "2026-12-09 のコミット。Pages 48220984335"},
+  {"id": "weak-review", "title": "苦手分野の復習・間隔反復", "implemented": false, "verified": false, "released": false, "evidence": "README「Next milestones」に記載（未実装）"},
+  {"id": "dedicated-firebase", "title": "専用Firebase（pc-challenge-7245a）への接続と接続先の固定", "implemented": true, "verified": true, "released": false, "evidence": "tests/firebase-target.test.cjs、公開APIで apiKey・プロジェクト番号・承認済みドメインの一致を確認（2026-12-14）。本番未デプロイ"},
+  {"id": "student-application", "title": "氏名・クラス・出席番号による利用申請と重複防止", "implemented": true, "verified": true, "released": false, "evidence": "tests/e2e/account-access.py 81/81、tests/e2e/accounts-browser.e2e.cjs 73/73。エミュレータ検証のみ（2026-12-14）。本番未適用・未デプロイ"},
+  {"id": "class-review", "title": "担当クラス単位の承認・停止・再開・却下・クラス変更、管理者の卒業処理", "implemented": true, "verified": true, "released": false, "evidence": "同上。エミュレータ検証のみ（2026-12-14）。本番未適用・未デプロイ"},
+  {"id": "class-code", "title": "クラスコードによる申請（教員承認は必須）・承認待ちからの自動開始・2回目以降コード不要", "implemented": true, "verified": true, "released": false, "evidence": "アクセス171/171、ブラウザ154/154、40人同時（2026-12-15）。エミュレータのみ"},
+  {"id": "bulk-approval", "title": "名簿のライブ表示・登録人数と未登録番号・複数選択の一括承認（20件ずつ）", "implemented": true, "verified": true, "released": false, "evidence": "同上。40人の一括承認で全員が約0.5秒で自動開始（エミュレータ）"},
+  {"id": "daily5-ready", "title": "5min Review：配信済み公開単元からの範囲設定・終了時の結果・履歴に基づく出題順", "implemented": true, "verified": true, "released": false, "evidence": "ブラウザ154/154、40人同時（2026-12-15）。エミュレータのみ"},
+  {"id": "material-registration", "title": "公開時に教材文書のない教材を報告し、--create-materials で非公開作成（既存は不変）", "implemented": true, "verified": true, "released": false, "evidence": "tests/admin-scripts.e2e.cjs 42/42（2026-12-15）。エミュレータ検証のみ"},
+  {"id": "emergency-stop", "title": "管理者の緊急停止と解除（ログイン中の画面にも反映）", "implemented": true, "verified": true, "released": false, "evidence": "account-access.py、accounts-browser.e2e.cjs、負荷試験で100セッション拒否。エミュレータ検証のみ（2026-12-14）。本番未適用・未デプロイ"},
+  {"id": "class-learning", "title": "教員のクラス学習状況", "implemented": true, "verified": true, "released": false, "evidence": "accounts-browser.e2e.cjs。エミュレータ検証のみ（2026-12-14）。本番未適用・未デプロイ"},
+  {"id": "history-cache", "title": "本人の学習記録の端末キャッシュと差分取得", "implemented": true, "verified": true, "released": false, "evidence": "tests/history-cache.test.cjs 7/7、accounts-browser.e2e.cjs、負荷試験（2回目ログインの履歴取得 9,000→100件）。エミュレータ検証のみ（2026-12-14）。本番未適用・未デプロイ"},
+  {"id": "staff-provisioning", "title": "管理環境からの管理者・教員登録", "implemented": true, "verified": true, "released": false, "evidence": "tests/admin-scripts.e2e.cjs 26/26。本番未実行"},
+  {"id": "legacy-cleanup", "title": "旧PC-challengeの匿名アカウント・rankings整理（dry-run付き）", "implemented": true, "verified": true, "released": false, "evidence": "tests/admin-scripts.e2e.cjs 26/26。本番未実行"},
+  {"id": "question-release", "title": "承認済み問題の出力・件数照合・公開・ロールバック（管理環境）", "implemented": true, "verified": true, "released": false, "evidence": "単体6/6、管理スクリプト39/39（エミュレータ）。本番の問題一覧・台帳との照合は未実施"},
+  {"id": "auth-delivery", "title": "問題本文の認証付き配信（Firestore＋Rules＋端末キャッシュ）", "implemented": true, "verified": true, "released": false, "evidence": "account-access.py 148/148、accounts-browser.e2e.cjs 95/95、tests/question-source.test.cjs 4/4（停止後は端末キャッシュも使えず消去）。本番未適用"},
+  {"id": "hierarchy-catalog", "title": "階層目録の標準化と先読み", "implemented": true, "verified": true, "released": false, "evidence": "docs/delivery-timing-2026-12-14.json（エミュレータ・合成320問）。合成10万問でルート258バイト"},
+  {"id": "weekly-formal-class", "title": "ウィークリー設定の保存先を正式クラスへ（生徒側は準備中）", "implemented": true, "verified": true, "released": false, "evidence": "final-access.py・account-access.py"},
+  {"id": "import-transaction", "title": "一括取込の同時実行対策（#11 から移植）", "implemented": true, "verified": true, "released": false, "evidence": "tests/import-transaction.test.cjs 2/2"},
+  {"id": "public-repo-guard", "title": "公開リポジトリに問題本文を入れない検査（CI）", "implemented": true, "verified": true, "released": false, "evidence": "tests/public-repo-guard.cjs。旧体験版ファイル2件を削除"},
+  {"id": "answer-queue", "title": "解答の送信待ちキュー（端末保存・5問まとめ送信・再送・二重保存防止）", "implemented": true, "verified": true, "released": false, "evidence": "単体12/12、アクセス148/148、ブラウザ95/95、19,000回答で欠損・重複0。エミュレータのみ（docs/answer-queue-2026-12-14.md）"},
+  {"id": "class-records-cache", "title": "教員のクラス学習状況の端末保存と差分取得", "implemented": true, "verified": true, "released": false, "evidence": "tests/class-records.test.cjs 4/4、accounts-browser.e2e.cjs（2回目は差分・1クエリ）。エミュレータのみ"},
+  {"id": "monthly-checkpoint", "title": "学習記録の月次集約の計算（苦手克服・間隔反復と一致、書き込みなし）", "implemented": true, "verified": true, "released": false, "evidence": "tests/learning-monthly.test.cjs 5/5（全件計算との一致、変異4件を検出）。保存先・切り替えは未実装、元データ削除は未承認"},
+  {"id": "teacher-trial", "title": "教員・管理者が生徒用画面を試用（5min Review・フリー演習。回答は保存しない）", "implemented": true, "verified": true, "released": false, "evidence": "tests/e2e/accounts-browser.e2e.cjs 154/154（PC・タブレット・スマホ、教員の記録0件を確認）。エミュレータ検証のみ（2026-12-15）"},
+  {"id": "classroom-free-history", "title": "数Ⅱの初期選択・章別表示・本人履歴の折りたたみ", "implemented": true, "verified": false, "released": false, "evidence": "授業向け統合候補"},
+  {"id": "weekly-scope-preview", "title": "Weeklyの教員用範囲プレビュー", "implemented": true, "verified": false, "released": false, "evidence": "正式受験は準備中"},
+  {"id": "review-numeric-preview", "title": "5min Reviewの数値入力プレビュー", "implemented": true, "verified": true, "released": false, "evidence": "tests/review-preview.test.cjsの数値入力検査。正式配信は準備中"},
+  {"id": "weekly-class-event", "title": "Weeklyの既存教材からの日別出題と日次参加制限", "implemented": true, "verified": true, "released": false, "evidence": "Firebase Emulatorで40人の参加・結果保存とRulesを検証。本番未反映。"},
+  {"id": "review-trusted-grading-core", "title": "新5min Reviewの数値採点と内容版の検証", "implemented": true, "verified": true, "released": false, "evidence": "review-grading.test.cjs。配信・提出APIとの接続は開発中。"},
+  {"id": "timed-ten-minute-practice", "title": "フリー演習基盤の10分チャレンジ", "implemented": true, "verified": false, "released": false, "evidence": "授業向けのブラウザ回帰試験で確認対象"},
+  {"id": "subject-replacement-release", "title": "1科目の教材差し替え（他科目は公開中の版を引き継ぐ）と数学Aの章分け（場合の数・確率）", "implemented": true, "verified": true, "released": false, "evidence": "エミュレータで差し替え・公開・ロールバックを確認、ブラウザ15/15、単体69/69。本番は管理者承認待ち"},
+  {"id": "classroom-ui-1216", "title": "授業運用向け画面改修：教員ホーム（主要指標・授業集団カード・操作4区分）、名簿の表形式、学習状況・分析、管理者タブ整理、生徒ホームのカードとグラフ", "implemented": true, "verified": true, "released": true, "evidence": "ブラウザE2E 199/199（tests/e2e/accounts-browser.e2e.cjs、PC・タブレット・スマホ、エミュレータ、2026-12-16）。docs/classroom-release-2026-12-16.md。Pages 2026-12-16"},
+  {"id": "weekly-production", "title": "Weekly Challenge の本番対応（管理者の有効化スイッチ、配信終了、生徒の受験状況表示、教員の結果確認）", "implemented": true, "verified": true, "released": true, "evidence": "Rules 182/182（account-access.py）、役割行列（final-access.py）、40人試験（weekly-emulator.cjs）、ブラウザE2E 199/199。本番は Rules 適用…"},
+  {"id": "attendance-4digit", "title": "出席番号4桁（1〜9999）の受付。既存番号の移行なし", "implemented": true, "verified": true, "released": true, "evidence": "Rules テスト（2301 可・10000 不可）、ブラウザE2E（2308 で申請・名簿表示）。様式の確定は管理者確認待ち。Pages 2026-12-16。4桁は Rules 適用後に有効"},
+  {"id": "google-login-guidance", "title": "Googleログイン失敗（missing initial state・ポップアップ遮断・アプリ内ブラウザ）時の案内", "implemented": true, "verified": false, "released": true, "evidence": "実端末での再現確認なし（エミュレータはパスワード認証のため対象外）。Pages 2026-12-16"},
+  {"id": "mathC-vector-figures", "title": "数学C「ベクトル」の受け入れ：texlite1 のベクトル記法と、検査済み SVG の問題図（取込・配信・表示）", "implemented": true, "verified": true, "released": true, "evidence": "tests/math-figure.test.cjs 4件、エミュレータ E2E 44/44（確定版パッケージ、2026-12-16、docs/e2e-mathC-vector/results.json）、管理スクリプト…"},
+  {"id": "publish-keeps-live-materials", "title": "配信版の公開で、公開中の教材が抜けた版を拒否（--allow-removal で意図的な取り下げのみ）", "implemented": true, "verified": true, "released": true, "evidence": "tests/admin-scripts.e2e.cjs 45/45（2026-12-16、エミュレータ）。2026-12-16 管理者承認により main にマージ（GitHub Pages に反映。Rules・索引の変更なし）"},
+  {"id": "net-stability", "title": "通信の安定化：一時的な失敗の再試行・読み込み表示・読み取り上限（本人履歴・管理者集計・旧問題一覧）", "implemented": true, "verified": true, "released": false, "evidence": "エミュレータ（#36統合後）：ブラウザ240・Rules182・複数Weekly23・管理61・単体95。本番 Rules は 25e8f93 版、アプリ未反映"},
+  {"id": "publish-resume", "title": "公開処理の中断・再開（工程別チェックポイント、ロック、公開後の自動照合）", "implemented": true, "verified": true, "released": false, "evidence": "admin-scripts.e2e.cjs 61/61（中断・再開・同時実行の9件を追加、PR #33 の非公開登録と統合）。Cloud Shell 実機は未試験"},
+  {"id": "weekly-multi", "title": "Weekly 1クラス複数配信（タイトル・コメント・個別終了・チャレンジ別の受験制限とランキング）", "implemented": true, "verified": true, "released": false, "evidence": "net-stability と同じ"},
+  {"id": "weekly-ranking-v2", "title": "Weekly ランキング刷新（表彰台・TOP10・自分の順位、更新時刻・手動更新・表示中のみ自動更新）と教員ランキング", "implemented": true, "verified": true, "released": false, "evidence": "net-stability と同じ"},
+  {"id": "weekly-wrong-retry", "title": "Weekly 誤答一覧（展開時に解説描画）・解き直し（成績不変）・苦手克服との連携", "implemented": true, "verified": true, "released": false, "evidence": "net-stability と同じ"},
+  {"id": "review-studio-authoring", "title": "5min Review 教材作成：問題文・数式・空欄・正答（数字／選択）・解説の直接入力、自動検査、下書き→承認（内容変更で承認解除）、教材の一覧・複製・保管", "implemented": true, "verified": true, "released": false, "evidence": "単体11・Rules 83・ブラウザ52（docs/e2e-review-studio/results.json）。すべてエミュレータ"},
+  {"id": "review-studio-delivery", "title": "5min Review クラス配信：承認済み問題のみ（初期値2問・5分）、生徒の解答・1回提出・時間切れ自動提出・〇×と解説、教員の空欄別正答率・生徒別結果、生徒画面プレビュー", "implemented": true, "verified": true, "released": true, "evidence": "同上。正答は提出後か受付終了2分後まで生徒に非公開（Rules）。設計：docs/5min-review-studio.md。Rules 適用と本番確認は管理者承認待ち"},
+  {"id": "review-bank-reuse", "title": "5min Review 教材から作成（承認済み問題を参照で配信）", "implemented": true, "verified": true, "released": true, "evidence": "PR #43（985c462、Pages 49976473656）。単体・Rules 104・ブラウザ55。本番ログイン後は未確認"},
+  {"id": "review-photo-pdf", "title": "5min Review 写真から作成（規則ベースの類題候補、SPECTRA読込、QUANTUM依頼）", "implemented": true, "verified": true, "released": true, "evidence": "PR #43。写真のOCRは未接続"},
+  {"id": "weekly-catalog-recovery", "title": "Weekly教材取得・Safari互換性", "implemented": true, "verified": true, "released": true, "evidence": "単体22/22・Pages 49933882098。実機未確認。"},
+  {"id": "math-katex-progressive", "title": "KaTeX 数式遅延描画（旧方式へのフォールバック）", "implemented": true, "verified": true, "released": true, "evidence": "最新main統合後CI 3/3（49970608405）、ローカル単体103・ブラウザ9。GitHub Pages run 49971422840（2c66324）。公開ホームで新スクリプト版とWeekly/Safari修正版を確認。認証後の実機確認は未実施。"},
+  {"id": "wif-smoke", "title": "Firebase鍵なし接続（DBメタデータ確認のみ）", "implemented": true, "verified": true, "released": true, "evidence": "GitHub Actions run 49996548639：main 手動起動、OIDC認証・メタデータ確認成功。"},
+  {"id": "weekly-life", "title": "Weekly 誤答ライフ・受験中は正誤非表示", "implemented": true, "verified": false, "released": false, "evidence": "前版CI合格。最新main統合後CI待ち。"},
+  {"id": "rules-controlled-release", "title": "Rules 承認付き反映の準備", "implemented": true, "verified": true, "released": false, "evidence": "最新統合CI3/3（50216178406）、PR #51 main統合5d2513b。本番操作無効。"},
+  {"id": "private-bank-runner-budget", "title": "非公開登録クライアント：単一ランナーの永続日次予約・再送停止", "implemented": true, "verified": true, "released": false, "evidence": "tests/private-bank-client.test.cjs ローカル5件合格。模擬通信のみ、本番未接続。分散上限ではない"},
+  {"id": "low-cost-operations", "title": "低コスト運用：読み取りの統合・節約モード・端末内の計測・読み取り箇所の監視", "implemented": true, "verified": true, "released": false, "evidence": "CI 全件合格。実測：教員ログイン 190→144、生徒 36→34（読み取り）。docs/low-cost-operations.md"}
+ ],
+ "tasks": [
+  {"id": "combined-refresh-ci", "title": "PR #54回帰・権限・本番反映前承認", "status": "検証待ち", "priority": "高"},
+  {"id": "staff-chapter-count-check", "title": "教材管理の章別登録数と配信数の本番表示確認", "status": "完了", "priority": "高", "evidence": "本番管理者画面で登録1,368問・公開設定0・配信0を確認（2026-12-17）。PR #48。"},
+  {"id": "urgent-1216", "title": "緊急一斉改修の本番反映：CI 合格 → 管理者確認 → Rules 適用 → PR マージ（docs/urgent-stability-weekly-2026-12-16.md）。数学Ⅱ公開完了までスクリプト更新しない", "status": "検証待ち", "priority": "高"},
+  {"id": "review-studio-release", "title": "5min Review 本番確認：テストクラスで教材から作成・写真から作成・自作の配信（管理者）", "status": "検証待ち", "priority": "高"},
+  {"id": "scale-300", "title": "300人規模の読み取り（推定5.8万〜10万回/日）を5万回以内にする（ランキング集計方式の検討）", "status": "未着手", "priority": "中"},
+  {"id": "review-real-problems", "title": "5min Review：実際の問題で手入力の所要時間と、写真から作成の候補の適合率を確認（教員）", "status": "未着手", "priority": "中"},
+  {"id": "classroom-1216", "title": "授業運用向け改修の本番反映：Rules 適用 → PR マージ → Weekly 有効化（docs/classroom-release-2026-12-16.md）", "status": "検証待ち", "priority": "高"},
+  {"id": "first-lesson", "title": "授業での利用開始：クラスコード登録・5min Review・数学Ⅱフリー演習（docs/first-lesson-2026-12-15.md。本番は管理者承認待ち）", "status": "検証待ち", "priority": "高"},
+  {"id": "merge-stack", "title": "PR #13〜#18・integration-ready・#19 の順にレビュー・マージ（問題の公開後）", "status": "検証待ち", "priority": "高"},
+  {"id": "rules-prod", "title": "専用プロジェクトへ索引・Rulesを適用（runbook 2、管理者承認待ち）", "status": "保留", "priority": "高"},
+  {"id": "admin-bootstrap", "title": "管理者登録とテスト生徒での確認（runbook 3〜4、管理者承認待ち）", "status": "保留", "priority": "高"},
+  {"id": "legacy-audit", "title": "旧匿名アカウント・rankings の audit と削除判断（runbook 5）", "status": "未着手", "priority": "中"},
+  {"id": "migration", "title": "共有Firebaseからの学習履歴移行スクリプト（方針は runbook 6）", "status": "未着手", "priority": "中"},
+  {"id": "weak-review", "title": "苦手分野の復習・間隔反復（エミュレータで画面確認済み、本番未確認）", "status": "検証待ち", "priority": "中"},
+  {"id": "roster", "title": "BB Education 共通名簿・生徒カルテとの連携", "status": "未着手", "priority": "低"},
+  {"id": "publish-first-release", "title": "承認済み問題の最初の版を公開（runbook 8、本番の件数照合を含む）", "status": "保留", "priority": "高"},
+  {"id": "reads-reduction", "title": "読み取り削減案A〜D（採用・実装済み。本番の使用量で推計を照合）", "status": "検証待ち", "priority": "高"},
+  {"id": "monthly-aggregate", "title": "古い学習記録の月次集約（計算は実装済み。保存先・切り替え・元データの扱いは未承認）", "status": "開発中", "priority": "中"},
+  {"id": "trial-history", "title": "旧体験版ファイルの履歴の書き換え（調査済み・保留。docs/trial-banks-2026-12-14.md §5）", "status": "保留", "priority": "中"},
+  {"id": "weekly-student", "title": "ウィークリーの生徒側（正式クラス・1日1回・順位）", "status": "未着手", "priority": "低"},
+  {"id": "sync-boundary-test", "title": "履歴差分の境界試験を #10 から移植", "status": "未着手", "priority": "低"},
+  {"id": "storage-plan", "title": "学習記録の容量対策（改修後も30問/日・100人で3年目に1 GiB 超の推計。月次集約の保存・アーカイブ、またはBlaze判断）", "status": "未着手", "priority": "中"},
+  {"id": "unit-trial", "title": "1単元の試験運用（QUANTUM で設計確認・評価・教員承認 → 取込 → 公開。docs/unit-trial-release-2026-12-14.md）", "status": "保留", "priority": "高"},
+  {"id": "math2-duplicates", "title": "数学Ⅱ 内容重複22組と QUANTUM「同値重複0」の食い違いを QUANTUM 側で確認", "status": "未着手", "priority": "中"},
+  {"id": "mathC-vector-release", "title": "数学C ベクトル 1,368問（公開候補として確定）：非公開登録済み（管理画面で全件確認）→ 教員確認（50形式・159問）→ 管理者承認後に配信版（数学A・Ⅱを含む）の公開", "status": "検証待ち", "priority": "中"},
+  {"id": "math-katex-release-check", "title": "KaTeXのiPhone/iPad実機確認", "status": "検証待ち", "priority": "高", "evidence": "全体CI合格、本番Pages公開済。教員プレビュー等で実問題・解説・選択肢・長い数式・Weekly動作を実端末確認。障害時は ?mathRenderer=legacy。"},
+  {"id": "wif-live", "title": "鍵なし接続の初回確認", "status": "完了", "priority": "高", "evidence": "GitHub Actions run 49996548639 のOIDC認証・DBメタデータ確認ステップ成功。文書操作なし。"},
+  {"id": "rules-live-approval", "title": "Rules専用IAMと承認環境の設定・実接続", "status": "検証待ち", "priority": "高"}
+ ],
+ "bugs": [
+  {"id": "no-delivery-files", "title": "積み重ねのままでは問題配信ファイルがなく生徒に問題が出ない（#19で修正。最初の版の公開は未実施）", "status": "fixed"},
+  {"id": "trial-banks-public", "title": "旧体験版の問題ファイルが公開URLから取得可能（ツリーから削除（マージで反映）。履歴は残存）", "status": "open"},
+  {"id": "prefetch-selection-reset", "title": "目録の先読み完了時に単元選択が全選択に戻る（低速回線）（低速回線で発生。修正済み）", "status": "fixed"}
+ ],
+ "tests": {"lastRunAt": "2026-12-18", "passed": 34, "failed": 0, "skipped": 0, "source": "対象単体（combined-refresh、classroom-refresh、review-reuse、weekly-multi）。CI待ち。"},
+ "deploy": {"status": "success", "at": "2026-12-17", "url": "https://bbmathteacher.github.io/Math-practice/", "source": "GitHub Pages run 49971422840（2c66324）。公開ホームで新スクリプト版とWeekly/Safari修正版を確認。認証後の実機確認は未実施。 今回はフロントエンドのみ。Firestore Rulesの適用状態は別途確認。"},
+ "dependencies": [
+  {"app": "BB Education", "status": "implemented", "kind": "ポータルからのリンク（2026-12-09 確認）"},
+  {"app": "Test Craft", "status": "planned", "kind": "定期テスト前の反復確認テスト（docs/test-craft-repeat-review.md、提案段階）"},
+  {"app": "Class Reaction", "status": "planned", "kind": "自己申告と正答率の比較（docs/class-reaction-integration.md、実装待ち）"},
+  {"app": "BB Education", "status": "planned", "kind": "共通名簿・生徒カルテ（Firebaseは別プロジェクト。連携方式は未定）"},
+  {"app": "BB QUANTUM", "status": "implemented", "kind": "単元別エクスポート（unit-bank、schemaVersion 2）を --from-unit-bank で取り込み、Firestore に公開。承認済みは現在0問"}
+ ],
+ "resources": {"firebaseProject": "pc-challenge-7245a", "notes": "専用プロジェクト（Spark）。本番の読み書き・容量は未取得（null）。推計（100人・教員1人）：改修後の読み取り/日 30問 約5,440・100問 約11,040（改修前 23,734・72,734）、書き込み/日 30問 700・100問 2,100。容量は30問/日で3年 約1.05 GiB（docs/answer-queue-2026-12-14.md）。共有プロジェクト bb-education-cf310 は main の公開版が使用中。数学C ベクトル（推計、未登録）：問題文書 約1.6 MB＋配信ファイル 約1.6 MB、登録時の書き込み 約1,370回（1回限り）、教員の「従来の教材管理」を開くたびの読み取り +約1,370"},
+ "handover": "HANDOVER.md"
 }

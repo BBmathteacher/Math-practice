@@ -1,5 +1,10 @@
 # HANDOVER — Math Practice
 
+## 2026-12-23 低コスト運用（claude/p0-04-low-cost、未マージ）
+- `usage-saver.js`（節約モード）、`usage-meter.js`（端末内の計測）、`firebase-auth.js` の読み取り統合、`tests/firestore-inventory.test.cjs`（読み取りの監視）。Rules の変更なし。
+- 説明・費用の見通し・Blaze への移行手順：`docs/low-cost-operations.md`。段階を決めるのは Dev Core の日次監視（別PR）。先に取り込んでも動きは変わらない。
+- 新しい `get()` や `onSnapshot()` を足すと `firestore-inventory` が失敗する。上限を付け、常時受信は理由を書いて登録する。
+
 ## 2026-12-20 数学Ⅲの章名・管理スクリプトの鍵なし連携
 - `app.js` のカリキュラム：数学Ⅲ「極限」→「関数と極限」。既存の公開教材・学習記録は変更しない（数学Ⅲの公開教材はまだない）。
 - `scripts/admin-target.cjs`：`GOOGLE_APPLICATION_CREDENTIALS` が鍵ファイルなら従来どおり拒否し、鍵なし連携（`type: external_account`）なら許可。試験 `tests/admin-target.test.cjs`（5件）を CI に追加。
