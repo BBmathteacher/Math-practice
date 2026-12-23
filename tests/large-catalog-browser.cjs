@@ -159,12 +159,7 @@ async function run(name){
   }finally{await browser?.close();}
 }
 server.listen(PORT,"127.0.0.1",async()=>{
-  try{for(const b of (process.env.BROWSERS||"chromium").split(",")){
-    try{await run(b);}
-    // Playwright's WebKit for Linux sometimes stops as a whole on the shared runners (about 1 run in 5, also before this
-    // change). One new start is allowed and printed; a second stop, or any wrong result, fails.
-    catch(e){if(!/browser has been closed|Target closed|Target crashed/i.test(e.message))throw e;console.log("NOTE "+b+": the browser itself stopped, started once more");await run(b);}
-  }}
+  try{for(const b of (process.env.BROWSERS||"chromium").split(","))await run(b);}
   catch(e){console.error(e);process.exitCode=1;}
   finally{server.close();server.closeAllConnections?.();}
 });

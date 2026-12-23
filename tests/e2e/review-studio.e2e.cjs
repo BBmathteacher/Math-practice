@@ -314,6 +314,25 @@ async function main() {
     check("phone: editor has no stray placeholder text", !/null|undefined/.test(await tp.page.locator(".rv-pane").textContent()));
     await shot(tp.page, "teacher-editor-phone");
 
+    // ---- After years of use: more rows than one request may return ----------------------------------
+    const bulk = async (n, one) => { for (let i = 0; i < n; i += 25) await Promise.all(Array.from({length: Math.min(25, n - i)}, (_, k) => {
+      const [doc, row, stamps] = one(i + k), fields = Object.fromEntries([...Object.entries(row).map(([key, x]) => [key, v(x)]), ...Object.entries(stamps).map(([key, at]) => [key, {timestampValue: new Date(at).toISOString()}])]);
+      return fetch(`${FS}/${doc}`, {method: "PATCH", headers: {"Content-Type": "application/json", Authorization: "Bearer owner"}, body: JSON.stringify({fields})}).then(r => { if (!r.ok) throw new Error(doc + " " + r.status); });
+    })); };
+    const DAY = 86400000, serial = n => "00000000-0000-4000-8000-" + String(n).padStart(12, "0"), first = (await list("mpReviewItems"))[0].fields;
+    await bulk(230, n => [`mpReviewSubmissions/${serial(n)}_${s.uid}`, {uid: s.uid, classId: CLASS, deliveryId: serial(n), title: "昔の記録" + n, seat: 7, answers: "[]", elapsedMs: 1000}, {submittedAt: Date.now() - (n + 2) * DAY}]);
+    await bulk(130, n => [`mpReviewItems/${serial(n)}`, {...Object.fromEntries(["subject", "scope", "format", "origin", "content", "hash"].map(k => [k, first[k].stringValue])), title: "昔の教材" + n, rightsConfirmed: true, status: "draft",
+      createdBy: "someone", updatedBy: "someone"}, {createdAt: Date.now() - (n + 9) * DAY, updatedAt: Date.now() - (n + 9) * DAY}]);
+    await s.page.reload(); await s.page.click("[data-role=student]");
+    await s.page.locator("#student-review-card .rv-history-link").click();
+    const rowsOf = s.page.locator("dialog.rv-run .history-row"); await rowsOf.first().waitFor();
+    check("student, 231 submissions: the newest first, 30 at a time", (await rowsOf.count()) === 30 && /E2E/.test(await rowsOf.first().textContent()) && /昔の記録28/.test(await rowsOf.last().textContent()), await rowsOf.last().textContent());
+    for (let i = 0; i < 7; i++) await s.page.locator("dialog.rv-run button:text-is('前の記録を見る')").click();
+    check("student, 231 submissions: every one can be reached", (await rowsOf.count()) === 231 && /昔の記録229/.test(await rowsOf.last().textContent()) && (await s.page.locator("dialog.rv-run button:text-is('前の記録を見る')").count()) === 0, await rowsOf.count());
+    await tp.page.reload(); await tp.page.click("[data-role=teacher]");
+    await tp.page.waitForSelector("#teacher-home-view:not(.hidden)"); await tp.page.click("#teacher-review-studio"); await tp.page.waitForSelector(".rv-item");
+    check("teacher, more than 100 materials: the oldest is in the list", (await tp.page.locator(".rv-item:has-text('昔の教材129')").count()) === 1, await tp.page.locator(".rv-item").count());
+
     for (const [name, x] of [["teacher", t], ["student-phone", s], ["student-tablet", s2], ["student-other", s3], ["teacher-phone", tp]]) {
       check(`${name}: no page errors`, x.errors.length === 0, x.errors);
     }

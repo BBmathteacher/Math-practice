@@ -169,11 +169,21 @@
   const T = {host:null, items:null, loading:null, tab:"bank", editing:null, filter:{mine:false, status:"active", text:""}, picked:[], deliveries:new Map(),
     tray:[], scope:null, filter2:{}, photo:{text:"", explanation:"", results:null, problems:null, url:null}};
 
+  // Pages of 100 (the most the Rules allow in one request): with one page only, older rows would be missing without any message.
+  async function allPages(query, pages = 20) {
+    const docs = [];
+    for (let page = 0; page < pages; page++) {
+      const snap = await (docs.length ? query.startAfter(docs.at(-1)) : query).limit(100).get({source:"server"});
+      docs.push(...snap.docs);
+      if (snap.size < 100) break;
+    }
+    return docs;
+  }
   async function loadItems(force) {
     if (T.items && !force) return T.items;
     if (!T.loading) {
-      T.loading = db().collection("mpReviewItems").orderBy("updatedAt", "desc").limit(100).get({source:"server"})
-        .then(snap => { T.items = snap.docs.map(d => ({id:d.id, ...d.data()})); return T.items; })
+      T.loading = allPages(db().collection("mpReviewItems").orderBy("updatedAt", "desc"))
+        .then(docs => { T.items = docs.map(d => ({id:d.id, ...d.data()})); return T.items; })
         .finally(() => { T.loading = null; });
     }
     return T.loading;
@@ -1091,9 +1101,9 @@
     dialog.addEventListener("close", () => dialog.remove(), {once:true});
     document.body.append(dialog); dialog.showModal();
     try {
-      const snap = await db().collection("mpReviewSubmissions").where("uid", "==", uid()).limit(30).get({source:"server"});
-      const rows = snap.docs.map(d => d.data()).sort((a, b) => ms(b.submittedAt) - ms(a.submittedAt));
-      body.replaceChildren(...(rows.length ? rows.map(r => {
+      const rows = (await allPages(db().collection("mpReviewSubmissions").where("uid", "==", uid()))).map(d => d.data())
+        .sort((a, b) => ms(b.submittedAt) - ms(a.submittedAt));
+      const row = r => {
         const b = el("button", {type:"button", className:"secondary-button compact", textContent:"答え合わせを見る"});
         b.onclick = async () => {
           b.disabled = true;
@@ -1105,7 +1115,12 @@
           } catch (error) { b.disabled = false; alert("表示できませんでした（" + (error.message || error.code) + "）。"); }
         };
         return el("div", {className:"history-row"}, el("div", {}, el("strong", {textContent:r.title || "5min Review"}), el("small", {textContent:"提出 " + fmt(r.submittedAt)})), b);
-      }) : [el("p", {className:"empty-state", textContent:"まだ記録がありません。"})]));
+      };
+      body.replaceChildren(...(rows.length ? [] : [el("p", {className:"empty-state", textContent:"まだ記録がありません。"})]));
+      const more = el("button", {type:"button", className:"secondary-button compact", textContent:"前の記録を見る"});
+      let shown = 0;
+      more.onclick = () => { more.remove(); body.append(...rows.slice(shown, shown += 30).map(row)); if (shown < rows.length) body.append(more); };
+      more.onclick();
     } catch (error) { body.replaceChildren(el("p", {className:"auth-error", textContent:"読み込めませんでした（" + (error.code || error.message) + "）。"})); }
   }
 
