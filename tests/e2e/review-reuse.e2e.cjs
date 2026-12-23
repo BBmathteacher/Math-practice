@@ -303,6 +303,32 @@ async function main() {
     await pane.locator("button:text-is('似た問題を探す')").click();
     await t.page.waitForFunction(() => /LA-/.test(document.querySelector(".rv-cand")?.textContent || ""));
     check("photo: the SPECTRA problem finds the log family", /対数/.test(await pane.locator(".rv-cand").first().textContent()));
+    // BB SPECTRA's photo search: candidates by question ID. Every one is confirmed next to the photo before it can be chosen.
+    const sha = require("node:crypto").createHash("sha256").update(PNG).digest("hex"), trayRows = () => t.page.locator(".rv-tray-row").count(), had = await trayRows();
+    const search = {schema: "bb/review-candidates/v1", photo: sha, confidence: "high", reasons: [], read: "合成 [unreadable] log", candidates: [
+      {id: "e2e-LB-1", subject: SUBJECT, material: MATERIAL, score: 0.91, numbers: 1}, {id: "e2e-LA-2", subject: SUBJECT, material: MATERIAL, score: 0.6, numbers: 0.5}, {id: "e2e-not-published", subject: SUBJECT, material: MATERIAL, score: 0.5, numbers: 0.5}]};
+    const choosePhoto = buffer => pane.getByLabel("問題の写真を撮る・選ぶ").setInputFiles({name: "photo.png", mimeType: "image/png", buffer});
+    const load = async x => pane.getByLabel("BB SPECTRA の解析結果（JSON）").setInputFiles({name: "x.review.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(x))});
+    const found = t.page.locator(".rv-found"), pick = n => found.locator(".rv-cand").nth(n).locator(".rv-cand-head button");
+    await resetOps(t.page);
+    await choosePhoto(PNG); await load(search); await found.locator(".rv-cand").nth(1).waitFor();
+    check("photo search: ranked candidates from the approved catalog, unpublished ones left out", (await found.locator(".rv-cand").count()) === 2 && /LB-1/.test(await found.locator(".rv-cand").first().textContent()) && /1問は、公開中の教材にない/.test(await found.textContent()));
+    check("photo search: no candidate can be chosen before it was compared with the photo", await pick(0).isDisabled() && await pick(1).isDisabled());
+    check("photo search: differing numbers are named", /数値の違いあり/.test(await found.locator(".rv-cand").nth(1).textContent()));
+    await found.locator(".rv-look input").first().check();
+    await pick(0).click();
+    check("photo search: a confirmed candidate goes to the tray", (await trayRows()) === had + 1);
+    await shot(t.page, "teacher-photo-search-pc");
+    await choosePhoto(Buffer.concat([PNG, Buffer.from([0])]));
+    check("photo search: another photo clears the candidates", (await found.locator(".rv-cand").count()) === 0);
+    await load({...search, confidence: "low", reasons: ["読めない部分が多い"]}); await found.locator(".rv-cand").first().waitFor();
+    check("photo search: a result of another photo and a low confidence are said clearly", /別のもの/.test(await found.locator(".rv-warn").first().textContent()) && /確かな候補がありません/.test(await found.textContent()) && /読めない部分/.test(await found.textContent()));
+    await choosePhoto(PNG); await found.locator(".rv-cand").first().waitFor();
+    check("photo search: the same photo is not searched twice on this device", /検索済み/.test(await pane.textContent()));
+    check("photo search: neither text nor photo is kept", await t.page.evaluate(() => { const k = Object.keys(localStorage).find(x => x.startsWith("mp-review-photos:")); return Boolean(k) && !/合成|blob|base64/.test(localStorage.getItem(k)); }));
+    check("photo search: nothing written, nothing uploaded", (await ops(t.page)).writes === 0 && uploads.length === 0);
+    await load({...search, photo: "broken"}); await t.page.waitForFunction(() => /壊れて/.test(document.querySelector(".rv-pane")?.textContent || ""));
+    check("photo search: a damaged file is refused", true);
     // No similar question: the shortage is shown and leads to 教材から作成.
     await pane.getByLabel("問題文（主要な部分）").fill("ベクトル a と b の内積を求めよ。");
     await pane.locator("button:text-is('似た問題を探す')").click();

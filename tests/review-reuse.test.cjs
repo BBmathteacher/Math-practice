@@ -128,3 +128,33 @@ test("P3: answered catalog questions become learning records (blank answers are 
   assert.ok(!("text" in rows[0]) && !("answer" in rows[0]));
   assert.deepEqual(core.historyRows("d", parts, [["9"], ["x"], []]), []);
 });
+
+const photoCheck = require("../photo-check.js");
+const FOUND = {schema:"bb/review-candidates/v1", photo:"a".repeat(64), confidence:"high", reasons:[], read:"$x^2$ を解け", candidates:[{id:"a", subject:"数学Ⅱ", material:"m2", score:0.9, numbers:1}, {id:"b", subject:"数学Ⅱ", material:"m2", score:0.8, numbers:0.5}]};
+
+test("photo search results: known fields only, unknown confidence is low, damaged files are refused", () => {
+  const f = match.reviewCandidates(JSON.stringify({...FOUND, extra:"x", candidates:[...FOUND.candidates, {...FOUND.candidates[0]}, {id:"c"}, null, {id:"d", subject:"s", material:"m", score:"9", numbers:7}]}));
+  assert.deepEqual(f.candidates.map(c => [c.id, c.score, c.numbers]), [["a", 0.9, 1], ["b", 0.8, 0.5], ["d", 0, null]]);
+  assert.equal(f.extra, undefined); assert.equal(f.confidence, "high");
+  assert.equal(match.reviewCandidates({...FOUND, confidence:"sure"}).confidence, "low");
+  assert.equal(match.reviewCandidates({...FOUND, candidates:[]}).confidence, "low");
+  assert.throws(() => match.reviewCandidates({...FOUND, photo:"x"}), /壊れて/);
+  assert.equal(match.reviewCandidates({problems:[]}), null);
+});
+
+// Lines of "print": dark strokes on paper of a given brightness.
+function page(w, h, {paper = 230, ink = 30, stroke = 3, height = 26, blur = 0} = {}) {
+  let g = Float32Array.from({length:w * h}, (_, i) => paper + (i * 7919 % 5) - 2);
+  for (let y = 40; y + height < h - 20; y += height * 2) for (let x = Math.round(w * 0.12); x < w * 0.88; x += 14) for (let dy = 0; dy < height; dy++) for (let dx = 0; dx < stroke; dx++) g[(y + dy) * w + x + dx] = ink;
+  for (let k = 0; k < blur; k++) { const n = g.slice(); for (let i = 2; i < n.length - 2; i++) n[i] = (g[i - 2] + g[i - 1] + g[i] + g[i + 1] + g[i + 2]) / 5; g = n; }
+  return Uint8Array.from(g);
+}
+test("photo check: a good picture passes; dark, faint, blurred and distant ones are named", () => {
+  const say = (o, scale = 1) => photoCheck.advice(photoCheck.measure(page(700, 500, o), 700, 500), scale).join();
+  assert.equal(say({}), "");
+  assert.match(say({paper:70, ink:10}), /暗すぎ/);
+  assert.match(say({paper:200, ink:165}), /うすく/);
+  assert.match(say({blur:14, stroke:7}), /ピント/);
+  assert.match(say({height:9}), /近づいて/);
+  assert.equal(say({height:9}, 0.4), "", "small only in the reduced picture");
+});
