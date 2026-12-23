@@ -321,10 +321,13 @@ async function run(browser, name, viewport, classId) {
   await t.page.click("#teacher-accounts");
   await t.page.waitForSelector("#account-panel select option[value='" + classId + "']", {state: "attached"});
   await t.page.waitForSelector("#teacher-home-view #account-panel .account-row.is-pending");
-  check(`${name}: roster is a genuine horizontal table row`, await t.page.locator("#account-panel tr.account-row").first().evaluate(row=>{
+  check(`${name}: roster is a genuine horizontal table row`, await t.page.waitForFunction(()=>{
+    // The table is drawn again when learning records arrive: look the row up each time, never a replaced one.
+    const row=document.querySelector("#account-panel tr.account-row");
+    if(!row) return false;
     const cells=[...row.cells].map(c=>c.getBoundingClientRect());
     return getComputedStyle(row).display==="table-row"&&cells[2].left>cells[1].left&&Math.abs(cells[2].top-cells[1].top)<1;
-  }));
+  },null,{timeout:10000}).then(()=>true,()=>false));
   check(`${name}: teacher sees the class code`, (await t.page.locator("#account-panel .join-code").textContent()) === code);
   await t.page.waitForFunction(() => document.querySelectorAll("#account-panel .account-row.is-pending").length === 2);
   check(`${name}: teacher sees applicant name`, (await t.page.locator("#account-panel .account-row").first().textContent()).includes("合成 生徒" + name));

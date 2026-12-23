@@ -3,10 +3,13 @@
 // document ID is the SHA-256 of their body), so a verified copy is kept on the device and never fetched again;
 // only the small live root (mpCatalog/current) is read once per sign-in.
 (function (root) {
-  const CACHE = "mp-bank-v1";
+  // Unit files hold question bodies and leave the device at sign-out. Catalog pages hold IDs, unit names and counts
+  // only; they stay, so the next sign-in on a shared device does not read the whole catalog again. A refusal by the
+  // Rules (suspension, emergency stop) removes both.
+  const CACHE = "mp-bank-v1", PAGES = "mp-bank-pages-v1";
   // Above the whole catalog plus every unit (about 840 files at 45,617 questions). With a lower limit the oldest copies,
   // which are the catalog pages, went first, and every sign-in read the catalog again.
-  const MAX_ENTRIES = 1500;
+  const MAX_ENTRIES = 1500, MAX_PAGES = 400;
   const hashName = /(?:^|\/)(index\/)?([a-f0-9]{64})\.json$/;
 
   function localCache(storage = root.caches) {
@@ -14,19 +17,28 @@
     const key = hash => new Request(new URL("/__mp-bank/" + hash, root.location?.href || "https://mp.invalid/").href);
     let timer = 0;
     async function trim() {
-      try {
-        const cache = await storage.open(CACHE), keys = await cache.keys();
-        for (const old of keys.slice(0, Math.max(0, keys.length - MAX_ENTRIES))) await cache.delete(old);
+      for (const [name, max] of [[CACHE, MAX_ENTRIES], [PAGES, MAX_PAGES]]) try {
+        const cache = await storage.open(name), keys = await cache.keys();
+        for (const old of keys.slice(0, Math.max(0, keys.length - max))) await cache.delete(old);
       } catch { /* the next burst tries again */ }
     }
+    const text = async (name, hash) => (await (await storage.open(name)).match(key(hash)))?.text() ?? null;
+    const write = async (name, hash, body) => (await storage.open(name)).put(key(hash), new Response(body, {headers: {"content-type": "application/json"}}));
     return {
-      async get(hash) {
-        try { return await (await (await storage.open(CACHE)).match(key(hash)))?.text() ?? null; } catch { return null; }
-      },
-      async put(hash, body) {
+      async get(hash, page = false) {
         try {
-          const cache = await storage.open(CACHE);
-          await cache.put(key(hash), new Response(body, {headers: {"content-type": "application/json"}}));
+          if (!page) return await text(CACHE, hash);
+          const kept = await text(PAGES, hash);
+          if (kept !== null) return kept;
+          // Pages saved by the previous version lie among the units: move them instead of reading them again.
+          const old = await text(CACHE, hash);
+          if (old !== null) { await write(PAGES, hash, old); await (await storage.open(CACHE)).delete(key(hash)); }
+          return old;
+        } catch { return null; }
+      },
+      async put(hash, body, page = false) {
+        try {
+          await write(page ? PAGES : CACHE, hash, body);
           // Listing every copy is slow in Safari (350 files took 30 s when each write listed them): once after a burst.
           clearTimeout(timer);
           timer = setTimeout(trim, 3000);
@@ -34,7 +46,7 @@
         } catch { /* quota or private mode: work without the device cache */ }
       },
       trim,
-      async remove(hash) { try { await (await storage.open(CACHE)).delete(key(hash)); } catch { /* ignore */ } },
+      async remove(hash) { for (const name of [CACHE, PAGES]) try { await (await storage.open(name)).delete(key(hash)); } catch { /* ignore */ } },
     };
   }
 
@@ -59,14 +71,15 @@
           const snap = await read(db.collection("mpCatalog").doc("current"));
           stats.lastStatus = snap.exists ? 200 : 404;
           if (!snap.exists) return new Response("no release", {status: 404});
+          stats.release = snap.data().release || null;
           return new Response(snap.data().body);
         }
         const match = path.match(hashName);
         if (!match) return new Response("not found", {status: 404});
-        const hash = match[2], collection = match[1] ? "mpCatalogPages" : "mpUnits";
+        const hash = match[2], page = Boolean(match[1]), collection = page ? "mpCatalogPages" : "mpUnits";
         // After a failed decode the loader asks for "reload": skip the device copy and replace it.
         if (cache && options.cache !== "reload") {
-          const body = await cache.get(hash);
+          const body = await cache.get(hash, page);
           if (body !== null && await digest(body, subtle) === hash) { stats.cacheHits++; return new Response(body); }
           if (body !== null) await cache.remove(hash);
         }
@@ -76,7 +89,7 @@
         stats.lastStatus = snap.exists ? 200 : 404;
         if (!snap.exists) return new Response("missing", {status: 404});
         const body = snap.data().body;
-        if (cache && await digest(body, subtle) === hash) await cache.put(hash, body);
+        if (cache && await digest(body, subtle) === hash) await cache.put(hash, body, page);
         return new Response(body);
       } catch (error) {
         // permission-denied (not approved, suspended, emergency stop) and network errors surface as unavailable.
@@ -91,8 +104,8 @@
     return {fetcher, stats, base: new URL("https://mp-bank.invalid/")};
   }
 
-  async function clear(storage = root.caches) {
-    try { if (storage?.delete) await storage.delete(CACHE); } catch { /* ignore */ }
+  async function clear(storage = root.caches, {keepPages = false} = {}) {
+    for (const name of keepPages ? [CACHE] : [CACHE, PAGES]) try { if (storage?.delete) await storage.delete(name); } catch { /* ignore */ }
   }
 
   root.MathPracticeQuestionSource = {create, clear, localCache};

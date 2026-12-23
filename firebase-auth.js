@@ -281,7 +281,7 @@
   document.getElementById("auth-logout")?.addEventListener("click", async () => {
     // Unsent answers are sent first; if some remain the student decides (they stay on this device).
     if (window.mathPracticeBeforeLogout && !(await window.mathPracticeBeforeLogout())) return;
-    window.MathPracticeHistoryCache?.clearAll();window.MathPracticeQuestionSource?.clear();
+    window.MathPracticeHistoryCache?.clearAll();window.MathPracticeQuestionSource?.clear(undefined,{keepPages:true});
     if (auth) await auth.signOut();
     location.reload();
   });
