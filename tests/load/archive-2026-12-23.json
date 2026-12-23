@@ -1,0 +1,17 @@
+{
+ "kind": "measured with tests/load/archive-scale.cjs on synthetic records; sizes by Firestore's documented rules",
+ "students": 300,
+ "questions": 100000,
+ "months": 72,
+ "records": 2626680,
+ "answers": 13133400,
+ "body": 5972308556,
+ "index": 2962895040,
+ "archive": 525976711,
+ "docs": 21600,
+ "packMs": 440584,
+ "unpackMs": 32221,
+ "maxDoc": 35398,
+ "maxUnpackMs": 119,
+ "studentMonths": 21600
+}
