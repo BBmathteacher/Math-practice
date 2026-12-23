@@ -77,7 +77,7 @@
   {"id": "rules-controlled-release", "title": "Rules 承認付き反映の準備", "implemented": true, "verified": true, "released": false, "evidence": "最新統合CI3/3（50216178406）、PR #51 main統合5d2513b。本番操作無効。"},
   {"id": "private-bank-runner-budget", "title": "非公開登録クライアント：単一ランナーの永続日次予約・再送停止", "implemented": true, "verified": true, "released": false, "evidence": "tests/private-bank-client.test.cjs ローカル5件合格。模擬通信のみ、本番未接続。分散上限ではない"},
   {"id": "low-cost-operations", "title": "低コスト運用：読み取りの統合・節約モード・端末内の計測・読み取り箇所の監視", "implemented": true, "verified": true, "released": false, "evidence": "CI 全件合格。実測：教員ログイン 190→144、生徒 36→34（読み取り）。docs/low-cost-operations.md"},
-  {"id": "review-photo-search", "title": "5min Review の写真検索との接続", "implemented": true, "verified": false, "released": false, "evidence": "単体試験に合格。ブラウザ試験はPRのCIで確認。docs/5min-review-photo-search.md"}
+  {"id": "review-photo-search", "title": "5min Review の写真検索との接続", "implemented": true, "verified": true, "released": false, "evidence": "単体試験とブラウザ試験（エミュレータ）に合格。docs/5min-review-photo-search.md"}
  ],
  "tasks": [
   {"id": "combined-refresh-ci", "title": "PR #54回帰・権限・本番反映前承認", "status": "検証待ち", "priority": "高"},
