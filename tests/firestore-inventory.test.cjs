@@ -29,7 +29,59 @@ function reads(file) {
   return out;
 }
 const all = files.flatMap(reads);
-module.exports = {all, LISTENERS};
+// Every place where the app may store data (the documents of the Rules), and where its content comes from. 原本 = the only copy
+// of a fact. A new feature first uses what is already here: an answer is stored once, in mathPracticeAttempts, and points,
+// levels or totals are calculated from it. A new entry needs a reason why it cannot be calculated from the others.
+const STORED = {
+  "mathPracticeAttempts/{id}": "原本：学習記録（5問で1件）",
+  "mpLearning/{uid}": "学習記録の集計：苦手克服・間隔反復の状態、累計",
+  "mpLearning/{uid}/parts/{part}": "学習記録の集計：締めていない月の解答",
+  "mpLearningMonths/{id}": "学習記録の集計：カルテ用の月別件数",
+  "mpClassMonths/{id}": "学習記録の集計：クラスの初回正答率",
+  "mpClassFirst/{id}": "学習記録の集計：初回かどうかの印",
+  "mpAccess/{uid}": "原本：利用者の区分・クラス・番号",
+  "mpRoster/{key}": "原本：出席番号の重複防止",
+  "mpClasses/{classId}": "原本：クラスの設定",
+  "mpClassCodes/{code}": "原本：クラスコード",
+  "mpSettings/access": "原本：緊急停止",
+  "mpSettings/weeklyRelease": "原本：Weekly の公開設定",
+  "mpSettings/learningState": "原本：月次集約を使うクラス",
+  "mpClasses/{classId}/examPlans/{planId}": "原本：定期テスト対策の計画",
+  "mpClasses/{classId}/examPlans/{planId}/missions/{mid}": "原本：計画の出題範囲（解放前は読めないように分ける）",
+  "mpClasses/{classId}/examPlans/{planId}/progress/{id}": "原本：計画の達成状況",
+  "mpClasses/{classId}/weekly/event": "原本：Weekly の設定（1件だけの旧形式）",
+  "mpClasses/{classId}/weekly/{id}": "原本：Weekly の設定（旧形式）",
+  "mpClasses/{classId}/weeklyEvents/{eventId}": "原本：Weekly の設定",
+  "mpWeeklyDaily/{id}": "原本：Weekly の受験（1日1回の旧形式）",
+  "mpWeeklyClaims/{id}": "原本：Weekly の受験と得点",
+  "mpClasses/{classId}/weeklyScores/{rankId}": "写し：順位表。級友に見せるため、UID を除いて同時に書く（旧形式）",
+  "mpClasses/{classId}/weeklyEvents/{eventId}/boards/{period}/scores/{rankId}": "写し：順位表。級友に見せるため、UID を除いて同時に書く",
+  "mpClasses/{classId}/weeklyEvents/{eventId}/aggregateMembers/{uid}": "原本：順位表で使う無作為の番号",
+  "mpClasses/{classId}/weeklyEvents/{eventId}/aggregateScores/{rankId}": "集計：期間を通した得点。級友に見せるため、UID を除いて書く",
+  "mpReviewItems/{itemId}": "原本：5min Review の問題（教員だけ）",
+  "mpClasses/{classId}/reviews/{deliveryId}": "写し：配信した問題。生徒に答えを渡さないため分ける",
+  "mpClasses/{classId}/reviewKeys/{deliveryId}": "写し：配信した問題の答え。提出後だけ読める",
+  "mpReviewSubmissions/{id}": "原本：5min Review の提出",
+  "mpUnits/{hash}": "原本：教材（単元ごと）",
+  "mpCatalog/current": "目録：公開中の版",
+  "mpCatalogPages/{hash}": "目録：問題IDと単元の対応",
+  "mpReleases/{version}": "原本：版の記録",
+  "mathPracticeMaterials/{id}": "原本：教材の公開状態と難易度",
+  "mathPracticeQuestions/{id}": "原本：旧形式の問題",
+  "mathPracticeReports/{id}": "原本：問題の誤りの報告",
+};
+const stored = () => {
+  const stack = [], out = [];
+  for (const line of fs.readFileSync(path.join(root, "firestore.math-practice.rules"), "utf8").replace(/\/\/.*$/gm, "").split("\n")) {
+    const m = line.match(/match \/(.+?) \{\s*(.*)$/), depth = line.match(/^ */)[0].length;
+    if (!m) continue;
+    while (stack.length && stack.at(-1)[0] >= depth) stack.pop();
+    stack.push([depth, m[1]]);
+    if (!m[1].startsWith("databases/")) out.push(stack.slice(1).map(x => x[1]).join("/"));
+  }
+  return out;
+};
+module.exports = {all, LISTENERS, STORED};
 if (process.argv.includes("--list")) {
   console.log("| ファイル | 行 | 種類 | 1回の上限 |\n|---|---:|---|---|");
   for (const r of all) console.log(`| ${r.file} | ${r.line} | ${r.live ? "常時受信" : "取得"} | ${r.live ? LISTENERS[r.file]?.[1] || "未登録" : r.bound || "**なし**"} |`);
@@ -43,5 +95,8 @@ if (process.argv.includes("--list")) {
   test("every read has an upper bound", () => {
     assert.ok(all.length > 60, "the scan still finds the reads");
     assert.deepEqual(all.filter(r => !r.live && !r.bound).map(r => `${r.file}:${r.line} ${r.at}`), []);
+  });
+  test("every stored document is listed with its origin, so the same fact is not stored twice", () => {
+    assert.deepEqual(stored().sort(), Object.keys(STORED).sort());
   });
 }
