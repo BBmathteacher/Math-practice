@@ -17,7 +17,8 @@ ACCOUNT = f"mp-material-release@{PROJECT}.iam.gserviceaccount.com"
 RESOURCE = f"https://iam.googleapis.com/v1/projects/{PROJECT}/serviceAccounts/{ACCOUNT}"
 USER, TITLE, HOURS = "roles/iam.workloadIdentityUser", "mp-material-window", 2
 KINDS = {"gate-test": "経路の確認だけ（本番への書き込みなし）", "bulk-stage": "教材の登録（生徒には非公開）", "bulk-publish": "確認済み教材の公開（問題は追加しない）",
-         "bulk-revise": "非公開教材の問題の差し替え（生徒に見える教材は変わらない）"}
+         "bulk-revise": "非公開教材の問題の差し替え（生徒に見える教材は変わらない）",
+         "bulk-correct": "公開中の問題の誤記の訂正（問題文だけ。正答・選択肢・問題数は変わらない）"}
 MAX_WITHDRAWN = 50  # a replacement may take a few questions out; more than this is not a replacement
 
 
