@@ -30,7 +30,7 @@ function validatePackage(raw, checksum, {maxDocuments, allowedMaterials}) {
   if (p.materials.length + p.questions.length > maxDocuments) reject("DOCUMENT_BUDGET", 413);
   const materials = new Map();
   for (const m of p.materials) {
-    if (!exact(m,["id","title","subject","chapter"]) || !MATERIAL.test(m.id ?? "") || !isId(m.id) ||
+    if (!exact(m,["id","title","subject","chapter","level"]) || !MATERIAL.test(m.id ?? "") || !isId(m.id) ||
         materials.has(m.id) || !isText(m.title,512) || !isText(m.subject,128) || !isText(m.chapter,512)) reject();
     if (!allowedMaterials.has(m.id)) reject("MATERIAL_NOT_ALLOWED",403);
     materials.set(m.id,m);
@@ -43,7 +43,7 @@ function validatePackage(raw, checksum, {maxDocuments, allowedMaterials}) {
     originals.set(r.id,r.materialId);
   }
   for (const q of p.questions) {
-    if (!exact(q,["id","originalId","kind","materialId","problemNumber","text","choices","answer","explanation","mathFormat","classification","figure"]) ||
+    if (!exact(q,["id","originalId","kind","level","materialId","problemNumber","text","choices","answer","explanation","mathFormat","classification","figure"]) ||
         !isId(q.id) || !["類題","演習"].includes(q.kind) || !materials.has(q.materialId) ||
         (q.kind === "類題" && originals.get(q.originalId) !== q.materialId) ||
         (q.kind === "演習" && q.originalId != null) || !isText(q.text) || !isText(q.explanation) ||
@@ -76,7 +76,7 @@ async function createPrivateBank(validated, {db, timestamp}) {
   try {
     // These two collection names are fixed in server code, never chosen by the caller.
     for (const [collection, rows, fields] of [
-      ["mathPracticeMaterials",validated.materials,["title","subject","chapter"]],
+      ["mathPracticeMaterials",validated.materials,["title","subject","chapter","level"]],
       ["mathPracticeQuestions",validated.rows,["materialId","originalId","kind","problemNumber","text","choices","answer","explanation","mathFormat","figure","subject","chapter","section","subunit"]]
     ]) {
       for (let i=0;i<rows.length;i+=5) {

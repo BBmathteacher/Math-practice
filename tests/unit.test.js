@@ -22,6 +22,20 @@ test("v2 package: materials, practice rows, unpublished", () => {
   assert.equal(out.rows[0].sourceJson, JSON.stringify({ system: "generator" }));
   assert.deepEqual(out.materials[0], { id: "m2-x", title: "式と証明（数学Ⅱ）", unit: "数学Ⅱ", subject: "数学Ⅱ", chapter: "式と証明" });
 });
+test("v2 keeps 初級・標準・上級 on the material, so nothing has to be set after the import", () => {
+  const load = (m, over = {}) => checkImport(v2([q(over)], [{ id: "m2-x", title: "式と証明（数学Ⅱ）", subject: "数学Ⅱ", chapter: "式と証明", ...m }]));
+  for (const level of ["beginner", "standard", "advanced"]) assert.equal(load({ level }).materials[0].level, level);
+  assert.equal(load({ level: "advanced" }, { level: "advanced" }).rows[0].level, "advanced");
+  // Older packages say it only in the title; without any mark the field stays absent (標準編 in the app, as before).
+  assert.equal(load({ title: "数学Ⅱ 式と証明（類題・初級）" }).materials[0].level, "beginner");
+  assert.equal(load({ title: "数学Ⅱ 式と証明（上級）", level: "advanced" }).materials[0].level, "advanced");
+  assert.ok(!("level" in load({}).materials[0]));
+  assert.equal(load({ title: "標準偏差（上級）" }).materials[0].level, "advanced");
+  for (const bad of ["上級", "expert", "", null, 3]) assert.throws(() => load({ level: bad }), /難易度が不正/);
+  assert.throws(() => load({ title: "式と証明（初級）", level: "advanced" }), /一致しません/);
+  assert.throws(() => load({ title: "式と証明（初級・上級）" }), /一致しません/);
+  assert.throws(() => load({ level: "advanced" }, { level: "beginner" }), /難易度が違う/);
+});
 test("v2 rejects unknown material, bad kind, bad format, duplicate choices, duplicate ids", () => {
   assert.throws(() => checkImport(v2([q({ materialId: "nope" })])));
   assert.throws(() => checkImport(v2([q({ kind: "応用" })])));

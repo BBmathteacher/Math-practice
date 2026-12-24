@@ -8,6 +8,16 @@
   const MATERIAL_ID = /^[A-Za-z0-9_-]{1,80}$/;
   const KINDS = new Set(["原題", "類題", "演習"]);
   const FORMATS = new Set([undefined, null, "texlite1"]);
+  // The app's own field on a material (materialLevel in app.js). A package names it as "level"; an older package that has
+  // it only in the title 「…（類題・初級）」 is read from there, so nobody has to set it after the import. A package that says two
+  // different things is refused. Without any mark the field stays absent, which the app shows as 標準編 (as before).
+  const LEVELS = { beginner: /初級/, standard: /標準(?!偏差|化|正規|的)/, advanced: /上級/ };
+  function levelOf(m) {
+    const named = Object.keys(LEVELS).filter(k => LEVELS[k].test(m.title));
+    if (m.level !== undefined && !Object.hasOwn(LEVELS, m.level)) throw Error("難易度が不正な教材: " + m.id);
+    if (named.length > 1 || (m.level && named.length && named[0] !== m.level)) throw Error("教材名と難易度が一致しません: " + m.id);
+    return m.level || named[0];
+  }
   const figures = () => root.MathPracticeFigure || (typeof require === "function" ? require("./math-figure.js") : null);
   const figureOk = figure => figure === undefined || figure === null || Boolean(figures()?.valid(figure));
   function checkImport(payload, existing) {
@@ -18,7 +28,8 @@
       if (!Array.isArray(payload.materials)) throw Error("教材の情報がありません");
       for (const m of payload.materials) {
         if (!m || typeof m.id !== "string" || !MATERIAL_ID.test(m.id) || materials.has(m.id) || typeof m.title !== "string" || !m.title.trim() || typeof m.subject !== "string" || !m.subject.trim()) throw Error("不正な教材: " + (m && m.id));
-        materials.set(m.id, { title: m.title.trim(), unit: m.subject.trim(), subject: m.subject.trim(), chapter: String(m.chapter || "").trim() || m.title.trim() });
+        const level = levelOf(m);
+        materials.set(m.id, { title: m.title.trim(), unit: m.subject.trim(), subject: m.subject.trim(), chapter: String(m.chapter || "").trim() || m.title.trim(), ...(level ? { level } : {}) });
       }
     }
     const known = new Set((existing.materials || []).map(m => m.id));
@@ -39,6 +50,7 @@
       const linked = practice ? q.originalId === null || q.originalId === undefined : originals.has(q && q.originalId);
       const v2ok = !v2 || (KINDS.has(q.kind) && typeof materialId === "string" && (materials.has(materialId) || known.has(materialId)) && FORMATS.has(q.mathFormat) && figureOk(q.figure));
       if (!base || !linked || !v2ok) throw Error("不正な問題: " + (q && q.id));
+      if (v2 && q.level !== undefined && q.level !== ((materials.has(materialId) ? materials.get(materialId) : (existing.materials || []).find(m => m.id === materialId))?.level ?? "standard")) throw Error("教材と難易度が違う問題: " + q.id);
       ids.add(q.id);
       const { source, ...fields } = q;
       return { ...fields, originalId: fields.originalId ?? null, sourceJson: JSON.stringify(source ?? null), subject: c.subject, chapter: c.chapter, section: c.section, subunit: c.subunit, materialId, published: false };
