@@ -1002,10 +1002,10 @@
       if (!staffInventoryLoaded) await loadStaffQuestions();
       const checked=window.MathPracticeImport.checkImport(payload,{questions:data.questions,materials:data.materials});
       const rows=checked.rows.map(q=>q.materialId==="qs035-probability"?{...q,subunit:reviewedUnit(q,q.subunit)}:q);
-      if(!confirm(rows.length+"問を非公開で登録します。既存IDは上書きせずスキップします。続行しますか？"))return;
       const db=cloud(), register=window.MathPracticeImport.registerPrivateChunk;
       const materials=payload.schemaVersion===1
         ? [{id:"qs035-probability",title:"場合の数と確率（QS）",unit:"数学A"}] : checked.materials;
+      if(!confirm(rows.length+"問を非公開で登録します。既存IDは上書きせずスキップします。\n"+materials.map(m=>"・"+materialLabel(m)).join("\n")+"\n続行しますか？"))return;
       for(let i=0;i<materials.length;i+=50) await register(db,"mathPracticeMaterials",materials.slice(i,i+50),({id,...fields})=>fields);
       for(let i=0;i<rows.length;i+=50){
         saved+=await register(db,"mathPracticeQuestions",rows.slice(i,i+50),firestoreSafe);

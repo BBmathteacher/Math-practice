@@ -67,6 +67,8 @@ async function main() {
             const existing = snaps[j].data();
             const keys = collection === "mathPracticeMaterials" ? ["subject", "chapter"] : ["materialId", "subject", "text", "choices", "answer", "explanation", "figure"];
             if (bounded && collection === "mathPracticeQuestions") keys.push("chapter", "section", "subunit", "kind", "originalId", "mathFormat");
+            // Absent means 標準 in the app. An existing material is never changed: a different level has to be looked at.
+            if (collection === "mathPracticeMaterials" && (existing.level ?? "standard") !== (chunk[j].level ?? "standard")) throw Error(bounded ? "Existing ID differs (content or classification)" : "Existing ID differs: " + chunk[j].id + " field level");
             for (const key of keys) {
               if (JSON.stringify(existing[key] ?? null) !== JSON.stringify(chunk[j][key] ?? null)) {
                 throw Error(bounded ? "Existing ID differs (content or classification)" : "Existing ID differs: " + chunk[j].id + " field " + key);
