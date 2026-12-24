@@ -171,12 +171,12 @@ async function main() {
     check("bank: opening reads at most the catalog root, subject and material pages", openOps.writes === 0 && openOps.docsRead <= 4, openOps);
     check("bank: default 2 questions / 5 minutes", await pane.getByLabel("問題数").inputValue() === "2" && await pane.getByLabel("制限時間（分）").inputValue() === "5");
     await pane.getByLabel("章").selectOption(CHAPTER); await waitInfo(t.page);
-    await pane.getByLabel("節").selectOption("合成節"); await waitInfo(t.page);
+    await pane.getByLabel("節").selectOption("高次方程式"); await waitInfo(t.page);
     await pane.getByLabel("小単元").selectOption(UNIT_A); await waitInfo(t.page);
     check("bank: subunit filter narrows to 4 questions", /条件に合う問題 4問/.test(await pane.textContent()));
     const familySel = pane.getByLabel("出題形式");
     check("bank: 出題形式 filter lists the 2 families of the subunit", (await familySel.locator("option").count()) === 3);
-    await pane.getByLabel("小単元").selectOption(""); await waitInfo(t.page);
+    await pane.getByLabel("節").selectOption(""); await waitInfo(t.page); // the two units belong to different 節
     await resetOps(t.page);
     await pane.locator("button:text-is('ランダムに選ぶ')").click();
     await t.page.waitForFunction(() => document.querySelectorAll(".rv-tray-row").length === 2);
