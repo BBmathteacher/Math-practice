@@ -247,11 +247,24 @@
     return rows;
   }
 
+  // 章・節・小単元 shown to teachers: 節 and 小単元 of the common curriculum (curriculum.js), or the registered names without it.
+  // Learning records, delivery references and the unit search keep the registered names.
+  function placed(q) {
+    const n = root.MathPracticeCurriculum?.classify(q);
+    return {chapter:q.chapter || "（章なし）", section:n?.section || q.section || "（節なし）", subunit:n?.unit || q.subunit || "（小単元なし）"};
+  }
+  // A registered unit (from the unit search) → the 章・節・小単元 that holds most of its questions, as a filter.
+  function placeOfUnit(meta, unit) {
+    const counts = new Map(), same = (a, b) => (a || "") === (b || "");
+    for (const q of meta || []) if (same(q.chapter, unit.chapter) && same(q.section, unit.section) && same(q.subunit, unit.subunit)) { const k = JSON.stringify(placed(q)); counts.set(k, (counts.get(k) || 0) + 1); }
+    const best = [...counts].sort((a, b) => b[1] - a[1])[0];
+    return best ? JSON.parse(best[0]) : {};
+  }
   // Catalog metadata (no bodies) → chapter / section / subunit outline with counts, in the order of the rows given.
   function outline(meta) {
     const chapters = new Map();
     for (const q of meta || []) {
-      const c = q.chapter || "（章なし）", s = q.section || "（節なし）", u = q.subunit || "（小単元なし）";
+      const {chapter:c, section:s, subunit:u} = placed(q);
       if (!chapters.has(c)) chapters.set(c, {name:c, count:0, sections:new Map()});
       const ch = chapters.get(c); ch.count++;
       if (!ch.sections.has(s)) ch.sections.set(s, {name:s, count:0, subunits:new Map()});
@@ -264,8 +277,11 @@
   // 出題形式: variants made from the same original share its ID (same structure and solution method).
   const familyOf = q => q.originalId ? "o:" + q.originalId : "q:" + q.id;
   function filterBank(meta, f = {}) {
-    return (meta || []).filter(q => (!f.chapter || (q.chapter || "（章なし）") === f.chapter) && (!f.section || (q.section || "（節なし）") === f.section)
-      && (!f.subunit || (q.subunit || "（小単元なし）") === f.subunit) && (!f.kind || q.kind === f.kind) && (!f.family || familyOf(q) === f.family));
+    return (meta || []).filter(q => {
+      if (f.kind && q.kind !== f.kind || f.family && familyOf(q) !== f.family) return false;
+      const p = placed(q);
+      return (!f.chapter || p.chapter === f.chapter) && (!f.section || p.section === f.section) && (!f.subunit || p.subunit === f.subunit);
+    });
   }
   // Same type grouping across all subjects, using the catalog's stable source IDs.
   function groupFamilies(meta) {
@@ -295,6 +311,6 @@
 
   const api = {LABELS, LIMITS, DEFAULTS, FORMATS, ORIGINS, STATUS, numeric, normalize, check, serialize, parse, digest, segments,
     placeholders, markBlank, grade, buildDelivery, encodeResponses, decodeResponses, summarize, deadline,
-    bankUsable, fromBank, buildBankDelivery, bankRefs, historyRows, outline, filterBank, familyOf, groupFamilies, pickRandom, unitName};
+    bankUsable, fromBank, buildBankDelivery, bankRefs, historyRows, placeOfUnit, outline, filterBank, familyOf, groupFamilies, pickRandom, unitName};
   if (typeof module !== "undefined") module.exports = api; else root.MathPracticeReviewCore = api;
 })(typeof window === "undefined" ? globalThis : window);

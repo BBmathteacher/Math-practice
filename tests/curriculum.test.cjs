@@ -76,3 +76,23 @@ test("classification does not touch what saved settings and learning records are
   const html = src("index.html");
   assert.ok(html.indexOf("question-catalog.js") < html.indexOf("curriculum.js") && html.indexOf("curriculum.js") < html.indexOf('"app.js'));
 });
+
+test("5min Review filters by the 節・小単元 of the master and still reaches every question once", () => {
+  globalThis.MathPracticeCurriculum = C;
+  const core = require("../review-studio-core.js");
+  try {
+    const old = {section:"場合の数", subunit:"順列"}; // one registered unit, several 小単元 in the master
+    const rows = C.sorted([row("p1", {...old, originalId:"A16(1)"}), row("p2", {...old, originalId:"A11(1)"}), row("p3", {...old, originalId:"A11(2)"}), row("p4", {section:"新しい節", subunit:"新しい小単元"}),
+      row("p5", {chapter:"場合の数と確率", section:"確率", subunit:"独立な試行と確率", originalId:"42(1)"}), row("p6", {chapter:"", section:"", subunit:""})]);
+    const tree = core.outline(rows), found = [];
+    for (const c of tree) for (const s of c.sections) for (const u of s.subunits) {
+      const hit = core.filterBank(rows, {chapter:c.name, section:s.name, subunit:u.name});
+      assert.equal(hit.length, u.count, [c.name, s.name, u.name].join(" / ")); found.push(...hit.map(q => q.id));
+    }
+    assert.deepEqual(found.sort(), rows.map(q => q.id).sort());
+    assert.ok(tree.some(c => c.name === "場合の数と確率"), "the material's own chapter name is kept");
+    assert.deepEqual(core.filterBank(rows, {section:"順列", subunit:"円順列とじゅず順列"}).map(q => q.id), ["p1"]);
+    assert.deepEqual(core.placeOfUnit(rows, {chapter:"場合の数", ...old}), {chapter:"場合の数", section:"順列", subunit:"順列の計算"});
+    assert.deepEqual(core.placeOfUnit(rows, {chapter:"ない章"}), {});
+  } finally { delete globalThis.MathPracticeCurriculum; }
+});

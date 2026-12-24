@@ -129,6 +129,21 @@ async function run(name){
   await free.locator('[data-f="level"]').selectOption(level);assert.equal(await status(),"対象 60問");
   assert(await page.evaluate(()=>[...document.querySelectorAll(".range-row")].filter(x=>x.offsetParent).every(x=>x.getBoundingClientRect().height>=44)&&document.documentElement.scrollWidth<=innerWidth+1),"rows fit a finger and the screen");
   await box("section").check();assert.equal(await status(),all);
+  // 「すべての章」: starts empty, 章 in textbook order, chosen in one tap across chapters, folded, kept when the level changes.
+  const back=await free.locator('[data-f="chapter"]').inputValue(),subjectBox=box("subject");
+  await free.locator('[data-f="chapter"]').selectOption("*");
+  const chapters=await free.locator('.range-sections > li > .range-row strong').allTextContents();
+  assert.deepEqual(chapters,CHAPTERS[await free.locator('[data-f="subject"]').inputValue()]);
+  assert.equal(await status(),"対象 0問");assert.equal(await box("section").isVisible(),false);
+  await box("chapter",0).check();await box("chapter",2).check();assert.equal(await status(),"対象 "+UNITS*120+"問");
+  assert(await subjectBox.evaluate(x=>x.indeterminate));
+  await free.locator(".range-toggle").first().click();assert(await box("section").isVisible()&&!await box("unit").isVisible());
+  await free.locator('[data-f="level"]').selectOption(level==="beginner"?"advanced":"beginner");assert.equal(await status(),"対象 "+UNITS*120+"問");
+  assert(await box("section").isVisible(),"an opened 章 stays open");
+  await free.locator('[data-f="level"]').selectOption(level);
+  await subjectBox.check();assert.equal(await status(),"対象 "+UNITS*180+"問");
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await shot("all-chapters");
+  await free.locator('[data-f="chapter"]').selectOption(back);assert.equal(await status(),all);
   const inPractice=()=>page.waitForFunction(()=>!document.querySelector("#practice-view").classList.contains("hidden"),null,{timeout:20000});
   let asked=0;
   async function answer(n){

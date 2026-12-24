@@ -821,7 +821,7 @@
       const shortage = good.length < 3 ? el("div", {className:"rv-warn"}, "似た問題が十分に見つかりません（" + good.length + "件）。",
         "範囲を変えて探すか、「教材から作成」で単元を選んでください。",
         (() => { const b = el("button", {type:"button", className:"secondary-button compact", textContent:"教材から作成で「" + (r.units[0]?.subunit || "単元") + "」を開く"});
-          b.onclick = () => { const u = r.units[0]; T.filter2 = u ? {chapter:u.chapter || "（章なし）", section:u.section || "（節なし）", subunit:u.subunit || "（小単元なし）"} : {}; T.shown = null; dropPhoto(); T.tab = "bank"; renderTeacher(); };
+          b.onclick = async () => { const u = r.units[0]; T.filter2 = u ? core.placeOfUnit(await loadScope(T.scope), u) : {}; T.shown = null; dropPhoto(); T.tab = "bank"; renderTeacher(); };
           return b; })()) : null;
       results.replaceChildren(); add(results, el("p", {className:"auth-note", textContent:"探した範囲：" + r.units.map(u => u.subunit || u.section).join("・") + "（" + r.searched + "問）。数式の形・解き方・問われ方の一致を優先し、文面の一致は少しだけ数えます。"}),
         shortage, cards, quantumPanel(r.units[0], good.length < 3));
