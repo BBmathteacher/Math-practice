@@ -247,7 +247,7 @@
     return rows;
   }
 
-  // Catalog metadata (no bodies) → chapter / section / subunit outline with counts, in catalog order.
+  // Catalog metadata (no bodies) → chapter / section / subunit outline with counts, in the order of the rows given.
   function outline(meta) {
     const chapters = new Map();
     for (const q of meta || []) {

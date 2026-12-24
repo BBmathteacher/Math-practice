@@ -115,6 +115,20 @@ async function run(name){
     for(const [s,c,l,n] of list){set("subject",s);set("chapter",c);set("level",l);if(f("status").textContent!=="対象 "+n+"問")bad.push([s,c,l,f("status").textContent]);}
     return bad;},cells);
   assert.deepEqual(wrong,[]);
+  // 節 → 小単元 → 出題形式: folding, 章・節 in one tap, partly chosen, and the choice kept when the level changes.
+  const free=page.locator("#student-free-settings"),status=()=>free.locator('[data-f="status"]').textContent(),box=(level,i=0)=>free.locator('input[data-level="'+level+'"]').nth(i);
+  const all=await status(),mixed=level=>box(level).evaluate(x=>x.indeterminate);
+  assert.equal(await box("unit").isVisible(),await free.locator(".range-toggle").first().getAttribute("aria-expanded")==="true");
+  await box("chapter").uncheck();assert.equal(await status(),"対象 0問");
+  const toggle=free.locator(".range-toggle").first();if(await toggle.getAttribute("aria-expanded")==="false")await toggle.click();
+  await box("unit",1).check();assert.equal(await status(),"対象 60問");
+  assert(await mixed("chapter")&&await mixed("section"),"partly chosen is shown");
+  assert.match(await free.locator('label:has([data-level="chapter"])').innerText(),/一部選択 60 \/ /);
+  const level=await free.locator('[data-f="level"]').inputValue();
+  await free.locator('[data-f="level"]').selectOption(level==="beginner"?"advanced":"beginner");assert.equal(await status(),"対象 60問");
+  await free.locator('[data-f="level"]').selectOption(level);assert.equal(await status(),"対象 60問");
+  assert(await page.evaluate(()=>[...document.querySelectorAll(".range-row")].filter(x=>x.offsetParent).every(x=>x.getBoundingClientRect().height>=44)&&document.documentElement.scrollWidth<=innerWidth+1),"rows fit a finger and the screen");
+  await box("section").check();assert.equal(await status(),all);
   const inPractice=()=>page.waitForFunction(()=>!document.querySelector("#practice-view").classList.contains("hidden"),null,{timeout:20000});
   let asked=0;
   async function answer(n){

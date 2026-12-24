@@ -259,8 +259,13 @@ async function startFree(page) {
     const start = document.querySelector('#student-free-settings [data-f="start"]');
     return start?.textContent === "演習開始" && Date.now()-Number(start.dataset.relabelled || 0)>=600;
   });
-  // One unit only, so the number of unit files fetched can be checked exactly.
-  for (let i = 0, n = await boxes.count(); i < n; i++) await boxes.nth(i).setChecked(i === 0);
+  // The number of unit files fetched is checked exactly below.
+  // One 小単元 only: clear the whole chapter, open the first 節, tick its first 小単元.
+  await panel.locator('[data-level="chapter"]').check();
+  await panel.locator('[data-level="chapter"]').uncheck();
+  const section = panel.locator('.range-sections > li').first(), open = section.locator('> .range-row .range-toggle');
+  if (await open.getAttribute("aria-expanded") === "false") await open.click();
+  await section.locator('input[data-level="unit"]').first().check();
   await panel.locator('[data-f="start"]').click();
   await page.waitForSelector("#practice-view:not(.hidden) .choice-button");
 }

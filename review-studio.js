@@ -688,10 +688,11 @@
       onToggle:x => { const i = T.tray.findIndex(y => y.id === x.id); if (i >= 0) T.tray.splice(i, 1); else trayAdd([x]); settings.redraw(); redrawCards(); }}))); };
     settings = renderTray(tray, redrawCards);
     let meta;
-    try { meta = await loadScope(T.scope); }
+    try { meta = window.MathPracticeCurriculum.sorted(await loadScope(T.scope)); } // textbook order
     catch (error) { info.textContent = scopeError(error); info.className = "rv-warn"; return; }
     if (!pane.isConnected) return;
     const tree = core.outline(meta), f = T.filter2;
+    const typeName = (q, i) => { const n = window.MathPracticeCurriculum.classify(q); return [n.unit, n.form, q.problemNumber || String(i + 1)].join(" "); };
     const sel = (label, value, options, key) => {
       const s = el("select", {"aria-label":label}, el("option", {value:"", textContent:"すべて"}), options.map(([v, t]) => el("option", {value:v, textContent:t, selected:value === v})));
       s.onchange = () => { f[key] = s.value; if (key === "chapter") { f.section = ""; f.subunit = ""; } if (key === "section") f.subunit = ""; f.family = ""; T.shown = null; renderTeacher(); };
@@ -705,7 +706,7 @@
       sel("章", f.chapter, tree.map(c => [c.name, c.name + "（" + c.count + "）"]), "chapter"),
       sel("節", f.section, (chapter?.sections || []).map(x => [x.name, x.name + "（" + x.count + "）"]), "section"),
       sel("小単元", f.subunit, (section?.subunits || []).map(x => [x.name, x.name + "（" + x.count + "）"]), "subunit"),
-      sel("出題形式", f.family, families.map(({key,representative:q,rows},i) => [key, [q.subunit || "形式", q.problemNumber || (i+1)].join(" ") + "（" + rows.length + "問）"]), "family"),
+      sel("出題形式", f.family, families.map(({key,representative:q,rows},i) => [key, typeName(q, i) + "（" + rows.length + "問）"]), "family"),
       kinds.length > 1 ? sel("種類", f.kind, kinds.map(k => [k, k]), "kind") : null);
     const pool = core.filterBank(meta, f);
     info.textContent = "条件に合う問題 " + pool.length + "問（全 " + meta.length + "問）。「ランダムに選ぶ」は異なる出題形式から選び、このクラスに最近配信した問題を後回しにします。";
@@ -748,7 +749,7 @@
     const groupPage=12;
     function groupsDraw(){
       const term=search.value.trim().toLowerCase();
-      const rows=core.groupFamilies(pool).map((g,i)=>({...g,label:[g.representative.subunit||"形式",g.representative.problemNumber||String(i+1)].join(" ")}))
+      const rows=core.groupFamilies(pool).map((g,i)=>({...g,label:typeName(g.representative,i)}))
         .filter(g=>!term||g.label.toLowerCase().includes(term));
       const buttons=rows.slice(groupOffset,groupOffset+groupPage).map(g=>{
         const b=el("button",{type:"button",className:"secondary-button compact",textContent:g.label+"（"+g.rows.length+"問）"});
