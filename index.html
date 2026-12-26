@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=curriculum-1224">
+  <link rel="stylesheet" href="styles.css?v=sheet-1226">
 <style>#title-banner.title-banner{width:100%;max-width:960px;height:auto;max-height:none;aspect-ratio:auto;background:none;padding:0;border:0;overflow:hidden}#title-banner.title-banner img{display:block;width:100%;height:auto;max-height:none;object-fit:contain}#welcome-view .role-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}#welcome-view .role-card{display:block;padding:0;min-height:0;height:auto;aspect-ratio:auto;border:0;background:transparent;overflow:hidden;border-radius:14px}#welcome-view .role-art{display:block;width:100%;height:auto}#welcome-view .role-card:focus-visible{outline:3px solid #245cc2;outline-offset:4px}@media(max-width:640px){#welcome-view .role-grid{grid-template-columns:1fr}}</style><style>body:has(#welcome-view:not(.hidden)) .app-shell{width:100%;max-width:1600px;padding-inline:clamp(12px,2vw,28px);box-sizing:border-box}body:has(#welcome-view:not(.hidden)) #title-banner.title-banner,body:has(#welcome-view:not(.hidden)) #welcome-view,body:has(#welcome-view:not(.hidden)) #welcome-view .role-grid{width:100%;max-width:none;margin-inline:auto}body:has(#welcome-view:not(.hidden)) main{max-width:none;width:100%}#welcome-view .role-grid{align-items:stretch}#welcome-view .role-art{height:100%;object-fit:contain}</style><style>#title-banner.title-banner,.trial-page .trial-banner{display:block;width:100%;max-width:none;height:auto;max-height:none;aspect-ratio:auto;margin:8px auto 16px;padding:0;background:none;border:0}.trial-page .app-shell,body .app-shell{width:100%;max-width:1600px;box-sizing:border-box;padding-inline:clamp(12px,2vw,28px)}#title-banner.title-banner img,.trial-page .trial-banner img{display:block;width:100%;height:auto;max-height:none;object-fit:contain}</style><style>
 .admin-settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:16px 0;align-items:start}
 .admin-setting-card{background:#fff;border:1px solid #dce5ef;border-radius:14px;overflow:hidden;min-width:0}
@@ -114,7 +114,9 @@
         <article class="question-card">
           <div class="question-number" id="question-number">QUESTION 01</div>
           <h2 id="question-text" tabindex="-1">問題を読み込んでいます。</h2>
+          <div id="answer-form" class="answer-form" role="group" aria-label="回答方式" hidden><button type="button" data-form="choice" aria-pressed="true">4択</button><button type="button" data-form="sheet" aria-pressed="false">共通テスト型</button><small role="status"></small></div>
           <div id="question-choices" class="choice-list"></div>
+          <div id="question-sheet" class="answer-sheet" hidden></div>
           <p id="answer-status" class="answer-status" role="status"></p>
           <div id="answer-feedback" class="feedback hidden"></div>
           <div style="margin:16px 0"><button type="button" id="teacher-sos" class="secondary-button" style="color:#b43b3b;border:1px solid #d99a9a" onclick="alert('SOS機能は準備中です。現在は先生への通知は送信されません。')">先生にSOSを送る</button><small style="display:block;margin-top:6px">どうしても分からないときに（48時間に1回の予定）</small></div><div class="practice-actions"><button id="check-answer" class="primary-button" disabled>答え合わせ</button><button id="next-question" class="primary-button hidden">次の問題へ →</button></div>
@@ -215,6 +217,7 @@
             <p role="status"></p><ul></ul>
           </form>
           <button id="load-staff-questions" type="button" class="secondary-button">全件を使う管理操作</button>
+          <details id="answer-overview" class="panel answer-overview"><summary>回答方式・重要度の確認</summary><div></div></details>
         <div id="teacher-questions" class="panel"></div>
         </div>
         <div id="teacher-reports-tab" class="teacher-tab hidden"><div id="admin-reports"></div></div><div id="teacher-insights-tab" class="teacher-tab hidden">
@@ -283,7 +286,7 @@
   <script src="firebase-auth.js?v=follow-1223"></script>
   <script src="math-figure.js?v=1"></script>
   <script src="import-check.js?v=level1"></script>
-<script src="math-render.js?v=katex-lazy-1217"></script>
+<script src="math-render.js?v=engine-1226"></script>
 <script src="learning-aggregate.js?v=1"></script>
 <script src="learning-links.js?v=1"></script>
 <script src="learning-state.js?v=1"></script>
@@ -294,7 +297,7 @@
 <script src="question-source.js?v=4"></script>
 <script src="attempt-outbox.js?v=1"></script>
 <script src="class-records.js?v=classroom-1216"></script>
-<script src="first-accuracy.js?v=individual-1218"></script>
+<script src="first-accuracy.js?v=sheet-1226"></script>
 <script src="account-admin.js?v=saver-1223"></script>
 <script src="history-cache.js?v=monthly-1223"></script>
 <script src="review-preview.js?v=1"></script>
@@ -304,7 +307,9 @@
 <script src="result-grade.js?v=1"></script>
 <script src="material-index.js?v=2"></script>
 <script src="curriculum.js?v=2"></script>
-<script src="app.js?v=level-1224"></script>
+<script src="answer-sheet.js?v=1"></script>
+<script src="app.js?v=sheet-1226"></script>
+<script src="answer-teacher.js?v=1"></script>
 <script src="dashboard.js?v=monthly-1223"></script>
 <script src="review-studio-core.js?v=chapters-1224"></script>
 <script src="review-match.js?v=1"></script>

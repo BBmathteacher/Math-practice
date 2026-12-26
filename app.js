@@ -434,6 +434,43 @@
   }
   // Answers of the set in progress, for the result shown at the end of a 5-minute challenge.
   let setResults = [];
+  // 共通テスト型の回答欄（answer-sheet.js）。activeSheet がある間は4択の代わりに欄で答える。
+  const answerSheet = window.MathPracticeAnswerSheet;
+  let activeSheet = null, sheetKatex = null;
+  const sheetOn = () => Boolean(answerSheet) && cloudRole === "student" && (answerSheet.CONFIG.sheet || preview);
+  const selectOn = () => Boolean(answerSheet) && cloudRole === "student" && (answerSheet.CONFIG.select || preview);
+  // 読み込めない時は4択のまま進める。
+  async function prepareSheet(mode) {
+    if (!sheetOn() || !answerSheet.MODES.has(mode)) return;
+    try {
+      await answerSheet.loadTraits();
+      if (answerSheet.preferred() === "sheet") sheetKatex = await answerSheet.loadSheet();
+    } catch { sheetKatex = null; }
+  }
+  function showAnswerForm(note = "") {
+    activeSheet?.destroy();
+    activeSheet = null;
+    const q = activeQuestions[activeIndex], bar = $("answer-form"), host = $("question-sheet"), choices = $("question-choices");
+    const offered = sheetOn() && answerSheet.MODES.has(reviewMode), able = offered && answerSheet.traitOf(data.questions, q).sheet;
+    if (able && sheetKatex && answerSheet.preferred() === "sheet") {
+      try {
+        const sheet = window.QuantumAnswerFormat.build({text: q.text, choices: q.choices, answer: Number(q.answer)});
+        if (sheet.ok) activeSheet = answerSheet.mount(host, {sheet, katex: sheetKatex, onChange: () => { $("answer-status").textContent = ""; }, onSubmit: () => { if (!$("check-answer").disabled) checkAnswer(); }});
+      } catch { host.replaceChildren(); activeSheet = null; }
+    }
+    host.hidden = !activeSheet;
+    choices.classList.toggle("hidden", Boolean(activeSheet));
+    bar.hidden = !offered;
+    bar.querySelectorAll("[data-form]").forEach(b => {
+      const sheet = b.dataset.form === "sheet";
+      b.setAttribute("aria-pressed", String(sheet === Boolean(activeSheet)));
+      b.disabled = answered || Boolean(pendingAnswer) || sheet && !able;
+    });
+    bar.querySelector("small").textContent = note || (offered && !able ? "この問題は4択で答えます。" : "");
+    const text = activeSheet ? window.QuantumAnswerFormat.wording(q.text) : q.text;
+    if (isMath(q)) $("question-text").innerHTML = richHTML(q, text); else $("question-text").textContent = text;
+    $("check-answer").disabled = !activeSheet && selectedChoice === null;
+  }
   function renderQuestion() {
     if (activeIndex === 0) setResults = [];
     const q = activeQuestions[activeIndex];
@@ -444,36 +481,44 @@
     $("practice-unit").textContent = activeMaterial.unit;
     $("practice-kind").textContent = q.kind || "演習問題";
     $("question-number").textContent = "QUESTION " + String(activeIndex + 1).padStart(2, "0");
-    if (isMath(q)) $("question-text").innerHTML = richHTML(q, q.text); else $("question-text").textContent = q.text;
     showFigure(q);
     $("question-choices").innerHTML = q.choices.map((choice, i) => '<button class="choice-button" data-choice="' + i + '" aria-pressed="false"><span class="choice-key">' + "ABCD"[i] + '</span><span>' + richHTML(q, choice) + '</span></button>').join("");
     $("answer-feedback").className = "feedback hidden";
     $("answer-feedback").replaceChildren();
     $("check-answer").classList.remove("hidden"); $("check-answer").disabled = true;
     $("next-question").classList.add("hidden");
+    showAnswerForm();
     if (reviewMode==="weekly" && weeklyRun) weeklyRun.progress.unlock=Date.now()+weeklyRun.progress.lock;
   }
   async function checkAnswer() {
     if (reviewMode==="weekly" && (!weeklyRun || Date.now()<weeklyRun.progress.unlock || Date.now()-weeklyRun.progress.started>=weeklyRun.progress.limit)) return;
-    if (selectedChoice === null || answered || (["daily5","challenge10"].includes(reviewMode) && Date.now()>=dailyDeadline)) return;
+    if (answered || (["daily5","challenge10"].includes(reviewMode) && Date.now()>=dailyDeadline)) return;
+    const sheet = activeSheet, marked = sheet && (pendingAnswer?.marked || sheet.judge());
+    if (marked) {
+      // 未入力・書き方の誤り・約分などの残りは、記録せずに書き直してもらう。
+      if (marked.correct === null || marked.status === "unsimplified") { $("answer-status").textContent = marked.reason + "。"; return; }
+      selectedChoice = marked.choice ?? answerSheet.OTHER;
+    }
+    if (selectedChoice === null) return;
     answered = true;
     const q = activeQuestions[activeIndex];
     if (!cloudReady || !q || !activeMaterial) { answered = false; return; }
-    const correct = selectedChoice === Number(q.answer);
+    const correct = marked ? marked.correct : selectedChoice === Number(q.answer);
     const message = $("answer-status");
     const answerButton = $("check-answer");
     const choices = $("question-choices").querySelectorAll("button");
     answerButton.disabled = true;
     choices.forEach(button => { button.disabled = true; });
+    $("answer-form").querySelectorAll("button").forEach(button => { button.disabled = true; });
     const current = session;
     const retry = Boolean(pendingAnswer);
     const attempt = pendingAnswer ??= {
-      id: crypto.randomUUID(), record: {
+      id: crypto.randomUUID(), marked, record: {
         id: "", date: today(),
         materialId: activeMaterial.id, materialTitle: activeMaterial.title || "", questionId: q.id,
         subject: q.subject || "数学A", chapter: q.chapter || "場合の数と確率",
         section: q.section || "未分類", subunit: q.subunit || "未分類",
-        problemNumber: q.problemNumber || "", kind: q.kind || "未分類",
+        problemNumber: q.problemNumber || "", kind: (q.kind || "未分類") + (marked ? answerSheet.KIND : ""),
         correct, selected: q.choiceOrder?.[selectedChoice] ?? selectedChoice, practiceMode: reviewMode, reviewKey: reviewTags.get(q.id) || "",
         answeredAt: Date.now()
       }
@@ -513,10 +558,10 @@
     else syncState();
     if (pendingAnswer !== attempt) return;
     if(reviewMode==="weekly" && weeklyRun && weekly.livesExhausted(weeklyRun.challenge.wrongLimit,setResults)) {finishWeekly();return;}
-    showAnswerFeedback(q,correct);
+    showAnswerFeedback(q,correct,marked);
   }
 
-  function showAnswerFeedback(q,correct) {
+  function showAnswerFeedback(q,correct,marked) {
     const feedback=$("answer-feedback"), choices=$("question-choices").querySelectorAll("button");
     // During a challenge even the remaining lives would reveal correctness. Show only a neutral receipt.
     if(reviewMode==="weekly") {
@@ -537,7 +582,10 @@
       if(i===Number(q.answer)) button.dataset.result="correct";
       else if(i===selectedChoice) button.dataset.result="incorrect";
     });
-    $("answer-status").textContent=correct ? "正解！" : "もう一歩。正解は "+"ABCD"[q.answer]+" です。";
+    if (marked) {
+      activeSheet?.reveal(marked);
+      $("answer-status").innerHTML=correct ? "正解！" : "もう一歩。正解は "+richHTML(q,q.choices[Number(q.answer)])+" です。";
+    } else $("answer-status").textContent=correct ? "正解！" : "もう一歩。正解は "+"ABCD"[q.answer]+" です。";
     $("check-answer").classList.add("hidden");
     $("next-question").textContent=activeIndex+1<activeQuestions.length ? "次の問題へ →" : "演習を終了する";
     $("next-question").classList.remove("hidden");
@@ -846,6 +894,19 @@
       b.setAttribute("aria-pressed", String(b === button));
     });
     $("check-answer").disabled = reviewMode==="weekly" && weeklyRun && Date.now()<weeklyRun.progress.unlock;
+  });
+  $("answer-form").addEventListener("click", async e => {
+    const form = e.target.closest("[data-form]")?.dataset.form, q = activeQuestions[activeIndex];
+    if (!form || answered || pendingAnswer) return;
+    let note = "";
+    if (form === "sheet" && !sheetKatex) {
+      $("answer-form").querySelector("small").textContent = "読み込み中…";
+      try { sheetKatex = await answerSheet.loadSheet(); } catch { note = "回答欄を読み込めませんでした。4択で続けられます。"; }
+      if (answered || q !== activeQuestions[activeIndex]) return;
+    }
+    if (!note) answerSheet.prefer(form);
+    $("answer-status").textContent = "";
+    showAnswerForm(note);
   });
   $("check-answer").addEventListener("click", checkAnswer);
   $("next-question").addEventListener("click", () => {
@@ -1200,7 +1261,7 @@
   }
   const opts=values=>values.map(v=>'<option value="'+escapeHTML(v)+'">'+escapeHTML(v)+'</option>').join("");
   function setupRange(root,teacher){
-    root.innerHTML='<h3>'+(teacher?'単元の一括公開管理':rangeMode==='challenge10'?'10分チャレンジの設定':'フリー演習の設定')+'</h3><label>科目 <select data-f="subject">'+opts(Object.keys(curriculum))+'</select></label> <label>章 <select data-f="chapter"></select></label> <label>教材レベル <select data-f="level"><option value="beginner">初級編</option><option value="standard" selected>標準編</option><option value="advanced">上級編</option></select></label><div data-f="units" class="range-tree"></div>'+(teacher?'<button type="button" data-f="publish" class="primary-button">選択範囲を公開</button> <button type="button" data-f="unpublish" class="secondary-button">非公開にする</button>':'<div style="display:flex;flex-wrap:wrap;gap:12px;margin:12px 0"><label>出題数 <select data-f="count">'+opts(["5","10","20","30","50","100","全問"])+'</select></label></div><button type="button" data-f="start" class="primary-button">演習開始</button>')+' <span data-f="status" aria-live="polite"></span>';
+    root.innerHTML='<h3>'+(teacher?'単元の一括公開管理':rangeMode==='challenge10'?'10分チャレンジの設定':'フリー演習の設定')+'</h3><label>科目 <select data-f="subject">'+opts(Object.keys(curriculum))+'</select></label> <label>章 <select data-f="chapter"></select></label> <label>教材レベル <select data-f="level"><option value="beginner">初級編</option><option value="standard" selected>標準編</option><option value="advanced">上級編</option></select></label><div data-f="units" class="range-tree"></div>'+(teacher?'<button type="button" data-f="publish" class="primary-button">選択範囲を公開</button> <button type="button" data-f="unpublish" class="secondary-button">非公開にする</button>':'<div style="display:flex;flex-wrap:wrap;gap:12px;margin:12px 0"><label>出題数 <select data-f="count">'+opts(["5","10","20","30","50","100","全問"])+'</select></label></div><div class="range-answer"><label data-f="focus-box" hidden>出題の重点 <select data-f="focus"><option value="first">重要な問題（CORE）を優先</option><option value="">指定しない</option><option value="CORE">CORE だけ</option><option value="STANDARD">STANDARD だけ</option><option value="RESERVE">RESERVE だけ</option></select></label><label data-f="form-box" hidden>回答方式 <select data-f="form"><option value="choice">4択</option><option value="sheet">共通テスト型（数を入力）</option></select></label></div><button type="button" data-f="start" class="primary-button">演習開始</button>')+' <span data-f="status" aria-live="polite"></span>';
     const f=k=>root.querySelector('[data-f="'+k+'"]');
     // Students may choose across all chapters of a subject. Bulk publication stays one chapter at a time.
     const ALL="*", whole=()=>f("chapter").value===ALL;
@@ -1214,10 +1275,15 @@
     const usable=qs=>teacher?qs:qs.filter(q=>["類題","variant","演習"].includes(q.kind));
     function selected(){const keys=new Set(forms().filter(x=>x.checked).map(x=>x.value));const at=chapterById();return base().filter(q=>keys.has(key(q,at.get(q.materialId))));}
     const candidates=()=>usable(selected());
+    // 3分類（question-select.js）を読み込めた時だけ、重点の選択を出す。問題は減らさず、順番と絞り込みに使う。
+    let sorted=false;
+    const classes=["CORE","STANDARD","RESERVE"], trait=q=>answerSheet.traitOf(data.questions,q).select;
+    const focus=()=>sorted&&selectOn()?f("focus").value:"";
+    const size=x=>classes.includes(focus())?Number(x.dataset.traits?.split(",")[classes.indexOf(focus())]||0):Number(x.dataset.count);
     function status(){
       const needs = !teacher && missingCatalog(mats()).length;
       paint();
-      f("status").textContent=needs ? "科目・章を選んで単元目録を取得してください" : "対象 "+forms().reduce((n,x)=>n+(x.checked?Number(x.dataset.count):0),0)+"問";
+      f("status").textContent=needs ? "科目・章を選んで単元目録を取得してください" : "対象 "+forms().reduce((n,x)=>n+(x.checked?size(x):0),0)+"問";
       if (!teacher) { const label = needs ? "単元目録を取得" : "演習開始"; if (f("start").textContent !== label) f("start").dataset.relabelled = String(Date.now()); f("start").textContent = label; }
     }
     // keep: an earlier choice. 初級・標準・上級 share the units but not every 出題形式, so a form that was not listed before follows its 小単元.
@@ -1231,7 +1297,7 @@
       const on=k=>fresh?!whole():!refused.size||chosen.has(k)||!refused.has(k)&&wanted.has(unitKey(k));
       const box=(level,name,attrs,kids,what,path)=>'<li><div class="range-row"><label><input type="checkbox" data-level="'+level+'"'+attrs+'><span><strong>'+escapeHTML(name)+'</strong><small></small></span></label>'+
         (kids?'<button type="button" class="range-toggle" aria-expanded="false" data-path="'+escapeHTML(JSON.stringify(path))+'" aria-label="'+escapeHTML(name)+'の'+what+'を表示"></button>':'')+'</div>'+(kids?'<ul hidden>'+kids+'</ul>':'')+'</li>';
-      const form=(...path)=>x=>{const k=JSON.stringify([...path,x.name]);return box("form",x.name,' value="'+escapeHTML(k)+'" data-count="'+usable(x.rows).length+'"'+(on(k)?' checked':''),"");};
+      const form=(...path)=>x=>{const k=JSON.stringify([...path,x.name]),open=usable(x.rows),by=sorted?open.reduce((n,q)=>{const i=classes.indexOf(trait(q));if(i>=0)n[i]++;return n;},[0,0,0]):null;return box("form",x.name,' value="'+escapeHTML(k)+'" data-count="'+open.length+'"'+(by?' data-traits="'+by+'"':"")+(on(k)?' checked':''),"");};
       const sections=c=>c.sections.map(sec=>box("section",sec.name,"",sec.children.map(u=>box("unit",u.name,' data-unit="'+escapeHTML(u.name)+'"',u.children.map(form(c.name,sec.name,u.name)).join(""),"出題形式",[c.name,sec.name,u.name])).join(""),"小単元",[c.name,sec.name])).join("");
       f("units").innerHTML=!shown.length?"登録済みの対象問題がありません":'<ul>'+(whole()?box("subject","科目全体（"+f("subject").value+"）","",""):box("chapter","章全体（"+f("chapter").value+"）","",""))+'</ul><ul class="range-sections">'+
         (whole()?shown.map(c=>box("chapter",c.name,"",sections(c),"節",[c.name])).join(""):sections(shown[0]))+'</ul>';
@@ -1245,7 +1311,7 @@
     const under=x=>x===f("units").querySelector("input")?forms():x.dataset.level==="form"?[x]:[...x.closest("li").querySelectorAll('input[data-level="form"]')];
     function paint(){
       for(const x of f("units").querySelectorAll("input")){
-        const own=under(x), picked=own.filter(b=>b.checked), sum=list=>list.reduce((n,b)=>n+Number(b.dataset.count),0);
+        const own=under(x), picked=own.filter(b=>b.checked), sum=list=>list.reduce((n,b)=>n+size(b),0);
         x.checked=picked.length===own.length;x.indeterminate=picked.length>0&&!x.checked;
         x.closest("label").querySelector("small").textContent=(x.indeterminate?"一部選択 ":"選択 ")+sum(picked).toLocaleString("ja-JP")+" / "+sum(own).toLocaleString("ja-JP")+"問";
       }
@@ -1255,7 +1321,7 @@
     const mem=(setupRange.memory||(setupRange.memory={}))[teacher?"teacher":"student"]||(setupRange.memory[teacher?"teacher":"student"]={});
     const has=(sel,v)=>[...sel.options].some(o=>o.value===v);
     function remember(){
-      mem.subject=f("subject").value;mem.chapter=f("chapter").value;mem.level=f("level").value;
+      if(!teacher)mem.focus=f("focus").value;mem.subject=f("subject").value;mem.chapter=f("chapter").value;mem.level=f("level").value;
       const all=forms();if(!all.length)return;
       mem.on=all.filter(x=>x.checked).map(x=>x.value);mem.off=all.filter(x=>!x.checked).map(x=>x.value);
       mem.open=[...f("units").querySelectorAll('.range-toggle[aria-expanded="true"]')].map(b=>b.dataset.path);
@@ -1270,7 +1336,9 @@
     const reset=()=>{mem.on=mem.off=mem.open=[];};
     root.onchange=e=>{
       const x=e.target;
-      if(x===f("subject")){reset();chapters();}else if(x===f("chapter")){reset();units();}else if(x===f("level"))units(mem);
+      if(!teacher&&x===f("form")){answerSheet.prefer(x.value);return;}
+      if(!teacher&&x===f("focus"))status();
+      else if(x===f("subject")){reset();chapters();}else if(x===f("chapter")){reset();units();}else if(x===f("level"))units(mem);
       else if(x.dataset.level){under(x).forEach(b=>{b.checked=x.checked;});status();}
       remember();
     };
@@ -1279,6 +1347,12 @@
     if (root.refreshCatalogRange) root.removeEventListener("catalog-ready",root.refreshCatalogRange);
     root.refreshCatalogRange = ()=>{if(!forms().length||Number(f("units").dataset.total)!==base().length)units(mem);else status();remember();};
     root.addEventListener("catalog-ready",root.refreshCatalogRange);
+    if(!teacher&&sheetOn()){f("form").value=answerSheet.preferred();f("form-box").hidden=false;}
+    const focusBox=teacher?null:f("focus-box");
+    if(focusBox&&selectOn())answerSheet.loadTraits().then(()=>{
+      if(!root.contains(focusBox))return;
+      sorted=true;if(mem.focus!==undefined)f("focus").value=mem.focus;focusBox.hidden=false;units(mem);remember();
+    }).catch(()=>{});
     if(teacher){
       async function publish(value){if(!["teacher","admin"].includes(cloudRole)||!cloudReady)return;const qs=selected();if(!qs.length||!confirm(qs.length+"問を"+(value?"公開":"非公開")+"にしますか？"))return;let done=0;f("publish").disabled=f("unpublish").disabled=true;try{const db=cloud();for(let i=0;i<qs.length;i+=100){const batch=db.batch();for(const q of qs.slice(i,i+100))batch.update(db.collection("mathPracticeQuestions").doc(q.id),{published:value});await batch.commit();done+=qs.slice(i,i+100).length;f("status").textContent=done+"/"+qs.length;}for(const m of mats()){const ids=new Set(qs.map(q=>q.id));const any=data.questions.some(q=>q.materialId===m.id&&(ids.has(q.id)?value:q.published));await writeCloud("mathPracticeMaterials",m.id,{published:any});}alert("更新完了 "+done+"問");}catch(e){alert("中断: "+done+"問更新済み / "+e.message);}finally{await loadStaffQuestions();}}
       f("publish").onclick=()=>publish(true);f("unpublish").onclick=()=>publish(false);
@@ -1290,7 +1364,7 @@
         if (await prepareCatalog(f("start"),missing) && root.contains(f("start"))) {units(mem);remember();}
         return;
       }
-      let qs=candidates();if(!qs.length)return alert("対象問題がありません");for(let i=qs.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[qs[i],qs[j]]=[qs[j],qs[i]];}if(f("count").value!=="全問")qs=qs.slice(0,Number(f("count").value));const mode=rangeMode;
+      let qs=candidates();if(classes.includes(focus()))qs=qs.filter(q=>trait(q)===focus());if(!qs.length)return alert("対象問題がありません");for(let i=qs.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[qs[i],qs[j]]=[qs[j],qs[i]];}if(focus()==="first")qs=answerSheet.prioritize(qs,q=>answerSheet.traitOf(data.questions,q),new Set(data.history.filter(h=>h.uid===cloudUser?.uid&&h.correct).map(h=>h.questionId)));if(f("count").value!=="全問")qs=qs.slice(0,Number(f("count").value));const mode=rangeMode;
       if(mode==="challenge10") {
         stopDaily();
         if(await startReview(qs,mode)) {
@@ -1326,7 +1400,7 @@
     const current = session, version = ++practiceVersion;
     setCloudStatus("対象単元を読み込み中…");
     try {
-      const rows = await bank.questions(qs.map(q => q.id));
+      const [rows] = await Promise.all([bank.questions(qs.map(q => q.id)), prepareSheet(mode)]);
       if (current !== session || version !== practiceVersion) return;
       reviewMode = mode;
       reviewTags = tags || new Map();
