@@ -925,6 +925,13 @@ service cloud.firestore {
       allow create, update: if admin() && request.resource.data.keys().hasOnly(['body','updatedAt','updatedBy']) && nonempty(request.resource.data.body, 60000)
         && request.resource.data.updatedAt == request.time && request.resource.data.updatedBy == request.auth.uid;
     }
+    // Forms of the drill problems (texts, answer formulas). Not kept in the public repository.
+    // Only staff and students whose right a teacher has confirmed may read them.
+    match /mpSettings/drillForms {
+      allow get: if staff() || (student() && grantLevel(request.auth.uid) >= 50);
+      allow create, update: if admin() && request.resource.data.keys().hasOnly(['body','updatedAt','updatedBy']) && nonempty(request.resource.data.body, 60000)
+        && request.resource.data.updatedAt == request.time && request.resource.data.updatedBy == request.auth.uid;
+    }
     match /mpLab/{id} {
       function f() { return request.resource.data; }
       allow get: if (student() && resource != null && own(resource.data.uid)) || (resource != null && manages(resource.data.classId));

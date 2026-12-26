@@ -43,8 +43,10 @@
       try { const k = JSON.parse(store.getItem(CONTENT)); if (k && Date.now() >= k.at && Date.now() - k.at < 7 * 86400000) return k.c; } catch {}
       const s = await db.doc("mpSettings/growthContent").get(S), c = s.exists ? JSON.parse(s.data().body) : null; if (c) try { store.setItem(CONTENT, JSON.stringify({at: Date.now(), c})); } catch {} return c;
     }
+    /** 計算ドリルの形式。資格のある生徒だけが読める。端末には残さず、開いている間だけ持つ。まだ登録がなければ null */
+    let forms = null; const getForms = async () => forms ||= await db.doc("mpSettings/drillForms").get(S).then(s => s.exists ? JSON.parse(s.data().body) : null);
     const feedback = (feature, row) => db.collection("mpLab").doc(feature + "_" + uid).set({uid, classId, feature, stars: row.stars, kind: row.kind, text: row.text, updatedAt: now()});
-    return {own, read, change, grant, ask, works, saveWork, say, index, item, result, labs, content, feedback};
+    return {own, read, change, grant, ask, works, saveWork, say, index, item, result, labs, content, forms: getForms, feedback};
   }
 
   /** 教員・管理者 */
@@ -72,10 +74,10 @@
       return {growth: g.exists ? g.data() : null, rows: a.docs.flatMap(d => { const x = d.data(), sent = x.createdAt.toMillis(); return (x.answers || [x]).map(r => ({...r, date: x.date, createdAt: x.createdAt, sent})); }), training: t.docs.map(d => d.data()), full: a.docs.length === 400, months, from: Math.ceil((from + 32400000) / DAY) };
     }
     const allow = (student, classId, level, memo) => db.collection("mpGrants").doc(student).set({uid: student, classId, level, ask: 0, xp: memo.xp, note: memo.note.slice(0, 300), by: uid, at: now()}, {merge: true});
-    const labs = async () => { const s = await db.doc("mpSettings/lab").get(S); return s.exists ? s.data().on || [] : []; }, setContent = c => db.doc("mpSettings/growthContent").set({body: JSON.stringify(c), updatedAt: now(), updatedBy: uid}), setLabs = on => db.doc("mpSettings/lab").set({on, updatedAt: now(), updatedBy: uid});
+    const labs = async () => { const s = await db.doc("mpSettings/lab").get(S); return s.exists ? s.data().on || [] : []; }, setContent = c => db.doc("mpSettings/growthContent").set({body: JSON.stringify(c), updatedAt: now(), updatedBy: uid}), setForms = c => db.doc("mpSettings/drillForms").set({body: JSON.stringify(c), updatedAt: now(), updatedBy: uid}), forms = async () => { const s = await db.doc("mpSettings/drillForms").get(S); return s.exists ? JSON.parse(s.data().body) : null; }, setLabs = on => db.doc("mpSettings/lab").set({on, updatedAt: now(), updatedBy: uid});
     const feedback = async classId => (await db.collection("mpLab").where("classId", "==", classId).orderBy("updatedAt", "desc").limit(100).get(S)).docs.map(d => d.data());
-    return {works, versions, move, say, grants, evidence, allow, labs, setLabs, setContent, feedback};
+    return {works, versions, move, say, grants, evidence, allow, labs, setLabs, setContent, forms, setForms, feedback};
   }
-  const clear = (store = root.localStorage) => { for (let i = store.length - 1; i >= 0; i--) { const k = store.key(i); if (k?.startsWith(PREFIX)) store.removeItem(k); } };
+  const clear = (store = root.localStorage) => { root.MathCreatorEngine?.loadForms(null); for (let i = store.length - 1; i >= 0; i--) { const k = store.key(i); if (k?.startsWith(PREFIX)) store.removeItem(k); } };
   root.MathMoreStore = {open, staff, clear, empty, PREFIX};
 })(typeof window !== "undefined" ? window : globalThis);

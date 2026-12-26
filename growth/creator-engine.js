@@ -11,21 +11,38 @@
   const F = (p, q, v) => frac(p, q).replace(/^(-?)1$/, "$1").replace(/^(-?)(\\frac\{)(1?)(\d*)\}/, (m, sign, f, one, rest) => sign + f + (one && !rest ? "" : one + rest) + v + "}").replace(/^(-?\d*)$/, "$1" + v);   // p/q × v
   const pair = (p, q) => p === q ? "x = " + p : "x = " + Math.min(p, q) + ",\\ " + Math.max(p, q), point = (x, y) => "(" + x + ",\\ " + y + ")", cx = (a, b) => !b ? String(a) : !a ? C(b, "i", true) : a + C(b, "i");
   const R = (key, label, lo, hi, not = []) => ({key, label, lo, hi, not}), D = "$";
-  /** 計算問題の形式。準備中 */
-  const T = {};
+  const int = n => Number.isInteger(n), prime = n => { if (n < 2) return false; for (let i = 2; i * i <= n; i++) if (n % i === 0) return false; return true; };
+  const OPS = {"+": (...a) => a.reduce((x, y) => x + y), "*": (...a) => a.reduce((x, y) => x * y), "-": (a, b) => a - b, "/": (a, b) => a / b, "%": (a, b) => a % b, "^": (a, b) => a ** b, "==": (a, b) => a === b, "!=": (a, b) => a !== b, ">": (a, b) => a > b, ">=": (a, b) => a >= b, "<": (a, b) => a < b, and: (...a) => a.every(Boolean), or: (...a) => a.some(Boolean), int, prime};
+  // ---- 計算問題の形式 ----
+  // 形式そのもの（問題文・正答の式・誤答・解説）は公開リポジトリに置かない。資格のある生徒と教員だけが mpSettings/drillForms から受け取る（loadForms）。
+  // 中身はプログラムではなくデータ：[関数の名前, 引数…]。数と文字はそのまま、["$", "a"] は決めた数。下の FN にない関数は動かない
+  let T = {};
+  const FN = {...OPS, str: String, list: (...a) => a, S, C: (n, v, head) => C(n, v, head), P, F, poly, frac, perm, comb, gcd, pair, point, cx, min: Math.min, max: Math.max, abs: Math.abs, round: Math.round, neg: n => -n, not: x => !x};
+  const run = (e, at) => !Array.isArray(e) ? e : e[0] === "$" ? at[e[1]] : e[0] === "?" ? run(run(e[1], at) ? e[2] : e[3], at) : FN[e[0]](...e.slice(1).map(x => run(x, at)));
+  const okForm = (e, names, deep = 0) => deep < 40 && (!Array.isArray(e) ? ["number", "string", "boolean"].includes(typeof e) : e[0] === "$" ? e.length === 2 && names.includes(e[1]) : (e[0] === "?" ? e.length === 4 : typeof e[0] === "string" && Object.hasOwn(FN, e[0]) && e.length > 1) && e.slice(1).every(x => okForm(x, names, deep + 1)));
+  const formOk = t => { try { const names = t.params.map(p => p.key), whole = p => [p.lo, p.hi, ...p.not].every(Number.isInteger) && p.lo <= p.hi && typeof p.key === "string" && typeof p.label === "string"; return [t.title, t.unit, t.text].every(x => typeof x === "string" && x) && t.params.length > 0 && t.params.every(whole) && okForm(t.ok, names) && t.let.every(([n, e]) => { const ok = typeof n === "string" && !names.includes(n) && okForm(e, names); names.push(n); return ok; }) && t.wrong.length >= 3 && [t.ask, t.answer, t.why, ...t.wrong].every(e => okForm(e, names)); } catch { return false; } };
+  const loadForms = c => { T = c?.forms || {}; return Object.keys(T).length; };
+  /** 登録する形式の検査。形と、実際に問題を作れるかを見る */
+  function formsBad(c) {
+    if (c?.schema !== 1 || !c.forms || !Object.keys(c.forms).length) return ["形式が違います。"]; const bad = Object.entries(c.forms).filter(([, t]) => !formOk(t)).map(([k]) => k + " を読み取れません。"); if (bad.length) return bad;
+    const old = T; T = c.forms; for (const k of Object.keys(T)) try { for (let i = 0; i < 10; i++) { const q = make(k, suggest(k, "check" + i)); if (![q.text, q.why, ...q.choices].every(x => typeof x === "string" && x && !/undefined|NaN/.test(x))) throw 0; } } catch { bad.push(k + " で問題を作れません。"); } T = old; return bad;
+  }
   /** 決めた数 → 問題。4つの選択肢はすべてちがう。並びは番号から決まる */
   function make(id, values, salt = "") {
     const t = T[id]; if (!t) throw Error("ない形式です");
     if (Object.keys(values || {}).length !== t.params.length) throw Error("数がたりません");
     const v = Object.fromEntries(t.params.map(p => [p.key, values[p.key]])); for (const p of t.params) if (!Number.isInteger(v[p.key]) || v[p.key] < p.lo || v[p.key] > p.hi || p.not.includes(v[p.key])) throw Error(p.label + " は " + p.lo + "〜" + p.hi + (p.not.length ? "（" + p.not.join("・") + " をのぞく）" : "") + " の整数です");
-    if (t.ok && !t.ok(v)) throw Error("この数の組では、問題になりません。別の数にしてください");
-    const [text, answer, wrong, why] = t.make(v), bad = [...new Set(wrong)].filter(w => w !== answer).slice(0, 3); if (bad.length < 3) throw Error("選択肢が重なります。別の数にしてください");
+    if (!run(t.ok, v)) throw Error("この数の組では、問題になりません。別の数にしてください");
+    const at = {...v}; for (const [n, e] of t.let) at[n] = run(e, at); const text = run(t.ask, at), answer = run(t.answer, at), wrong = t.wrong.map(e => run(e, at)), why = run(t.why, at), bad = [...new Set(wrong)].filter(w => w !== answer).slice(0, 3); if (bad.length < 3) throw Error("選択肢が重なります。別の数にしてください");
     const rows = [answer, ...bad].map((c, i) => [hash(id + JSON.stringify(v) + salt + i), c]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
     return {text, choices: rows.map(c => D + c + D), answer: rows.indexOf(answer), why};
   }
   function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } h ^= h >>> 15; h = Math.imul(h, 2246822519); h ^= h >>> 13; return h >>> 0; }
   /** 使える数を、番号から決めて出す（「数を入れる」のおまかせ） */
   function suggest(id, seed) { for (let k = 0; k < 200; k++) { const v = Object.fromEntries(T[id].params.map(p => [p.key, p.lo + hash(seed + "|" + k + p.key) % (p.hi - p.lo + 1)])); try { make(id, v); return v; } catch {} } throw Error("作れませんでした"); }
+
+  /** 作品に入れた問題。出来上がった問題（x）を持つので、解く生徒には形式が要らない */
+  const item = i => { const q = i?.x; if (!(q && typeof q.text === "string" && typeof q.why === "string" && Array.isArray(q.choices) && q.choices.length === 4 && q.choices.every(c => typeof c === "string") && Number.isInteger(q.answer) && q.answer >= 0 && q.answer < 4)) throw Error("問題を読み取れません"); return q; };
 
   // ---- 作品 ----
   const KINDS = {drill: {label: "計算ドリル", lv: 50}, problem: {label: "オリジナル問題", lv: 70}, detective: {label: "Math Detective", lv: 70}, builder: {label: "Math Builder", lv: 70}, lens: {label: "Math Lens", lv: 70}, special: {label: "特別チャレンジ", lv: 70}, idea: {label: "新しい学習コンテンツ", lv: 70}, archive: {label: "次世代アーカイブ", lv: 95}};
@@ -83,7 +100,7 @@
     const items = b.items || []; if (["drill", "archive"].includes(kind)) {
       const lo = kind === "archive" ? 5 : LIMIT.min, hi = kind === "archive" ? 5 : LIMIT.max; if (items.length < lo || items.length > hi) bad.push("問題は" + (lo === hi ? lo : lo + "〜" + hi) + "問にしてください（今は" + items.length + "問）。");
       if (new Set(items.map(i => JSON.stringify(i))).size !== items.length) bad.push("同じ問題が2回入っています。");
-      items.forEach((i, n) => { if (i.q) { if (!str(i.q, 200) || !str(i.m, 200) || !str(i.s, 40)) bad.push(n + 1 + "問目を読み取れません。"); } else try { make(i.t, i.p); } catch (e) { bad.push(n + 1 + "問目：" + e.message + "。"); } });
+      items.forEach((i, n) => { if (i.q) { if (!str(i.q, 200) || !str(i.m, 200) || !str(i.s, 40)) bad.push(n + 1 + "問目を読み取れません。"); } else try { if (JSON.stringify(make(i.t, i.p)) !== JSON.stringify(item(i))) throw Error("式から計算した問題と合いません。外して、入れ直してください"); } catch (e) { bad.push(n + 1 + "問目：" + e.message + "。"); } });
     }
     for (const f of FIELDS[kind] || []) { const t = b.text?.[f] || ""; if (!str(t, LIMIT.text)) bad.push(f + "は" + LIMIT.text + "字までです。"); else if (submit && !t.trim()) bad.push(f + "を書いてください。"); }
     if (submit) bad.push(...structure(kind, b).bad);
@@ -92,10 +109,8 @@
     return bad;
   }
   // ---- 反例ハンター（LAB）。if が成り立ち、then が成り立たない数が反例。never＝反例がない（本当に正しい）命題 ----
-  const int = n => Number.isInteger(n), prime = n => { if (n < 2) return false; for (let i = 2; i * i <= n; i++) if (n % i === 0) return false; return true; };
   // 命題そのもの（問題と答え）は公開リポジトリに置かない。mpSettings/growthContent から、開いた時に受け取る（load）
   let HUNT = [];
-  const OPS = {"+": (...a) => a.reduce((x, y) => x + y), "*": (...a) => a.reduce((x, y) => x * y), "-": (a, b) => a - b, "/": (a, b) => a / b, "%": (a, b) => a % b, "^": (a, b) => a ** b, "==": (a, b) => a === b, "!=": (a, b) => a !== b, ">": (a, b) => a > b, ">=": (a, b) => a >= b, "<": (a, b) => a < b, and: (...a) => a.every(Boolean), int, prime};
   const calc = (e, at) => Array.isArray(e) ? OPS[e[0]](...e.slice(1).map(x => calc(x, at))) : typeof e === "string" ? at[e] : e;
   const sound = (e, vars) => Array.isArray(e) ? Object.hasOwn(OPS, e[0]) && e.length > 1 && e.slice(1).every(x => sound(x, vars)) : typeof e === "string" ? vars.includes(e) : ["number", "boolean"].includes(typeof e);
   /** 登録する中身の検査。{cards: {単元: [[名前, 使う場面, 手順]]}, hunt: [{id, text, vars, if, then, why, …}]} */
@@ -108,7 +123,7 @@
     if (h.whole && !xs.every(int)) return {ok: false, again: true, text: "整数を入れてください。"}; if (xs.some(x => x < (h.min ?? -Infinity) || x > (h.max ?? Infinity))) return {ok: false, again: true, text: "この命題の条件に合わない数です。"};
     if (!h.hyp(...xs)) return {ok: false, text: "その数は、「ならば」の前の条件を満たしていません。"}; return h.holds(...xs) ? {ok: false, text: "その数では、命題が成り立ちます。ほかの数を試そう。"} : {ok: true, text: "反例です！"};
   }
-  const api = {T, make, suggest, hash, KINDS, STATUS, NEXT, can, need, LIMIT, FIELDS, mark, validate, HINT, SECRET, structure, quiz, formal, MAKER, shown, hunts: () => HUNT, load, contentBad, hunt};
+  const api = {forms: () => T, loadForms, formsBad, item, make, suggest, hash, KINDS, STATUS, NEXT, can, need, LIMIT, FIELDS, mark, validate, HINT, SECRET, structure, quiz, formal, MAKER, shown, hunts: () => HUNT, load, contentBad, hunt};
   root.MathCreatorEngine = api;
   if (typeof module !== "undefined") module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

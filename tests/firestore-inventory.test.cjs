@@ -54,6 +54,7 @@ const STORED = {
   "mpLibrary/{scope}/items/{id}/results/{uid}": "原本：作品への挑戦の結果。1人1回",
   "mpSettings/lab": "原本：LABで許可した機能",
   "mpSettings/growthContent": "原本：解法カードと、LABの命題。1文書",
+  "mpSettings/drillForms": "原本：計算ドリルの形式。資格のある生徒と教員だけが読める。1文書",
   "mpLab/{id}": "原本：LABの感想。1人1機能1件",
   "mpLearning/{uid}": "学習記録の集計：苦手克服・間隔反復の状態、累計",
   "mpLearning/{uid}/parts/{part}": "学習記録の集計：締めていない月の解答",

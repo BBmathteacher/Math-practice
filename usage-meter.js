@@ -7,6 +7,7 @@
   const BASE = ["access", "settings"], WEEKLY = [...BASE, "weekly"];
   function opened(path, write) {
     const p = path.split("/"), sub = p[2];
+    if (p[0] === "mpSettings" && p[1] === "drillForms" && !write) return ["access", "grant"];
     if (p[0] === "mpSettings") return write ? ["access"] : [];
     if (p[0] === "mpWeeklyClaims" || p[0] === "mpWeeklyDaily") return write ? [...WEEKLY, "class", "event"] : WEEKLY;
     if (write && p[0] === "mpLearning") return p[2] ? [...BASE, "state"] : BASE;
@@ -45,7 +46,7 @@
     }
     return sum;
   }
-  const FEATURE = [[/^mpClasses\/[^/]+\/(weekly|weeklyEvents|weeklyScores)/, "Weekly"], [/^mpWeekly/, "Weekly"], [/^mpGrowth|^mpMine|^mpGrants|^mpCreations|^mpLibrary|^mpLab|^mpSettings\/lab|^mpClasses\/[^/]+\/assignments/, "課題と成長"], [/^mpClasses\/[^/]+\/(reviews|reviewKeys)/, "5min Review"], [/^mpReview/, "5min Review"],
+  const FEATURE = [[/^mpClasses\/[^/]+\/(weekly|weeklyEvents|weeklyScores)/, "Weekly"], [/^mpWeekly/, "Weekly"], [/^mpGrowth|^mpMine|^mpGrants|^mpCreations|^mpLibrary|^mpLab|^mpSettings\/(lab|growthContent|drillForms)|^mpClasses\/[^/]+\/assignments/, "課題と成長"], [/^mpClasses\/[^/]+\/(reviews|reviewKeys)/, "5min Review"], [/^mpReview/, "5min Review"],
     [/^mpClasses\/[^/]+\/examPlans/, "定期テスト対策"], [/^(mpCatalog|mpCatalogPages|mpUnits|mpTraining\/|mathPracticeMaterials|mathPracticeQuestions)/, "教材"], [/^(mathPracticeAttempts|mpTrainingAttempts|mpTrainingProgress|mpLearning|mpLearningMonths)/, "学習記録"],
     [/^(mpClassMonths|mpClassFirst)/, "クラス集計"], [/^(mpAccess|mpSettings|mpClasses|mpClassCodes)/, "ログイン・名簿"]];
   const feature = path => FEATURE.find(([p]) => p.test(path))?.[1] || "その他";
