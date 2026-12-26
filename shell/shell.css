@@ -13,4 +13,5 @@
 .shell-growth li{display:flex;gap:8px;justify-content:space-between;padding:4px 0}
 .shell-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;margin-top:8px}
 .shell-feature{display:grid;gap:4px;align-content:start;text-align:left;color:inherit;font:inherit}.shell-feature[data-state=open]{cursor:pointer}.shell-feature:disabled{color:#51607a}
+.shell-action{display:grid;gap:8px;align-content:start}.shell-action h3,.shell-action p{margin:0}.shell-action p{color:var(--muted,#51607a);font-size:13px}
 @media(max-width:480px){.shell-nav button{padding:6px 4px;font-size:14px}.shell-task button{width:100%}}

@@ -8,3 +8,14 @@
 #student-view[data-screen=learn]>:is(.student-kpis,.student-overview,.mg-panel,.history-heading,.learning-progress-card,.lesson-history),
 #student-view[data-screen=tasks] .student-trend-panel,#student-view[data-screen=record] .student-tasks-panel,
 #student-view[data-screen=tasks] .mg-panel>.mg-growth,#student-view[data-screen=growth] .mg-panel>.mg-block:not(.mg-growth){display:none!important}
+/* 教員：ホーム＝数字・担当クラス・すぐに使う、配信＝教材作成・配信、生徒＝担当クラス・学習管理。作業欄（名簿・分析など）は、それを開いた画面にだけ出す */
+#teacher-home-view[data-screen] .shell-host{display:none}
+#teacher-home-view[data-screen=home] .shell-host{display:block}
+#teacher-home-view[data-screen]:not([data-screen=home]) #teacher-kpis,
+#teacher-home-view[data-screen=home] .dash-section:has(.teacher-action-group),
+#teacher-home-view[data-screen=deliver] .dash-section:has(#teacher-groups),
+#teacher-home-view[data-screen=deliver] .teacher-action-group:has(.teacher-management-actions),
+#teacher-home-view[data-screen=students] .teacher-action-group:has(.teacher-dispatch-actions),
+#teacher-home-view[data-screen=home] #teacher-work,
+#teacher-home-view[data-screen=deliver]:not([data-work=deliver]) #teacher-work,
+#teacher-home-view[data-screen=students]:not([data-work=students]) #teacher-work{display:none!important}

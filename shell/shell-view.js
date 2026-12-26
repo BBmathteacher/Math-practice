@@ -1,5 +1,5 @@
 /* 統合ホームの見た目（骨組み）。AI Studio で作り直す所：このファイルと shell.css だけ。
-   約束：render(host, model, act) と nav(host, {screens, current}, act) の2つを公開する。通信・保存・計算をしない。文字は textContent で入れる。
+   約束：render(host, model, act)（生徒）・staff(host, model, act)（教員）・nav(host, {screens, current}, act) の3つを公開する。通信・保存・計算をしない。文字は textContent で入れる。
    act("assign:…"・"task:…"・"card:…")＝その機能を開く、act("go:画面の名前")＝画面を切り替える、act("growth")＝成長の詳細、act("refresh")＝配信を確かめる */
 (function (root) {
   "use strict";
@@ -22,8 +22,12 @@
       ...(m.growth ? [growth(m.growth, act)] : []),
       make("section", {className: "shell-features"}, make("h2", {textContent: "できること"}), make("div", {className: "shell-grid"}, ...m.features.map(f => { const b = make("button", {type: "button", className: "panel shell-feature", disabled: f.state !== "open", onclick: () => act(f.id)}, make("strong", {textContent: STATE[f.state] + f.title}), make("span", {textContent: f.reason || f.text}), make("small", {textContent: f.tag})); b.dataset.state = f.state; return b; }))));
   }
+  /** 教員のホーム。m＝{date, actions: [{id, group, title, text, buttons: [{id, title, off}]}], screens} */
+  function staff(host, m, act) {
+    host.replaceChildren(make("section", {className: "shell-features"}, make("h2", {textContent: "すぐに使う"}), make("div", {className: "shell-grid"}, ...m.actions.map(a => make("article", {className: "panel shell-action"}, make("h3", {textContent: a.title}), a.text && make("p", {textContent: a.text}), ...a.buttons.map(b => { const n = button(b.title, () => act(b.id)); n.disabled = b.off; return n; }))))));
+  }
   function nav(host, {screens, current}, act) {
     host.replaceChildren(...screens.map(s => { const b = make("button", {type: "button", onclick: () => act("go:" + s.id)}, make("span", {textContent: s.title}), s.count > 0 && make("b", {textContent: s.count})); if (s.count > 0) b.setAttribute("aria-label", s.title + "　未完了 " + s.count + "件"); if (s.id === current) b.setAttribute("aria-current", "page"); return b; }));
   }
-  root.MathShellView = {render, nav};
+  root.MathShellView = {render, staff, nav};
 })(window);

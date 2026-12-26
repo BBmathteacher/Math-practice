@@ -6,6 +6,7 @@
   const F = window.MathPracticeFeatures || {}, $ = id => document.getElementById(id), view = $("student-view"); if (!view) return;
   const FILES = ["shell-core.css", "shell.css", "shell-model.js", "shell-view.js"]; let ready = null, who = null, screen = "home", host = null, bar = null, timer = 0, watch = null, known = null, acts = new Map();
   const asset = name => new Promise((ok, no) => { const css = name.endsWith(".css"), src = "shell/" + name + "?v=1", n = Object.assign(document.createElement(css ? "link" : "script"), css ? {rel: "stylesheet", href: src} : {src, async: false}); n.onload = ok; n.onerror = () => { n.remove(); no(Error(name)); }; document.head.append(n); });
+  const parts = () => ready ||= FILES.reduce((p, f) => p.then(() => asset(f)), Promise.resolve()).catch(e => { ready = null; throw e; });
   const text = n => n?.textContent.trim() || "";
   function collect() {
     const app = window.MathPracticeApp, rows = app.ownHistory(), g = window.MathPracticeGrowthApp; acts = new Map();
@@ -36,7 +37,7 @@
   const inside = n => host?.contains(n) || bar?.contains(n), later = list => { if (list && list.every(r => inside(r.target))) return; clearTimeout(timer); timer = setTimeout(() => { if (!view.classList.contains("hidden")) draw(); }, 120); };
   function stop() { clearTimeout(timer); watch?.disconnect(); watch = null; host?.remove(); bar?.remove(); host = bar = who = known = null; acts.clear(); delete view.dataset.screen; }
   async function start(me) {
-    who = me; try { await (ready ||= FILES.reduce((p, f) => p.then(() => asset(f)), Promise.resolve())); } catch { ready = null; if (who === me) who = null; return; } if (who !== me) return;
+    who = me; try { await parts(); } catch { if (who === me) who = null; return; } if (who !== me) return;
     screen = "home"; bar = Object.assign(document.createElement("nav"), {className: "shell-nav"}); bar.setAttribute("aria-label", "生徒の画面"); host = Object.assign(document.createElement("div"), {className: "shell-host"});
     view.querySelector(".page-heading").after(bar, host); view.dataset.screen = screen; watch = new MutationObserver(later); watch.observe(view, {subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["hidden", "disabled", "class"]}); draw();
   }
@@ -45,5 +46,5 @@
     if (d?.viewRole === "student" && d.profile && (F.shell === true || trial)) start({number: d.profile.number, preview: !!d.preview});
   });
   window.addEventListener("mathpractice-access-revoked", stop);
-  window.MathPracticeShell = {go, model: () => who && window.MathShellModel ? collect() : null, screen: () => screen};
+  window.MathPracticeShell = {go, parts, model: () => who && window.MathShellModel ? collect() : null, screen: () => screen};
 })();

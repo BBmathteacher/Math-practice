@@ -42,4 +42,4 @@ test("まとめがない・壊れている・書きかえられた時は、1件�
 test("1件の大きさは上限より小さく、分けても失わない", () => {
   const pages = Object.fromEntries(Array.from({length: 50}, (_, i) => ["h" + i, "漢字\"\\".repeat(300)])), parts = P.split(pages, 20000); assert.ok(parts.length > 1 && parts.every(p => Buffer.byteLength(p) <= 20000)); assert.deepEqual(Object.assign({}, ...parts.map(p => JSON.parse(p))), pages);
 });
-test("統合ホームは、Firestore に触らない", () => { for (const f of ["shell-app.js", "shell-model.js", "shell-view.js"]) assert.doesNotMatch(fs.readFileSync(path.join(__dirname, "../shell", f), "utf8"), /collection\(|firestore|fetch\(|\.innerHTML/i, f); });
+test("統合ホームは、Firestore に触らない", () => { for (const f of ["shell-app.js", "shell-staff.js", "shell-model.js", "shell-view.js"]) assert.doesNotMatch(fs.readFileSync(path.join(__dirname, "../shell", f), "utf8"), /collection\(|firestore|fetch\(|\.innerHTML/i, f); });

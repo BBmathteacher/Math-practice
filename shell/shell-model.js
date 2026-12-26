@@ -32,5 +32,8 @@
       features: (x.cards || []).map(c => ({id: "card:" + c.id, title: c.title, text: c.text, tag: c.tag, state: c.soon ? "soon" : c.closed ? "locked" : c.idle ? "idle" : "open", reason: c.closed || ""})),
       screens: SCREENS.filter(([id]) => id !== "growth" || g).map(([id, title]) => ({id, title, count: id === "tasks" ? all.filter(t => !t.done).length : 0}))};
   }
-  const api = {build, stats, unsolved, SCREENS, KIND}; root.MathShellModel = api; if (typeof module !== "undefined") module.exports = api;
+  const STAFF = [["home", "ホーム"], ["deliver", "配信"], ["students", "生徒"]];
+  /** 教員のホーム。x: {date, cards[{id, group, title, text, buttons[{id, title, off}]}]} */
+  const staff = x => ({v: 1, date: x.date, actions: x.cards.filter(c => c.buttons.length), screens: STAFF.map(([id, title]) => ({id, title, count: 0}))});
+  const api = {build, staff, stats, unsolved, SCREENS, KIND}; root.MathShellModel = api; if (typeof module !== "undefined") module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

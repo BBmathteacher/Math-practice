@@ -4,6 +4,6 @@
    mission=教員の課題（BASIC・STANDARD・MASTER・CUSTOM） growth=経験値・レベル・デイリー・進化・解放（先に mission と Rules・索引を反映する）
    lightRanking=Weekly の順位を、クラス共通の1文書から読む（11位以下も自分の順位が出る。自動更新はしない）
    classFeed=配信が変わった時だけ問い合わせる（先に Rules。教員の画面も新しくしてから入れる）
-   shell=統合ホーム（ホーム・学ぶ・課題・成長・記録）。読み取りは増えない
+   shell=統合ホーム（生徒：ホーム・学ぶ・課題・成長・記録、教員：ホーム・配信・生徒）。読み取りは増えない
    catalogPack=教材の目録のまとめを使う（先に Rules。教員が1人ログインすると、まとめができる） */
 window.MathPracticeFeatures = Object.freeze({sheet: false, select: false, detective: false, builder: false, lens: false, records: false, mission: false, growth: false, lightRanking: false, classFeed: false, shell: false, catalogPack: false});

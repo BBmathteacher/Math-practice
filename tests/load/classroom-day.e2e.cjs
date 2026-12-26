@@ -36,10 +36,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await login(s.page, "student", "newDevice");
     const reopen = async () => { await s.page.goto(`http://127.0.0.1:${PORT}/index.html?emulator=1`); await s.page.waitForFunction(() => window.mathPracticeFirebase?.auth); };
     await reopen(); await s.page.waitForFunction(() => window.mathPracticeFirebase?.auth?.currentUser); await login(s.page, "student", "sameDevice");
-    await s.page.click("#auth-logout"); await s.page.waitForFunction(() => window.mathPracticeFirebase?.auth && !mathPracticeFirebase.auth.currentUser); await reopen();
+    await Promise.all([s.page.waitForEvent("load"), s.page.click("#auth-logout")]); await s.page.waitForFunction(() => window.mathPracticeFirebase?.auth && !mathPracticeFirebase.auth.currentUser); await reopen();
     await kit.signIn(s.page, "day-student"); await login(s.page, "student", "afterSignOut");
 
     // ---- Weekly: the teacher watches for 245 s; the student takes it and stays on the ranking for 130 s; 19 classmates finish meanwhile.
+    await t.page.evaluate(() => window.MathPracticeStaffShell?.go("deliver"));
     await t.page.locator("#teacher-home-view .material-card:has(h3:text-is('ウィークリーチャレンジ')) button").click();
     await t.page.locator("dialog.weekly-setup").getByRole("button", {name: "ランキング・参加状況"}).click();
     await t.page.locator(".weekly-teacher-board tbody tr").first().waitFor();
