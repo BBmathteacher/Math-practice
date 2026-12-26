@@ -3,6 +3,8 @@
 (function(root) {
   "use strict";
   const reviewModes = new Set(["freeRetry", "weeklyRetry", "retry", "spaced", "weak"]);
+  // 共通テスト型の回答欄（種別に「・回答欄」）は、当てずっぽうの正解が起きにくく4択と比べられないので、初回正答率に入れない。
+  const apart = a => reviewModes.has(a.practiceMode) || String(a.kind || "").endsWith("・回答欄");
   const key = (...parts) => JSON.stringify(parts);
   function make(classId) { return {version:1,classId,cursor:0,first:{},complete:false}; }
   function add(state, documentId, data, studentKey = uid => uid) {
@@ -18,7 +20,7 @@
       if (old && (old[0]<at || (old[0]===at && old[1]<=id))) continue;
       // Store neither email, answer text, selected answer, nor student name. Keep only the minimum needed
       // to replace a first answer when an older offline answer arrives later.
-      state.first[k] = [at,id,data.date.slice(0,7),a.subject||"",a.chapter||"",a.section||"",a.subunit||"",a.problemNumber||"",Number(a.correct),Number(reviewModes.has(a.practiceMode))];
+      state.first[k] = [at,id,data.date.slice(0,7),a.subject||"",a.chapter||"",a.section||"",a.subunit||"",a.problemNumber||"",Number(a.correct),Number(apart(a))];
     }
     state.cursor=Math.max(state.cursor,created);
   }
@@ -52,7 +54,7 @@
       const at=Number.isFinite(a.answeredAt)?a.answeredAt:created;
       if(!Number.isFinite(at)) continue;
       const id=String(a.id);
-      state.answers.set(id,{id,at,key:key(a.materialId,a.questionId,a.questionVersion??a.contentVersion??""),correct:a.correct,review:reviewModes.has(a.practiceMode)});
+      state.answers.set(id,{id,at,key:key(a.materialId,a.questionId,a.questionVersion??a.contentVersion??""),correct:a.correct,review:apart(a)});
     }
   }
   function individualReport(state) {

@@ -638,6 +638,7 @@ service cloud.firestore {
     }
     match /mathPracticeAttempts/{id} {
       function rec() { return request.resource.data; }
+      // selected: 0-3 is the choice; 4 is an answer typed into the answer sheet that equals none of the choices.
       // Rules stop after 1,000 evaluated expressions, so one answer is checked with few expressions.
       // A map of exactly 15 entries whose 15 named fields can all be read has no other field; joining the
       // text fields fails unless every one of them is a string.
@@ -647,7 +648,7 @@ service cloud.firestore {
           && a.questionId != '' && a.materialId != ''
           && (a.materialId + a.questionId + a.materialTitle + a.subject + a.chapter + a.section + a.subunit
               + a.problemNumber + a.kind + a.practiceMode + a.reviewKey).size() <= 2000
-          && a.correct is bool && a.selected is int && a.selected >= 0 && a.selected <= 3
+          && a.correct is bool && a.selected is int && a.selected >= 0 && a.selected <= 4
           // Answered on the device: not in the future (10 min clock skew) and queued at most 400 days.
           && a.answeredAt is int && a.answeredAt <= hi && a.answeredAt >= lo;
       }
@@ -683,7 +684,7 @@ service cloud.firestore {
             'section','subunit','problemNumber','kind','correct','selected','practiceMode','reviewKey','createdAt'])
           && nonempty(rec().questionId, 200) && nonempty(rec().materialId, 200)
           && rec().correct is bool
-          && rec().selected is int && rec().selected >= 0 && rec().selected <= 3));
+          && rec().selected is int && rec().selected >= 0 && rec().selected <= 4));
     }
     match /mathPracticeReports/{id} {
       function report() { return request.resource.data; }
