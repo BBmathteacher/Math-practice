@@ -754,8 +754,10 @@ async function run(browser, name, viewport, classId) {
   // Teacher reads class learning status.
   const learningRange=t.page.locator("#account-panel .learning-range");
   await learningRange.waitFor();
-  if (!(await learningRange.evaluate(el=>el.open))) await learningRange.locator("summary").click();
-  await t.page.click("#account-panel >> button:text-is(\"学習状況を読み込む\")");
+  for (let tries = 1; ; tries++) { // the roster may be drawn again and close the range
+    if (!(await learningRange.evaluate(el=>el.open))) await learningRange.locator("summary").click();
+    try { await t.page.click("#account-panel >> button:text-is(\"学習状況を読み込む\")", {timeout: 3000}); break; } catch (error) { if (tries === 5) throw error; }
+  }
   await t.page.waitForFunction(() => /取組 \d+人/.test(document.querySelector("#account-panel .account-learning")?.textContent || ""));
   const learning = await t.page.locator("#account-panel .account-learning").textContent();
   // The practising student plus the 5min Review student(s) of this class.
