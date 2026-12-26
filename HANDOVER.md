@@ -1,5 +1,10 @@
 # HANDOVER — Math Practice
 
+## 2026-12-26 共通テスト型の回答欄と、出題の優先順（claude/gracious-mayer-ogi1fx、未マージ・未公開）
+- 仕組み・公開の手順・戻し方：`docs/answer-sheet.md`。スイッチは2つとも切。**Rules（`selected` 0〜4）を先に反映してから入れる。**
+- 手元の試験は合格（単体・エミュレータのブラウザ・Rules）。GitHub の試験、実機の確認は未実施。
+- 教材を足した時は `question-select.js` を作り直す。
+
 ## 2026-12-24 保存先の一覧と、新機能のデータの規則
 - Rules にある保存先36件を `tests/firestore-inventory.test.cjs` に、原本・集計・写しの区別つきで登録した。一覧にない保存先を Rules に足すと試験が不合格になる。画面・Rules・データの変更はない。
 - 新しい機能は `AGENTS.md`「新しい機能のデータ」に従う。

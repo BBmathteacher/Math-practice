@@ -87,7 +87,7 @@
   if (base.origin !== root.location.origin) return;
   const marker = "data-mp-math-pending";
   const selector = "span[" + marker + "]";
-  let state = "idle", observer, mutations, engine;
+  let state = "idle", observer, mutations, engine, loading;
   const tracked = new Set(), near = new Set();
   function untrack(node) {
     near.delete(node);
@@ -133,10 +133,10 @@
     });
   }
   function load() {
-    if (state !== "idle") return;
+    if (state !== "idle") return loading;
     state = "loading";
     const vend = "vendor/katex-0.19.1/";
-    Promise.all([
+    return loading = Promise.all([
       asset(vend + "katex.min.js", "js"),
       asset(vend + "katex.min.css", "css"),
       asset(vend + "math-display.css", "css"),
@@ -188,6 +188,8 @@
   }
   root.MathPracticeMath = {
     render: deferred, plain,
-    explanation: (text, format) => explanation(text, format, deferred)
+    explanation: (text, format) => explanation(text, format, deferred),
+    // 回答欄（answer-sheet.js）用：同じ KaTeX を1度だけ読み込む
+    engine: async () => { await load(); if (state !== "ready") throw new Error("math asset unavailable"); return root.katex; }
   };
 })(typeof window !== "undefined" ? window : globalThis);

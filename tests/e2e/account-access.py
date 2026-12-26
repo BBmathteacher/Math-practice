@@ -261,6 +261,8 @@ expect(get(f"mathPracticeAttempts/{bid}", s1_token), True, "student reads own ba
 expect(get(f"mathPracticeAttempts/{bid}", teacher_token), True, "teacher reads batch of own class")
 expect(get(f"mathPracticeAttempts/{bid}", other_teacher_token), False, "teacher cannot read batch of other class")
 expect(save_batch(s1_token, batch(s1_uid, s1_email, A, [answer()])), True, "partial batch (1 answer) at practice end")
+# 4: typed into the answer sheet and equal to none of the four choices (answer-sheet.js)
+expect(save_batch(s1_token, batch(s1_uid, s1_email, A, [answer(selected=4)])), True, "typed answer that equals no choice")
 expect(save_batch(s1_token, batch(s1_uid, s1_email, A, [answer() for _ in range(6)])), False, "more than five answers refused")
 expect(save_batch(s1_token, batch(s1_uid, s1_email, A, [])), False, "empty batch refused")
 expect(save_batch(s1_token, batch(s1_uid, s1_email, A, five[:2], n=3)), False, "count must match answers")
@@ -270,7 +272,7 @@ ids_bad = batch(s1_uid, s1_email, A, [answer(), answer()])
 ids_bad["ids"] = list(reversed(ids_bad["ids"]))
 expect(save_batch(s1_token, ids_bad), False, "answer IDs must match the ID list")
 for i, (label, over) in enumerate([
-        ("answer with invalid choice", {"selected": 4}),
+        ("answer with invalid choice", {"selected": 5}),
         ("answer with non-boolean result", {"correct": "yes"}),
         ("answer without question", {"questionId": ""}),
         ("answer with unknown field", {"score": 100}),

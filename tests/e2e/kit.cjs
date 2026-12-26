@@ -59,13 +59,14 @@ const signIn = (page, sub) => page.evaluate(async sub => (await window.mathPract
   firebase.auth.GoogleAuthProvider.credential(JSON.stringify({sub, email: sub + "@example.invalid", email_verified: true})))).user.uid, sub);
 
 // units: [[subject, materialId, chapter, section, subunit, count]]; the right choice reads 「正<n>」.
-async function publish(release, units, {title = id => id} = {}) {
+// edit(row, n) changes a synthetic question before its approval is made.
+async function publish(release, units, {title = id => id, edit = row => row} = {}) {
   const rows = [], ledger = [];
   let n = 0;
   for (const [subject, materialId, chapter, section, subunit, count] of units) for (let i = 0; i < count; i++) {
     n++;
-    const row = {id: "e2e-" + release + "-" + n, originalId: "o-" + subunit + "-" + (i % 6), problemNumber: "P" + n, kind: "類題", subject, materialId, chapter, section, subunit,
-      mathFormat: "texlite1", text: `合成問題 ${n}：正しいものを選べ。`, choices: ["正" + n, "誤A" + n, "誤B" + n, "誤C" + n], answer: 0, explanation: "合成解説 " + n, published: false};
+    const row = edit({id: "e2e-" + release + "-" + n, originalId: "o-" + subunit + "-" + (i % 6), problemNumber: "P" + n, kind: "類題", subject, materialId, chapter, section, subunit,
+      mathFormat: "texlite1", text: `合成問題 ${n}：正しいものを選べ。`, choices: ["正" + n, "誤A" + n, "誤B" + n, "誤C" + n], answer: 0, explanation: "合成解説 " + n, published: false}, n);
     rows.push(row); ledger.push(approval(row));
   }
   for (const [subject, id, chapter] of new Map(units.map(u => [u[1], u])).values()) await seed("mathPracticeMaterials/" + id, {title: title(id), subject, chapter, level: "standard", published: true});
