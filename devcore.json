@@ -117,7 +117,7 @@
   {"id": "trial-banks-public", "title": "旧体験版の問題ファイルが公開URLから取得可能（ツリーから削除（マージで反映）。履歴は残存）", "status": "open"},
   {"id": "prefetch-selection-reset", "title": "目録の先読み完了時に単元選択が全選択に戻る（低速回線）（低速回線で発生。修正済み）", "status": "fixed"}
  ],
- "tests": {"lastRunAt": "2026-12-26", "passed": 212, "failed": 0, "skipped": 0, "source": "単体・契約試験（手元）。GitHub の試験は未実施。"},
+ "tests": {"lastRunAt": "2026-12-26", "passed": 213, "failed": 0, "skipped": 0, "source": "単体・契約試験（手元）。GitHub の試験は未実施。"},
  "deploy": {"status": "success", "at": "2026-12-17", "url": "https://bbmathteacher.github.io/Math-practice/", "source": "GitHub Pages run 49971422840（2c66324）。公開ホームで新スクリプト版とWeekly/Safari修正版を確認。認証後の実機確認は未実施。 今回はフロントエンドのみ。Firestore Rulesの適用状態は別途確認。"},
  "dependencies": [
   {"app": "BB Education", "status": "implemented", "kind": "ポータルからのリンク（2026-12-09 確認）"},

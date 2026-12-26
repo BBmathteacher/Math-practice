@@ -73,6 +73,9 @@
       : esc(s).replace(HOLE, (_, n) => holeHTML(Number(n)))).join("");
   }
 
+  // 「1・0 と答える」は、答えに 1・0 がある時だけ出すとヒントになるため、数を入れる欄があれば必ず出す。
+  const notesOf = sheet => [...(sheet.f.some(k => !Array.isArray(k)) ? ["unit"] : []), ...sheet.notes.filter(k => k !== "unit" && NOTES[k])];
+
   /* 1問分の回答欄を host に作る。
    *   sheet     answer-format.js の build() の結果
    *   onChange  入力が変わった時  onSubmit  Enter キー
@@ -91,7 +94,7 @@
     host.innerHTML = '<p class="as-lay"></p><div class="as-strip" role="group" aria-label="回答欄"></div><div class="as-pick"></div>'
       + '<div class="as-pad" role="group" aria-label="入力キー"></div><ul class="as-notes"></ul>';
     const $ = s => host.querySelector(s);
-    $(".as-notes").innerHTML = sheet.notes.filter(k => NOTES[k]).map(k => "<li>" + NOTES[k] + "</li>").join("");
+    $(".as-notes").innerHTML = notesOf(sheet).map(k => "<li>" + NOTES[k] + "</li>").join("");
 
     function draw() {
       $(".as-lay").innerHTML = richText(katex, sheet.lay, boxTeX, boxHTML);
@@ -182,7 +185,7 @@
   const preferred = () => { try { return root.localStorage.getItem(PREF) === "sheet" ? "sheet" : "choice"; } catch { return "choice"; } };
   const prefer = form => { try { root.localStorage.setItem(PREF, form); } catch { /* 保存できない端末では、その場だけ */ } };
 
-  const api = {CONFIG, MODES, OTHER, KIND, NOTES, mark, index, prioritize, fragment, richText, mount, loadTraits, loadSheet, preferred, prefer,
+  const api = {CONFIG, MODES, OTHER, KIND, NOTES, notesOf, mark, index, prioritize, fragment, richText, mount, loadTraits, loadSheet, preferred, prefer,
     traitOf: (questions, q) => lookup ? lookup(questions, q) : {select: "", sheet: false}};
   root.MathPracticeAnswerSheet = api;
   if (typeof module !== "undefined") module.exports = api;

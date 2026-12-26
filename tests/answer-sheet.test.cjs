@@ -16,6 +16,13 @@ test("the shipped classes hold letters only", () => {
   assert.ok(fs.statSync(path.join(__dirname, "../question-select.js")).size < 80000);
 });
 
+test("before marking, the sheet looks the same whatever the number is", () => {
+  const face = n => { const s = q([`$x = ${n}$`, "$x = 7$", "$x = -4$", "$x = 25$"]); assert.ok(s.ok); return [s.lay, s.f, A.notesOf(s)]; };
+  for (const n of ["0", "1", "-1", "12", "-35"]) assert.deepEqual(face(n), face("3"));
+  assert.ok(A.notesOf({f: ["i"], notes: []}).includes("unit"));
+  assert.ok(!A.notesOf({f: [["a", "b"]], notes: ["unit"]}).includes("unit"));
+});
+
 test("a material whose question list differs has no class and stays on choices", () => {
   const rows = ["b", "a", "c"].map(id => ({id, materialId: "m"})), look = A.index({m: {h: A.mark(["a", "b", "c"]), k: "CsR"}});
   assert.deepEqual(look(rows, rows[1]), {select: "CORE", sheet: true});
