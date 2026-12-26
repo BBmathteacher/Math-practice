@@ -11,6 +11,7 @@
     if (p[0] === "mpWeeklyClaims" || p[0] === "mpWeeklyDaily") return write ? [...WEEKLY, "class", "event"] : WEEKLY;
     if (write && p[0] === "mpLearning") return p[2] ? [...BASE, "state"] : BASE;
     if (write && p[0] === "mpLearningMonths") return [...BASE, "record:" + path];
+    if (p[0] === "mpTraining" && sub === "units") return [...BASE, "kind"];
     if (p[0] !== "mpClasses") return BASE;
     if (!sub) return p[1] && !write ? [] : BASE;
     if (sub === "examPlans") {
@@ -39,7 +40,7 @@
     return sum;
   }
   const FEATURE = [[/^mpClasses\/[^/]+\/(weekly|weeklyEvents|weeklyScores)/, "Weekly"], [/^mpWeekly/, "Weekly"], [/^mpClasses\/[^/]+\/(reviews|reviewKeys)/, "5min Review"], [/^mpReview/, "5min Review"],
-    [/^mpClasses\/[^/]+\/examPlans/, "定期テスト対策"], [/^(mpCatalog|mpCatalogPages|mpUnits|mathPracticeMaterials|mathPracticeQuestions)/, "教材"], [/^(mathPracticeAttempts|mpLearning|mpLearningMonths)/, "学習記録"],
+    [/^mpClasses\/[^/]+\/examPlans/, "定期テスト対策"], [/^(mpCatalog|mpCatalogPages|mpUnits|mpTraining\/|mathPracticeMaterials|mathPracticeQuestions)/, "教材"], [/^(mathPracticeAttempts|mpTrainingAttempts|mpTrainingProgress|mpLearning|mpLearningMonths)/, "学習記録"],
     [/^(mpClassMonths|mpClassFirst)/, "クラス集計"], [/^(mpAccess|mpSettings|mpClasses|mpClassCodes)/, "ログイン・名簿"]];
   const feature = path => FEATURE.find(([p]) => p.test(path))?.[1] || "その他";
   // {feature: {reads, writes, requests}}

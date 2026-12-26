@@ -28,7 +28,7 @@ const COUNT = 24, id = n => "e2e-as1-" + n, LETTERS = "CSRSrC";     // 種類ご
       s.asked = [];
       s.page.on("request", r => { const f = path.basename(new URL(r.url()).pathname); if (/^(answer-format|question-select)\.js$/.test(f)) s.asked.push(f); });
       await s.page.route("**/question-select.js*", r => r.fulfill({contentType: "text/javascript", body: "window.QuestionSelectData=" + JSON.stringify(table)}));
-      if (on) await s.page.route("**/answer-sheet.js*", r => r.fulfill({contentType: "text/javascript", body: fs.readFileSync(path.join(kit.APP, "answer-sheet.js"), "utf8").replace("{sheet: false, select: false}", "{sheet: true, select: true}")}));
+      await s.page.route("**/answer-sheet.js*", r => r.fulfill({contentType: "text/javascript", body: fs.readFileSync(path.join(kit.APP, "answer-sheet.js"), "utf8").replace("root.MathPracticeFeatures || {}", on ? "{sheet: true, select: true}" : "{}")}));
       if (block) await s.page.route("**/answer-format.js*", r => r.abort());
       await s.page.reload(); await s.page.waitForFunction(() => window.mathPracticeFirebase?.auth);
       return s;
