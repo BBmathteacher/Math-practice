@@ -22,7 +22,7 @@
     const run = async () => (await ask()).docs.map(d => ({id: d.id, data: d.data()})); if (F().classFeed !== true) return run();
     let now; try { now = (await notice(classId, fresh))[kind]; } catch { return run(); }
     const place = PREFIX + classId + ":" + kind + (who && ":" + who); if (now) try { const k = JSON.parse(root.localStorage.getItem(place)); if (k?.mark === now && Date.now() >= k.at && Date.now() - k.at < KEEP) return open(k.rows); } catch {}
-    const list = await run(); if (now) try { root.localStorage.setItem(place, JSON.stringify({mark: now, at: Date.now(), rows: pack(list)})); } catch {}
+    const list = await run(); if (now && !(shut && place.split(":").length > 3)) try { root.localStorage.setItem(place, JSON.stringify({mark: now, at: Date.now(), rows: pack(list)})); } catch {}
     return list;
   }
   /** 教員：配信の書き込みに、印を足す。スイッチが切なら何もしない（Rules を反映する前でも、配信は止まらない） */
@@ -58,7 +58,8 @@
     return list;
   }
   /** personal＝その生徒あての控えだけ（ログアウトの時）。クラス全員に同じ配信の控えは残し、共用の端末でも次の人の読み取りを減らす */
-  const clear = ({personal = false, store = root.localStorage} = {}) => { mark = null; for (let i = store.length - 1; i >= 0; i--) { const k = store.key(i); if (k?.startsWith(PREFIX) && (!personal || k.split(":").length > 3)) store.removeItem(k); } };
+  let shut = false;                                                                   // ログアウトの後は、個人あての控えを書き戻さない
+  const clear = ({personal = false, store = root.localStorage} = {}) => { mark = null; if (personal) shut = true; for (let i = store.length - 1; i >= 0; i--) { const k = store.key(i); if (k?.startsWith(PREFIX) && (!personal || k.split(":").length > 3)) store.removeItem(k); } };
   root.addEventListener?.("mathpractice-access-revoked", () => { try { clear(); } catch {} });
   root.MathPracticeFeed = {rows, touch, change, send, ranks, notice, clear, KINDS, PREFIX};
 })(typeof window !== "undefined" ? window : globalThis);

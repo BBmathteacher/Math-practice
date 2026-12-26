@@ -44,6 +44,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await t.page.locator("dialog.weekly-setup").getByRole("button", {name: "ランキング・参加状況"}).click();
     await t.page.locator(".weekly-teacher-board tbody tr").first().waitFor();
     const opened = Date.now(), learner = s.page.locator("#student-view .material-card:has(h3:text-is('ウィークリーチャレンジ')) button");
+    await s.page.evaluate(() => window.MathPracticeShell?.go("learn"));
     if (await learner.isHidden()) await s.page.locator("details.student-extra > summary").click();
     await learner.click();
     await s.page.locator(".weekly-setup .weekly-card").getByRole("button", {name: "受験を始める"}).click();
@@ -61,6 +62,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await s.page.locator("dialog.weekly-finish .weekly-ranking-head").getByRole("button").click();
     await settle(s.page); await take(s.page, "weekly");
     await sleep(Math.max(0, opened + 245000 - Date.now()));
+    const again = t.page.locator("dialog.weekly-setup button", {hasText: /^順位を更新$/}); if (await again.count()) { await again.first().click(); await settle(t.page); }
     await take(t.page, "teacherRanking245s");
     steps.teacherRanking245s.finishedShown = await t.page.locator(".weekly-teacher-board tbody tr").count();
     steps.errors = [...t.errors, ...s.errors];

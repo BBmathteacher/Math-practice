@@ -147,5 +147,14 @@ test("デイリー：同じ日は、どの端末でも同じ。できないも�
   const st = ledger(Array.from({length: 6}, (_, i) => row(T0, "n" + i, true))), t = M.track("daily", [["answer", 5, 15], ["correct", 10, 15]], T0, st, C); assert.deepEqual(t.map(x => x.done), [true, false]);
 });
 test("スイッチは切で始まり、公開される設定に問題・正答・個人の情報がない", () => {
-  assert.match(fs.readFileSync(path.join(root, "features.js"), "utf8"), /mission: (true|false), growth: (true|false), lightRanking: (true|false), classFeed: (true|false)\}/); assert.ok(!/answer"\s*:\s*\d|@|explanation/.test(fs.readFileSync(path.join(root, "growth/growth-config.js"), "utf8")));
+  assert.match(fs.readFileSync(path.join(root, "features.js"), "utf8"), /mission: (true|false), growth: (true|false), lightRanking: (true|false), classFeed: (true|false)[,}]/); assert.ok(!/answer"\s*:\s*\d|@|explanation/.test(fs.readFileSync(path.join(root, "growth/growth-config.js"), "utf8")));
+});
+test("ログアウトで控えを消した後は、動いている途中の保存が何も書き戻さない", async () => {
+  const map = new Map(), store = {get length() { return map.size; }, key: i => [...map.keys()][i], getItem: k => map.get(k) ?? null, setItem: (k, v) => void map.set(k, v), removeItem: k => void map.delete(k)};
+  let sent, wait = new Promise(ok => { sent = ok; }); const ref = {get: async () => ({exists: false}), set: () => wait}, win = {MathGrowthEngine: E, localStorage: store};
+  new Function("window", fs.readFileSync(path.join(root, "growth/growth-store.js"), "utf8"))(win);
+  const s = win.MathGrowthStore.open({db: {collection: () => ({doc: () => ref})}, uid: "u", classId: "c", stamp: () => 0});
+  await s.load(); assert.equal(map.size, 1);                                                                      // 控えができる
+  const saving = s.save(state => ({state, xp: 0, level: 1, missions: {}})); await new Promise(ok => setTimeout(ok, 10));
+  win.MathGrowthStore.clear(); sent(); await saving; assert.equal(map.size, 0);
 });

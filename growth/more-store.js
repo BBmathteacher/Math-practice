@@ -8,9 +8,11 @@
   "use strict";
   const PREFIX = "mp-more-v1:", CONTENT = "mp-growth-content-v1", MAX = 60000, now = () => firebase.firestore.FieldValue.serverTimestamp(), inc = n => firebase.firestore.FieldValue.increment(n), S = {source: "server"};
   const empty = () => ({v: 1, bank: {}, sets: {}, custom: {}, fav: {}, lab: {}, cards: {}});
+  /* ログアウトで控えを消した後は、動いている途中の処理が何も書き戻さない（次の人の端末に残さない）。ページは必ず読み込み直される */
+  let shut = false;
   function open(db, uid, classId, store = root.localStorage) {
     const place = PREFIX + uid, ref = db.collection("mpMine").doc(uid), make = db.collection("mpCreations"), lib = scope => db.collection("mpLibrary").doc(scope); let mine = null, tail = Promise.resolve();
-    const take = s => mine = {rev: s.exists ? s.data().rev : 0, body: {...empty(), ...(s.exists ? JSON.parse(s.data().body) : {})}}, keep = () => { try { store.setItem(place, JSON.stringify(mine)); } catch {} };
+    const take = s => mine = {rev: s.exists ? s.data().rev : 0, body: {...empty(), ...(s.exists ? JSON.parse(s.data().body) : {})}}, keep = () => { if (!shut) try { store.setItem(place, JSON.stringify(mine)); } catch {} };
     const read = async () => { take(await ref.get(S)); keep(); return mine.body; };
     /** 端末に控えがあれば読まない。別の端末で変えた分は、保存の時に合わせる（変更の手順をもう一度当てる） */
     async function own() { if (mine) return mine.body; try { const k = JSON.parse(store.getItem(place)); if (k?.rev >= 0) return (mine = {rev: k.rev, body: {...empty(), ...k.body}}).body; } catch {} return read(); }
@@ -41,7 +43,7 @@
     /** 解法カードと反例ハンターの中身。開いた時だけ読み、端末に7日置く。まだ登録がなければ null */
     async function content() {
       try { const k = JSON.parse(store.getItem(CONTENT)); if (k && Date.now() >= k.at && Date.now() - k.at < 7 * 86400000) return k.c; } catch {}
-      const s = await db.doc("mpSettings/growthContent").get(S), c = s.exists ? JSON.parse(s.data().body) : null; if (c) try { store.setItem(CONTENT, JSON.stringify({at: Date.now(), c})); } catch {} return c;
+      const s = await db.doc("mpSettings/growthContent").get(S), c = s.exists ? JSON.parse(s.data().body) : null; if (c && !shut) try { store.setItem(CONTENT, JSON.stringify({at: Date.now(), c})); } catch {} return c;
     }
     /** 計算ドリルの形式。資格のある生徒だけが読める。端末には残さず、開いている間だけ持つ。まだ登録がなければ null */
     let forms = null; const getForms = async () => forms ||= await db.doc("mpSettings/drillForms").get(S).then(s => s.exists ? JSON.parse(s.data().body) : null);
@@ -78,6 +80,6 @@
     const feedback = async classId => (await db.collection("mpLab").where("classId", "==", classId).orderBy("updatedAt", "desc").limit(100).get(S)).docs.map(d => d.data());
     return {works, versions, move, say, grants, evidence, allow, labs, setLabs, setContent, forms, setForms, feedback};
   }
-  const clear = (store = root.localStorage) => { root.MathCreatorEngine?.loadForms(null); for (let i = store.length - 1; i >= 0; i--) { const k = store.key(i); if (k?.startsWith(PREFIX)) store.removeItem(k); } };
+  const clear = (store = root.localStorage) => { shut = true; root.MathCreatorEngine?.loadForms(null); for (let i = store.length - 1; i >= 0; i--) { const k = store.key(i); if (k?.startsWith(PREFIX)) store.removeItem(k); } };
   root.MathMoreStore = {open, staff, clear, empty, PREFIX};
 })(typeof window !== "undefined" ? window : globalThis);

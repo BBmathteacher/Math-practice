@@ -572,6 +572,7 @@ async function run(browser, name, viewport, classId) {
     const button = card.locator("button").first();
     if (!(await card.count()) || !(await button.count())) { modes[mode] = "card missing"; continue; }
     const label = (await button.textContent()).trim();
+    if (await card.evaluate(c => c.classList.contains("mg-shut"))) { modes[mode] = "opened later: " + await card.locator(".mg-shut-note").textContent(); continue; } // growth is on: this level opens it later
     if (await button.isDisabled()) { modes[mode] = "disabled: " + label; continue; }
     if (await button.isHidden()) await s.page.locator("details.student-extra > summary").click();
     await button.click();
@@ -583,7 +584,7 @@ async function run(browser, name, viewport, classId) {
     if (dialogOpen) await s.page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close()));
   }
   check(`${name}: practice modes open`, ["今日の苦手克服", "間隔反復トレーニング", "今日の解き直し", "授業前5分チャレンジ", "単元確認テスト"]
-    .every(mode => modes[mode] === "practice opened") && modes["学習カルテ"] === "dialog opened"
+    .every(mode => modes[mode] === "practice opened" || mode === "今日の苦手克服" && /^opened later: .*Lv\.5 /.test(modes[mode])) && modes["学習カルテ"] === "dialog opened"
     && modes["ウィークリーチャレンジ"] === "dialog opened", modes);
 
   check(`${name}: exam plan hidden when no teacher delivery exists`,await s.page.locator("[data-mode=exam]").isHidden());
@@ -652,9 +653,10 @@ async function run(browser, name, viewport, classId) {
     await finish.locator(".weekly-podium li").count()>=1 &&
     await finish.locator(".weekly-rank-table tbody tr").count()<=10 &&
     await finish.locator(".weekly-rank-self").count()===1 &&
-    /\d{2}:\d{2}:\d{2} 更新/.test(await finish.locator(".weekly-updated").textContent()));
+    /\d{2}:\d{2}:\d{2} 更新|^最終更新 \d{1,2}:\d{2}:\d{2}$/.test(await finish.locator(".weekly-updated").textContent()));
   await s.page.screenshot({path: path.join(OUT, `${name}-weekly-finish.png`)});
-  await finish.locator(".weekly-ranking-head button").click();
+  const again = finish.locator(".weekly-ranking-head button");
+  if (/^順位を更新（あと\d+秒）$/.test(await again.textContent())) check(`${name}: the manual update waits before it reads again`, await again.isDisabled()); else await again.click();
   await finish.locator(".weekly-updated").filter({hasText:"更新"}).waitFor();
   check(`${name}: the ranking has a manual update button`, true);
   if (weeklyWrong) {

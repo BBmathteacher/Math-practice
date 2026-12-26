@@ -46,6 +46,7 @@
         } catch { /* quota or private mode: work without the device cache */ }
       },
       trim,
+      async pages() { return (await (await storage.open(PAGES)).keys()).length; },
       async remove(hash) { for (const name of [CACHE, PAGES]) try { await (await storage.open(name)).delete(key(hash)); } catch { /* ignore */ } },
     };
   }
@@ -62,6 +63,7 @@
       stats.retries = (stats.retries || 0) + 1;
       if (onRetry) onRetry(attempt, error);
     }}) : ref.get({source: "server"});
+    const packed = root.MathPracticeCatalogPack?.reader(db, () => cache ? cache.pages() : Promise.resolve(0));
     async function fetcher(url, options = {}) {
       const path = url.pathname || String(url);
       try {
@@ -82,6 +84,10 @@
           const body = await cache.get(hash, page);
           if (body !== null && await digest(body, subtle) === hash) { stats.cacheHits++; return new Response(body); }
           if (body !== null) await cache.remove(hash);
+        }
+        if (page && packed && options.cache !== "reload") {
+          const body = await packed(hash);
+          if (body !== null && await digest(body, subtle) === hash) { stats.packHits = (stats.packHits || 0) + 1; if (cache) await cache.put(hash, body, true); return new Response(body); }
         }
         stats.reads++;
         stats[collection] = (stats[collection] || 0) + 1;

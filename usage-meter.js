@@ -26,6 +26,7 @@
       if (p[4] === "missions") return [...base, "plan", "previous"];
       return p[4] === "progress" && write ? [...base, "plan", "mission", "previous"] : base;
     }
+    if (sub === "weeklyEvents" && p[4] === "boards" && !p[6] && !write) return BASE;
     if (sub === "weekly" || sub === "weeklyEvents" || sub === "weeklyScores") return write && p[4] ? [...WEEKLY, "class", "claim"] : [...WEEKLY, "class"];
     return [...BASE, "class"];
   }
