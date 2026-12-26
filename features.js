@@ -1,4 +1,7 @@
 /* 機能スイッチ（1か所）。true にした機能だけが、生徒の画面に出る。教員・管理者の「生徒画面で試す」では、切のままでも試せる。
    入れる順番：Rules の反映 → 教材の登録と公開 → ここを true にして公開。止める時は false に戻す（教材だけをすぐ止めるのは、練習コーナーの「公開の状態」）。
-   sheet=回答欄（共通テスト型） select=重要度による出題 detective・builder・lens=教材 records=教材の学習記録 */
-window.MathPracticeFeatures = Object.freeze({sheet: false, select: false, detective: false, builder: false, lens: false, records: false});
+   sheet=回答欄（共通テスト型） select=重要度による出題 detective・builder・lens=教材 records=教材の学習記録
+   mission=教員の課題（BASIC・STANDARD・MASTER・CUSTOM） growth=経験値・レベル・デイリー・進化・解放（先に mission と Rules・索引を反映する）
+   lightRanking=Weekly の順位を、クラス共通の1文書から読む（11位以下も自分の順位が出る。自動更新はしない）
+   classFeed=配信が変わった時だけ問い合わせる（先に Rules。教員の画面も新しくしてから入れる） */
+window.MathPracticeFeatures = Object.freeze({sheet: false, select: false, detective: false, builder: false, lens: false, records: false, mission: false, growth: false, lightRanking: false, classFeed: false});

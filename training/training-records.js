@@ -8,7 +8,7 @@
   "use strict";
   const PREFIX = "mp-training-v1:", SIZE = 5, MAX = 500, G = root.MathTrainingGrowth;
   function open({db, uid, classId, stamp, store = root.localStorage, today, isCurrent = () => true, now = () => Date.now()}) {
-    const place = kind => PREFIX + uid + ":" + kind, known = {}, ref = kind => db.collection("mpTrainingProgress").doc(uid + "_" + kind);
+    const place = kind => PREFIX + uid + ":" + kind, known = {}, sent = {}, ref = kind => db.collection("mpTrainingProgress").doc(uid + "_" + kind);
     let chain = Promise.resolve();
     const load = kind => { try { const q = JSON.parse(store.getItem(place(kind))); return {rows: q?.rows || [], sent: q?.sent || []}; } catch { return {rows: [], sent: []}; } };
     const keep = (kind, q) => { if (q.rows.length || q.sent.length) store.setItem(place(kind), JSON.stringify(q)); else store.removeItem(place(kind)); };
@@ -37,7 +37,7 @@
           const p = await progress(kind, turn > 0), body = b.rows.reduce((s, r) => G.add(s, r, b.date), p.body), w = db.batch();
           w.set(doc, {uid, classId, kind, date: b.date, v: 1, n: b.rows.length, ids: b.rows.map(r => r.id), rows: b.rows, createdAt: stamp()});
           w.set(ref(kind), {uid, kind, rev: p.rev + 1, body: JSON.stringify(body), updatedAt: stamp()});
-          try { await w.commit(); known[kind] = {rev: p.rev + 1, body}; break; }
+          try { await w.commit(); known[kind] = {rev: p.rev + 1, body}; (sent[kind] ||= []).push({id: b.id, rows: b.rows}); break; }
           catch (e) {
             if (e.code !== "permission-denied" || turn > 1) throw e;
             // 前の送信が届いていたか、別の端末が先に進めたか。届いていれば（まとめも同時に入っている）次へ
@@ -49,7 +49,8 @@
       return true;
     }
     function flush(kind) { const run = () => (root.navigator?.locks ? root.navigator.locks.request(place(kind), () => send(kind)) : send(kind)); const next = chain.then(run, run); chain = next.catch(() => {}); return next; }
-    return {add, flush, count, progress};
+    const state = kind => known[kind] ? {body: known[kind].body, sent: sent[kind] || []} : null;
+    return {add, flush, count, progress, state};
   }
   root.MathTrainingRecords = {open, PREFIX};
 })(typeof window !== "undefined" ? window : globalThis);

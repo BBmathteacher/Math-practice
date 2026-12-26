@@ -768,6 +768,7 @@
     if(!CM||!LS) return box;
     const last=LS.closable(today()).slice(0,7), current=version, live=()=>current===version&&box.isConnected;
     const months=CM.store({db:ctx.db,classId,uid:ctx.user.uid,stamp:()=>firebase.firestore.FieldValue.serverTimestamp(),seenSet:LS.seenSet,expand:window.MathPracticeOutbox.expand,
+      prove:(m,rows)=>window.MathPracticeGrowthApp?.prove(ctx.db,classId,ctx.user.uid,m,rows),
       // The key and the original question of every question of the month, from the published catalog.
       lookupFor:async rows=>{
         const bank=app.bank(), subjects=new Map(app.materials().map(m=>[m.id,m.subject])), known=new Map();
@@ -917,7 +918,7 @@
       const next = !paused;
       if (!confirm(next ? "生徒と教員の利用を直ちに停止します。よろしいですか？" : "緊急停止を解除し、利用を再開します。よろしいですか？")) return;
       stop.disabled = true;
-      try { await gate.set({paused:next, updatedAt:stamp(), updatedBy:actor()}); }
+      try { await gate.set({paused:next, updatedAt:stamp(), updatedBy:actor()}, {merge:true}); }
       catch { alert("緊急停止の状態を変更できませんでした。"); }
       renderClassAdmin();
     };
@@ -1050,6 +1051,7 @@
   window.MathPracticeStaff = {
     renderAnalysis, selectGroup, renderKpis,
     classId: () => classSelect.value, className: () => className(classSelect.value),
+    members: () => roster.filter(row => row.status === "approved" && row.role === "student").map(({uid, name, number}) => ({uid, name, number})),
     nameOf: uid => roster.find(row => row.uid === uid)?.name || "",
     // Classes this staff member manages (already loaded; no extra read) and the cached roster size.
     classes: () => classes.map(({id, name, active, schoolYear}) => ({id, name, active, schoolYear})),

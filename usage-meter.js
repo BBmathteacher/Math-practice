@@ -12,8 +12,14 @@
     if (write && p[0] === "mpLearning") return p[2] ? [...BASE, "state"] : BASE;
     if (write && p[0] === "mpLearningMonths") return [...BASE, "record:" + path];
     if (p[0] === "mpTraining" && sub === "units") return [...BASE, "kind"];
+    if (p[0] === "mpGrowthProof") return write ? BASE : [...BASE, "student"];
+    if (p[0] === "mpGrants" && write) return [...BASE, "student"];
+    if (p[0] === "mpCreations") return sub === "versions" ? [...BASE, "creation:" + path] : write ? [...BASE, "grant"] : BASE;
+    if (p[0] === "mpLibrary" && write) return p[4] ? [...BASE, "item"] : sub ? [...BASE, "creation", "result"] : BASE;
+    if (p[0] === "mpLab" && write) return [...BASE, "lab"];
     if (p[0] !== "mpClasses") return BASE;
     if (!sub) return p[1] && !write ? [] : BASE;
+    if (sub === "assignments") return write ? [...BASE, "class"] : BASE;
     if (sub === "examPlans") {
       const base = [...BASE, "class"];
       if (p[4] === "missions") return [...base, "plan", "previous"];
@@ -39,7 +45,7 @@
     }
     return sum;
   }
-  const FEATURE = [[/^mpClasses\/[^/]+\/(weekly|weeklyEvents|weeklyScores)/, "Weekly"], [/^mpWeekly/, "Weekly"], [/^mpClasses\/[^/]+\/(reviews|reviewKeys)/, "5min Review"], [/^mpReview/, "5min Review"],
+  const FEATURE = [[/^mpClasses\/[^/]+\/(weekly|weeklyEvents|weeklyScores)/, "Weekly"], [/^mpWeekly/, "Weekly"], [/^mpGrowth|^mpMine|^mpGrants|^mpCreations|^mpLibrary|^mpLab|^mpSettings\/lab|^mpClasses\/[^/]+\/assignments/, "課題と成長"], [/^mpClasses\/[^/]+\/(reviews|reviewKeys)/, "5min Review"], [/^mpReview/, "5min Review"],
     [/^mpClasses\/[^/]+\/examPlans/, "定期テスト対策"], [/^(mpCatalog|mpCatalogPages|mpUnits|mpTraining\/|mathPracticeMaterials|mathPracticeQuestions)/, "教材"], [/^(mathPracticeAttempts|mpTrainingAttempts|mpTrainingProgress|mpLearning|mpLearningMonths)/, "学習記録"],
     [/^(mpClassMonths|mpClassFirst)/, "クラス集計"], [/^(mpAccess|mpSettings|mpClasses|mpClassCodes)/, "ログイン・名簿"]];
   const feature = path => FEATURE.find(([p]) => p.test(path))?.[1] || "その他";
