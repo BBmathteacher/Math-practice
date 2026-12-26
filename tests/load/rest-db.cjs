@@ -57,7 +57,7 @@ function open(user, book, {loseReply = () => false} = {}) {
       set: data => commit([write(path, data)], [path]), update: data => commit([write(path, data, {update: true})], [path])};
   }
   function query(path, q = {}) {
-    const next = x => query(path, {...q, ...x}), OPS = {"==": "EQUAL", ">=": "GREATER_THAN_OR_EQUAL", ">": "GREATER_THAN", "<": "LESS_THAN", "<=": "LESS_THAN_OR_EQUAL"};
+    const next = x => query(path, {...q, ...x}), OPS = {"==": "EQUAL", ">=": "GREATER_THAN_OR_EQUAL", ">": "GREATER_THAN", "<": "LESS_THAN", "<=": "LESS_THAN_OR_EQUAL", in: "IN"};
     return {path, doc: id => ref(path + "/" + (id || crypto.randomUUID())), where: (f, op, v) => next({where: [...q.where || [], {fieldFilter: {field: {fieldPath: f}, op: OPS[op], value: enc(v)}}]}),
       orderBy: (f, d = "asc") => next({orderBy: [...q.orderBy || [], {field: {fieldPath: f}, direction: d === "desc" ? "DESCENDING" : "ASCENDING"}]}), limit: n => next({limit: n}), startAfter: d => next({after: d}),
       async get() {

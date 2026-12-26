@@ -3,7 +3,7 @@
 //   node tests/firestore-inventory.test.cjs --list     the table as Markdown
 const fs = require("node:fs"), path = require("node:path"), root = path.join(__dirname, "..");
 const SKIP = /^(question-bank-(build|audit|verify)|usage-meter|learning-migration)/;
-const files = fs.readdirSync(root).filter(f => /\.js$/.test(f) && !SKIP.test(f)).concat(fs.readdirSync(path.join(root, "training")).filter(f => f.endsWith(".js")).map(f => "training/" + f));
+const files = fs.readdirSync(root).filter(f => /\.js$/.test(f) && !SKIP.test(f)).concat(fs.readdirSync(path.join(root, "training")).filter(f => f.endsWith(".js")).map(f => "training/" + f)).concat(fs.readdirSync(path.join(root, "growth")).filter(f => f.endsWith(".js")).map(f => "growth/" + f));
 // Listeners: file → why it must be live and what stops it.
 const LISTENERS = {
   "firebase-auth.js": [2, "承認待ちの画面／利用停止・緊急停止を授業中に反映。ログアウトで終了"],
@@ -13,6 +13,7 @@ const LISTENERS = {
 // Reads whose limit stands elsewhere (in a variable, or one document held by a name).
 const BOUNDED = [
   [/\b(ref|main|recent|own|query|q|gate|weeklyFlag|learningFlag|indexRef|pr|base|deliveryRef|learningFlag)\.get\(/, "変数に入れた1件、または上限つきのクエリ"],
+  [/collection\("mpGrowth"\)\.where|orderBy\("until"\)\.limit\(20\)/, "上限つきのクエリ"],
   [/ref => \{ stats\.reads\+\+/, "1件（種類の一覧・1単元・教員用の資料）"], [/\bref\(k(ind)?\)\.get\(|doc\.get\(/, "1件"],
   [/readMaterials|materialQuery\.limit/, "上限200"], [/shard\(|month\(|raw\(\)/, "クラス集計の固定件数の文書"], [/weeklyEvent\(classId\)/, "1件"], [/claimRefOf|aggregateMembers\(c\)\.doc|scores\.doc/, "1件"],
 ];
@@ -40,6 +41,21 @@ const STORED = {
   "mpTraining/{kind}/guides/{hash}": "同：Lens の教員用の資料",
   "mpTrainingAttempts/{id}": "原本：教材の学習記録（5回で1件）。問題バンクの問題ではなく、部分点・段階・ヒント・誤答の型を持つため、mathPracticeAttempts とは分ける",
   "mpTrainingProgress/{id}": "教材の学習記録の集計：本人の経験値・克服率の元",
+  "mpClasses/{classId}/weeklyEvents/{eventId}/boards/{period}": "集計：1回の出題の順位に要る値だけを集めた1文書。scores から作り直せる",
+  "mpGrowth/{uid}": "集計：経験値・レベル・進化・実績と、課題の進み具合のまとめ。1人1文書。日ごとの値は学習記録から計算し直せるが、記録は35〜66日分しか端末に置かないため、過去の合計・進化した日・配点を変える前に得た経験値は計算し直せない",
+  "mpGrowthProof/{uid}": "集計：閉じた月ごとの経験値。教員の端末が学習記録そのものから計算し、足すだけで変えられない",
+  "mpClasses/{classId}/assignments/{id}": "原本：教員の課題（BASIC・STANDARD・MASTER・CUSTOM）の範囲と条件",
+  "mpMine/{uid}": "原本：自主学習の設定（MY BANK の問題番号・問題集・カスタムチャレンジ・お気に入り・LABの手元の記録）。1人1文書",
+  "mpGrants/{uid}": "原本：教材づくりの資格。生徒は申請だけ、許可は教員だけ。1人1文書",
+  "mpCreations/{id}": "原本：生徒の作品（下書き〜公開）と、やりとり・状態の履歴",
+  "mpCreations/{id}/versions/{rev}": "原本：提出・承認・公開した時の中身。変えられない",
+  "mpLibrary/{scope}": "集計：公開中の作品の一覧（クラスか学校全体で1文書）。作品から作り直せる",
+  "mpLibrary/{scope}/items/{id}": "集計：公開した中身の写しと、挑戦の合計。やりとりと下書きを見せないため、作品と分ける",
+  "mpLibrary/{scope}/items/{id}/results/{uid}": "原本：作品への挑戦の結果。1人1回",
+  "mpSettings/lab": "原本：LABで許可した機能",
+  "mpSettings/growthContent": "原本：解法カードと、LABの命題。1文書",
+  "mpSettings/drillForms": "原本：計算ドリルの形式。資格のある生徒と教員だけが読める。1文書",
+  "mpLab/{id}": "原本：LABの感想。1人1機能1件",
   "mpLearning/{uid}": "学習記録の集計：苦手克服・間隔反復の状態、累計",
   "mpLearning/{uid}/parts/{part}": "学習記録の集計：締めていない月の解答",
   "mpLearningMonths/{id}": "学習記録の集計：カルテ用の月別件数",
