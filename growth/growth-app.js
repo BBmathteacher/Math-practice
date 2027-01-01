@@ -33,7 +33,8 @@
     // 3. 課題の達成（1つの課題で1回だけ）
     for (const x of live) if (x.done && !state.done["a:" + x.a.id]) state.done["a:" + x.a.id] = [today, "assign", m.reward(x.a, X, g.missions)];
     // 4. デイリー・ウィークリー。一度決めたものは、その日・その週のあいだ変えない
-    const on = window.MathTrainingApp?.CONFIG || {}, track = {};
+    const have = e.view(e.fold(structuredClone(state), today), g, today, limit), shut = k => have.unlocks.some(u => u.gate === k && !u.open), use = window.MathTrainingApp?.CONFIG || {}, track = {};
+    const on = Object.fromEntries(m.TRAINING.map(k => [k, use[k] === true && !shut(k)]));       // まだ開いていない機能は、ミッションに選ばない
     for (const [period, day] of [["daily", today], ["weekly", e.weekOf(today)]]) {
       const key = period[0] + ":" + day, picked = state.pick[key] ||= m.pick(period, who.uid, day, m.situation(rows, day, {units: A.materials().length ? 2 : 0, on}), g.missions);
       track[period] = m.track(period, picked, day, state, g.missions);

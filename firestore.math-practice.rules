@@ -292,7 +292,8 @@ service cloud.firestore {
         match /boards/{period} {
           function b() { return request.resource.data; }
           function own() { return get(/databases/$(database)/documents/mpWeeklyClaims/$(eventId + '_' + period + '_' + request.auth.uid)).data; }
-          allow get: if weeklyEnabled() && activeClass(classId) && (manages(classId) || (student() && account().get('classId', '') == classId));
+          // Read often (the manual update): only the account and the emergency stop are opened. Writing checks everything.
+          allow get: if manages(classId) || (student() && account().get('classId', '') == classId);
           allow create, update: if weeklyEnabled() && student() && account().get('classId', '') == classId && activeClass(classId)
             && b().keys().hasOnly(['r','updatedAt']) && b().updatedAt == request.time && b().r is map && b().r.size() <= 200
             && own().classId == classId && own().eventId == eventId && own().get('finishedAt', null) != null
@@ -486,6 +487,18 @@ service cloud.firestore {
     }
     match /mpCatalogPages/{hash} {
       allow get: if (student() || staff()) && hash.matches('^[a-f0-9]{64}$');
+    }
+    // Copies of catalog pages, joined into a few documents by a staff device (shell/catalog-pack.js), so that a new
+    // device does not read every page. Each page is checked against its SHA-256 by the reader. No question bodies.
+    match /mpCatalogPacks/{n} {
+      allow get: if student() || staff();
+      allow create, update: if staff() && n.matches('^p[0-9]{1,2}$')
+        && request.resource.data.keys().hasOnly(['release', 'n', 'count', 'body', 'updatedAt', 'updatedBy'])
+        && request.resource.data.release is string && request.resource.data.release.size() <= 100
+        && request.resource.data.count is int && request.resource.data.count >= 1 && request.resource.data.count <= 20
+        && request.resource.data.n is int && request.resource.data.n >= 0 && request.resource.data.n < request.resource.data.count
+        && request.resource.data.body is string && request.resource.data.body.size() <= 900000
+        && request.resource.data.updatedAt == request.time && request.resource.data.updatedBy == request.auth.uid;
     }
     match /mpUnits/{hash} {
       allow get: if (student() || staff()) && hash.matches('^[a-f0-9]{64}$');

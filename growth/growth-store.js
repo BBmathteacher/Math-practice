@@ -5,9 +5,11 @@
 (function (root) {
   "use strict";
   const PREFIX = "mp-growth-v2:", DAY = 86400000, FIRST = 3000, E = root.MathGrowthEngine;
+  /* ログアウトで控えを消した後は、動いている途中の処理が何も書き戻さない（次の人の端末に残さない）。ページは必ず読み込み直される */
+  let shut = false;
   function open({db, uid, classId, stamp, store = root.localStorage, now = () => Date.now(), isCurrent = () => true, cap = 1000, days = 1}) {
     const ref = db.collection("mpGrowth").doc(uid), stats = {reads: 0, writes: 0}, place = PREFIX + uid; let known = null, busy = Promise.resolve();
-    const keep = () => { try { store.setItem(place, JSON.stringify(known)); } catch { try { store.removeItem(place); } catch {} } };
+    const keep = () => { if (shut) return; try { store.setItem(place, JSON.stringify(known)); } catch { try { store.removeItem(place); } catch {} } };
     const take = d => ({rev: d?.rev || 0, xp: d?.xp || 0, open: d?.open || 0, day: d?.day || 0, classId: d?.classId || "", raw: d?.body || "", level: d?.level || 1, state: E.read(d ? JSON.parse(d.body) : null), missions: d?.missions || {}, seen: E.dayNow(now())});
     async function fetch() { stats.reads++; const s = await ref.get({source: "server"}); known = take(s.exists ? s.data() : null); keep(); return known; }
     /** 今日すでにこの端末で読んだ（または書いた）なら、控えを使う。別の端末が先に進めていても、書く時に合わせるので失われない */
@@ -43,8 +45,8 @@
     if (!feed) try { const k = JSON.parse(store.getItem(place)); if (k && now >= k.at && now - k.at < keepMs) return k.rows; } catch {}
     const ask = () => missions(db, classId).where("to", "in", ["*", uid]).where("published", "==", true).where("until", ">=", Timestamp.fromMillis(now - 7 * DAY)).orderBy("until").limit(40).get({source: "server"});
     const list = feed ? await feed.rows(classId, "task", ask, {fresh: !keepMs, who: uid}) : (await ask()).docs.map(d => ({id: d.id, data: d.data()}));
-    const rows = list.map(d => ({id: d.id, ...Object.fromEntries(Object.entries(d.data).map(([k, v]) => [k, pack(v)]))})).filter(a => a.until >= now - 7 * DAY); if (!feed) try { store.setItem(place, JSON.stringify({at: now, rows})); } catch {} return rows;
+    const rows = list.map(d => ({id: d.id, ...Object.fromEntries(Object.entries(d.data).map(([k, v]) => [k, pack(v)]))})).filter(a => a.until >= now - 7 * DAY); if (!feed && !shut) try { store.setItem(place, JSON.stringify({at: now, rows})); } catch {} return rows;
   }
-  const clear = (store = root.localStorage) => { for (let i = store.length - 1; i >= 0; i--) { const k = store.key(i); if (k?.startsWith(PREFIX)) store.removeItem(k); } };
+  const clear = (store = root.localStorage) => { shut = true; for (let i = store.length - 1; i >= 0; i--) { const k = store.key(i); if (k?.startsWith(PREFIX)) store.removeItem(k); } };
   root.MathGrowthStore = {open, missions, forStudent, clear, PREFIX};
 })(typeof window !== "undefined" ? window : globalThis);

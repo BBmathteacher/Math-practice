@@ -49,7 +49,7 @@ const device = page => page.evaluate(async () => {
     const left = await device(s.page), text = JSON.stringify(left);
     check("after sign-out: no name, e-mail, account ID, question text, explanation or learning record",
       ![NAME, "so-student", student, "合成問題", "合成解説", "mp-history", "mp-class-records", "mp-weekly-claim", "questionId"].some(x => text.includes(x)), Object.keys(left));
-    check("after sign-out: only catalog pages and settings stay", Object.keys(left).every(k => k === "cookie" || k.startsWith("cache:mp-bank-pages-v1:") || k.startsWith("idb:firebase") || k.startsWith("local:mp-weekly-legacy-none:")), Object.keys(left));
+    check("after sign-out: only catalog pages and settings stay", Object.keys(left).every(k => k === "cookie" || k.startsWith("cache:mp-bank-pages-v1:") || k.startsWith("idb:firebase") || k.startsWith("local:mp-weekly-legacy-none:") || /^local:mp-class-feed:[^:]+:(exam|review|weekly|task)$/.test(k) /* deliveries to the whole class */), Object.keys(left));
     check("after sign-out: the page shows no name or records", !(await s.page.locator("body").innerText()).includes(NAME));
 
     // ---- A material is withdrawn in the teacher's screen: the next sign-in does not list it.

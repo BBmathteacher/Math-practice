@@ -222,7 +222,10 @@
   async function repairMaterialIndex(db, materials) {
     const index = window.MathPracticeMaterialIndex;
     try {
-      const release = (await db.collection("mpCatalog").doc("current").get({source:"server"})).data()?.release;
+      const live = (await db.collection("mpCatalog").doc("current").get({source:"server"})).data(), release = live?.release;
+      const source = window.MathPracticeQuestionSource.create(db);
+      // New devices read a few joined documents instead of every catalog page (shell/catalog-pack.js).
+      window.MathPracticeCatalogPack?.prepare(db, live, async hash => { const r = await source.fetcher(new URL("index/" + hash + ".json", source.base)); if (!r.ok) throw Error("page"); return r.text(); }, cloudUser.uid).catch(error => console.warn("catalog pack", error?.code || error?.message));
       const next = index.repair(materials.find(m => m.id === index.ID), materials, release);
       if (next) await db.collection("mathPracticeMaterials").doc(index.ID).set(next);
     } catch { /* students read the materials themselves until the next staff sign-in */ }
@@ -1753,31 +1756,60 @@
   }
 
   // One shared document per challenge period (growth/class-feed.js): the ten best and the student's own place, whatever it
-  // is, for one document read. Read when it is shown and when asked for, at most twice a minute; no listener.
-  function sharedRanking(c,periodKey,mine,{box,area,stamp,button,saver,onRank}) {
-    let busy=false,last=0;
-    const read=async()=>{
-      if(busy) return;
-      if(Date.now()-last<30000) {stamp.textContent="30秒ほど待ってから、もう一度押してください。";return;}
-      busy=true;button.disabled=true;stamp.textContent="更新中…";
-      try {
-        const rows=await netRetry(()=>window.MathPracticeFeed.ranks(c,periodKey,mine,window.mathPracticeProfile?.number)).catch(error=>{if(error.code==="permission-denied") return null;throw error;});
-        // Not there yet (a challenge that began before it was used): the entries themselves, once.
-        const docs=rows?rows.map(row=>({id:row.id,data:()=>row})):(await netRetry(()=>scoresOf(c,periodKey).orderBy("sortKey","desc").limit(60).get({source:"server"}))).docs;
-        if(!box.isConnected) return;
-        const board=boardOf(c,docs,mine);
-        renderBoard(area,board,mine);onRank?.(board);
-        if(board.self?.rank>10) area.append(el("p",{className:"weekly-note",textContent:"あなたは "+board.participants+"人中 "+board.self.rank+"位です。"}));
-        last=Date.now();stamp.textContent=weeklyClock()+" 時点（「更新」で新しくなります）";
-      } catch {if(box.isConnected) stamp.textContent="取得できませんでした（更新で再試行）";}
-      finally {busy=false;button.disabled=false;}
+  // is, for one document read. Read when the ranking is opened and when the button is pressed; no listener.
+  // The rows and their time are kept while the page is open, so that opening it again or pressing often reads nothing more.
+  // The wait is measured with performance.now(): a device clock that is set back or forward does not change it.
+  const rankingKept=new Map();
+  const rankingGap=n=>n<4?30000:n<10?60000:120000;
+  // The manual update used by students and teachers: read() → value, show(value). The button counts down until the next read.
+  function manualRanking({key,button,stamp,shown,read,show,usable=()=>true}) {
+    let busy=false,timer=0;
+    const kept=()=>rankingKept.get(key), left=()=>{const k=kept();return k?k.next-performance.now():0;};
+    const tick=()=>{
+      clearTimeout(timer);const wait=busy?0:left();
+      button.disabled=busy||wait>0;button.textContent=wait>0?"順位を更新（あと"+Math.ceil(wait/1000)+"秒）":"順位を更新";
+      if(wait>0&&shown()) timer=setTimeout(tick,1000);
     };
-    button.onclick=read;
+    const paint=k=>{show(k.value);stamp.textContent="最終更新 "+k.clock;};
+    const update=async()=>{
+      if(busy||left()>0) return tick();
+      busy=true;tick();stamp.textContent="更新中…";
+      const old=kept(), n=(old?.n||0)+1;
+      try {
+        const value=await read(), k={value,clock:weeklyClock(),n,next:performance.now()+rankingGap(n)};
+        rankingKept.set(key,k);if(shown()) paint(k);
+      } catch {
+        rankingKept.set(key,{...old,n,next:performance.now()+rankingGap(n)/3});
+        if(shown()) stamp.textContent="取得できませんでした。"+(old?.value?"最終更新 "+old.clock+" の順位です。":"少し待ってから、もう一度押してください。");
+      }
+      finally {busy=false;tick();}
+    };
+    button.onclick=update;tick();
+    return {update,open:()=>{const k=kept();if(k?.value&&left()>0&&usable(k.value)) {paint(k);tick();return;}if(k&&!usable(k.value||[])) k.next=0;return update();},stop:()=>clearTimeout(timer)};
+  }
+  window.addEventListener("mathpractice-access-revoked",()=>rankingKept.clear());
+  function sharedRanking(c,periodKey,mine,{box,area,stamp,button,saver,onRank}) {
+    const own=mine&&Number.isFinite(mine.sortKey);
+    const panel=manualRanking({key:[cloudUser?.uid,c.classId,c.id,periodKey].join(":"),button,stamp,shown:()=>box.isConnected,
+      usable:rows=>!own||rows.some(r=>r.id===mine.rankId),
+      read:async()=>{
+        const rows=await netRetry(()=>window.MathPracticeFeed.ranks(c,periodKey,mine,window.mathPracticeProfile?.number)).catch(error=>{if(error.code==="permission-denied") return null;throw error;});
+        if(rows) return rows;
+        // Not there yet (a challenge that began before it was used): the entries themselves, and the first own entry.
+        const docs=(await netRetry(()=>scoresOf(c,periodKey).orderBy("sortKey","desc").limit(60).get({source:"server"}))).docs.map(d=>({...d.data(),id:d.id}));
+        const self=own&&docs.find(d=>d.id===mine.rankId);if(self) window.MathPracticeFeed.send(c,periodKey,mine.rankId,self);
+        return docs;
+      },
+      show:rows=>{
+        const board=boardOf(c,rows.map(row=>({id:row.id,data:()=>row})),mine);
+        renderBoard(area,board,mine);onRank?.(board);
+        if(board.self?.rank) area.append(el("p",{className:"weekly-note",textContent:"あなたは "+board.participants+"人中 "+board.self.rank+"位です。"}));
+      }});
     return {box,load:()=>{
       if(!box.isConnected) return;
-      if(!saver||saver.allows("autoRanking")) return void read();
-      stamp.textContent="節約モード中です。「更新」を押すと表示します。";
-    },stop:()=>{}};
+      if(!saver||saver.allows("autoRanking")) return void panel.open();
+      stamp.textContent="節約モード中です。「順位を更新」を押すと表示します。";
+    },stop:panel.stop};
   }
 
   // ---- Wrong answers, retry and the weak-point practice ----
@@ -2270,6 +2302,18 @@
       }
       stamp.textContent=weeklyClock()+" 更新";
     };
+    if(window.MathPracticeFeatures?.lightRanking===true&&!c.legacy) {
+      let manual=null;
+      const start=()=>{
+        manual?.stop();const dayKey=c.attempts==="once"?"all":day.value;
+        manual=manualRanking({key:["staff",cloudUser?.uid,c.classId,c.id,dayKey].join(":"),button,stamp,
+          shown:()=>panel.isConnected&&live()&&dayKey===(c.attempts==="once"?"all":day.value),
+          read:async()=>(await netRetry(()=>query().get({source:"server"}))).docs.map(d=>d.data()),
+          show:rows=>{const at=stamp.textContent;draw(rows.map(row=>({data:()=>row})));stamp.textContent=at;}});
+        manual.open();
+      };
+      day.onchange=start;start();return;
+    }
     const watch=weekly.live(()=>watchQuery(query(),draw,()=>{watch.close();if(panel.isConnected) stamp.textContent="取得できませんでした（更新で再試行）";}),
       {life:900000,visible:()=>document.visibilityState==="visible",shown:()=>panel.isConnected&&panel.childElementCount>0&&live()});
     const load=()=>{if(!panel.isConnected||!live()) return;stamp.textContent="更新中…";watch.open();};

@@ -36,14 +36,16 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await login(s.page, "student", "newDevice");
     const reopen = async () => { await s.page.goto(`http://127.0.0.1:${PORT}/index.html?emulator=1`); await s.page.waitForFunction(() => window.mathPracticeFirebase?.auth); };
     await reopen(); await s.page.waitForFunction(() => window.mathPracticeFirebase?.auth?.currentUser); await login(s.page, "student", "sameDevice");
-    await s.page.click("#auth-logout"); await s.page.waitForFunction(() => window.mathPracticeFirebase?.auth && !mathPracticeFirebase.auth.currentUser); await reopen();
+    await Promise.all([s.page.waitForEvent("load"), s.page.click("#auth-logout")]); await s.page.waitForFunction(() => window.mathPracticeFirebase?.auth && !mathPracticeFirebase.auth.currentUser); await reopen();
     await kit.signIn(s.page, "day-student"); await login(s.page, "student", "afterSignOut");
 
     // ---- Weekly: the teacher watches for 245 s; the student takes it and stays on the ranking for 130 s; 19 classmates finish meanwhile.
+    await t.page.evaluate(() => window.MathPracticeStaffShell?.go("deliver"));
     await t.page.locator("#teacher-home-view .material-card:has(h3:text-is('ウィークリーチャレンジ')) button").click();
     await t.page.locator("dialog.weekly-setup").getByRole("button", {name: "ランキング・参加状況"}).click();
     await t.page.locator(".weekly-teacher-board tbody tr").first().waitFor();
     const opened = Date.now(), learner = s.page.locator("#student-view .material-card:has(h3:text-is('ウィークリーチャレンジ')) button");
+    await s.page.evaluate(() => window.MathPracticeShell?.go("learn"));
     if (await learner.isHidden()) await s.page.locator("details.student-extra > summary").click();
     await learner.click();
     await s.page.locator(".weekly-setup .weekly-card").getByRole("button", {name: "受験を始める"}).click();
@@ -61,6 +63,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await s.page.locator("dialog.weekly-finish .weekly-ranking-head").getByRole("button").click();
     await settle(s.page); await take(s.page, "weekly");
     await sleep(Math.max(0, opened + 245000 - Date.now()));
+    const again = t.page.locator("dialog.weekly-setup button", {hasText: /^順位を更新$/}); if (await again.count()) { await again.first().click(); await settle(t.page); }
     await take(t.page, "teacherRanking245s");
     steps.teacherRanking245s.finishedShown = await t.page.locator(".weekly-teacher-board tbody tr").count();
     steps.errors = [...t.errors, ...s.errors];

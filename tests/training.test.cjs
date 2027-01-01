@@ -1,7 +1,7 @@
 // 練習・探究教材の入口：スイッチは切で始まる、読み込む順番、記録のまとめ方。教材は合成データだけ。
 const test = require("node:test"), assert = require("node:assert/strict"), fs = require("node:fs"), path = require("node:path"), vm = require("node:vm"), root = path.join(__dirname, ".."), read = f => fs.readFileSync(path.join(root, f), "utf8");
 test("every switch in features.js is read by the app, and features.js is loaded first", () => {
-  const w = {}; vm.runInNewContext(read("features.js"), {window: w}); assert.deepEqual(Object.keys(w.MathPracticeFeatures), ["sheet", "select", "detective", "builder", "lens", "records", "mission", "growth", "lightRanking", "classFeed"]);
+  const w = {}; vm.runInNewContext(read("features.js"), {window: w}); assert.deepEqual(Object.keys(w.MathPracticeFeatures), ["sheet", "select", "detective", "builder", "lens", "records", "mission", "growth", "lightRanking", "classFeed", "shell", "catalogPack"]);
   assert.ok(Object.values(w.MathPracticeFeatures).every(v => typeof v === "boolean"));
   const html = read("index.html"), at = s => html.indexOf('<script src="' + s); assert.ok(at("features.js") > 0 && at("features.js") < at("answer-sheet.js") && at("answer-sheet.js") < at("training/training-app.js"));
   for (const k of ["detective", "builder", "lens", "records"]) assert.ok(read("training/training-app.js").includes("F." + k + " === true"), k);

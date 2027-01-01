@@ -3,7 +3,7 @@
 //   node tests/firestore-inventory.test.cjs --list     the table as Markdown
 const fs = require("node:fs"), path = require("node:path"), root = path.join(__dirname, "..");
 const SKIP = /^(question-bank-(build|audit|verify)|usage-meter|learning-migration)/;
-const files = fs.readdirSync(root).filter(f => /\.js$/.test(f) && !SKIP.test(f)).concat(fs.readdirSync(path.join(root, "training")).filter(f => f.endsWith(".js")).map(f => "training/" + f)).concat(fs.readdirSync(path.join(root, "growth")).filter(f => f.endsWith(".js")).map(f => "growth/" + f));
+const files = fs.readdirSync(root).filter(f => /\.js$/.test(f) && !SKIP.test(f)).concat(fs.readdirSync(path.join(root, "training")).filter(f => f.endsWith(".js")).map(f => "training/" + f)).concat(fs.readdirSync(path.join(root, "growth")).filter(f => f.endsWith(".js")).map(f => "growth/" + f), fs.readdirSync(path.join(root, "shell")).filter(f => f.endsWith(".js")).map(f => "shell/" + f));
 // Listeners: file → why it must be live and what stops it.
 const LISTENERS = {
   "firebase-auth.js": [2, "承認待ちの画面／利用停止・緊急停止を授業中に反映。ログアウトで終了"],
@@ -14,6 +14,7 @@ const LISTENERS = {
 const BOUNDED = [
   [/\b(ref|main|recent|own|query|q|gate|weeklyFlag|learningFlag|indexRef|pr|base|deliveryRef|learningFlag)\.get\(/, "変数に入れた1件、または上限つきのクエリ"],
   [/collection\("mpGrowth"\)\.where|orderBy\("until"\)\.limit\(20\)/, "上限つきのクエリ"],
+  [/read:async\(\)=>\(await netRetry\(\(\)=>query\(\)/, "上限つきのクエリ"],
   [/ref => \{ stats\.reads\+\+/, "1件（種類の一覧・1単元・教員用の資料）"], [/\bref\(k(ind)?\)\.get\(|doc\.get\(/, "1件"],
   [/readMaterials|materialQuery\.limit/, "上限200"], [/shard\(|month\(|raw\(\)/, "クラス集計の固定件数の文書"], [/weeklyEvent\(classId\)/, "1件"], [/claimRefOf|aggregateMembers\(c\)\.doc|scores\.doc/, "1件"],
 ];
@@ -56,6 +57,7 @@ const STORED = {
   "mpSettings/growthContent": "原本：解法カードと、LABの命題。1文書",
   "mpSettings/drillForms": "原本：計算ドリルの形式。資格のある生徒と教員だけが読める。1文書",
   "mpLab/{id}": "原本：LABの感想。1人1機能1件",
+  "mpCatalogPacks/{n}": "集計：教材の目録のページを数件にまとめた写し。mpCatalogPages から作り直せる",
   "mpLearning/{uid}": "学習記録の集計：苦手克服・間隔反復の状態、累計",
   "mpLearning/{uid}/parts/{part}": "学習記録の集計：締めていない月の解答",
   "mpLearningMonths/{id}": "学習記録の集計：カルテ用の月別件数",

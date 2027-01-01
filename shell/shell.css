@@ -1,0 +1,17 @@
+/* 統合ホームの見た目（骨組み）。AI Studio で作り直す所 */
+.shell-nav{position:sticky;top:0;z-index:4;display:flex;gap:4px;margin:0 0 16px;padding:6px;overflow-x:auto;background:var(--surface,#fff);border:1px solid var(--line,#d5deec);border-radius:12px}
+.shell-nav button{flex:1 0 auto;min-width:60px;min-height:44px;padding:6px 10px;border:0;border-radius:8px;background:none;color:inherit;font:inherit;font-weight:700}
+.shell-nav button[aria-current]{background:#174ea6;color:#fff}
+.shell-nav b{display:inline-block;min-width:20px;margin-left:4px;padding:0 5px;border-radius:10px;background:#b3261e;color:#fff;font-size:12px;line-height:20px}
+.shell-host>section{margin-bottom:16px}.shell-host h2{margin:0;font-size:20px}.shell-host h3{margin:12px 0 4px;font-size:15px}.shell-host .panel{padding:16px}
+.shell-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.shell-host button{min-height:44px}.shell-host ul{margin:8px 0 0;padding:0;list-style:none}
+.shell-task{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;padding:12px 0;border-top:1px solid var(--line,#d5deec)}
+.shell-task>div{flex:1 1 200px;min-width:0;display:grid;gap:2px;overflow-wrap:anywhere}.shell-task small,.shell-task span{color:var(--muted,#51607a);font-size:13px}
+.shell-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:12px}.shell-stats div{display:grid}.shell-stats strong{font-size:22px}
+.shell-bar{height:10px;margin:10px 0;overflow:hidden;border-radius:5px;background:#dfe7f3}.shell-bar i{display:block;height:100%;background:#174ea6}
+.shell-growth li{display:flex;gap:8px;justify-content:space-between;padding:4px 0}
+.shell-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;margin-top:8px}
+.shell-feature{display:grid;gap:4px;align-content:start;text-align:left;color:inherit;font:inherit}.shell-feature[data-state=open]{cursor:pointer}.shell-feature:disabled{color:#51607a}
+.shell-action{display:grid;gap:8px;align-content:start}.shell-action h3,.shell-action p{margin:0}.shell-action p{color:var(--muted,#51607a);font-size:13px}
+@media(max-width:480px){.shell-nav button{padding:6px 4px;font-size:14px}.shell-task button{width:100%}}
