@@ -20,21 +20,24 @@
     return engine;
   }
   const flush = () => records ? Promise.all(KINDS.map(k => records.count(k) ? records.flush(k) : true)) : Promise.resolve();
+  // 成長と課題（growth/）に、いま送った分とまとめを伝える。読み取りは増えない
+  const told = () => { if (records) window.dispatchEvent(new CustomEvent("mathpractice-training-saved", {detail: Object.fromEntries(KINDS.map(k => [k, records.state(k)]).filter(x => x[1]))})); };
   function close() { turn++; screen?.destroy(); screen = null; const b = box; box = null; if (b) { if (b.open) b.close(); b.remove(); } }
+  const kindsOf = me => Object.fromEntries(Object.entries(me.on).map(([k, v]) => [k, v && !window.MathPracticeGrowthApp?.closed(k)]));
   async function open(area) {
     if (!who || box) return;
     const mine = ++turn, me = who, current = () => who === me, host = make("div", {textContent: "読み込んでいます…"});
     box = make("dialog", {className: "training-dialog"}); box.setAttribute("aria-label", area === "lens" ? NAMES.lens : "練習コーナー");
     const x = make("button", {type: "button", className: "training-close", textContent: "閉じる"});
-    x.addEventListener("click", () => box?.close()); box.addEventListener("close", () => { close(); flush().catch(() => {}); });
+    x.addEventListener("click", () => box?.close()); box.addEventListener("close", () => { close(); flush().then(told, () => {}); });
     box.append(x, host); document.body.append(box); box.showModal();
     try {
       const katex = await parts(area);
       if (mine !== turn || !current()) return;
       if (me.save && !records) { records = window.MathTrainingRecords.open({db: firestore(), uid: me.uid, classId: me.classId, stamp: () => firebase.firestore.FieldValue.serverTimestamp(), today, isCurrent: current}); flush().catch(() => {}); }
       const bank = me.bank ||= window.MathTrainingBank.create(firestore()), onResult = e => { if (me.save) records.add(e).catch(() => {}); };
-      screen = area === "lens" ? window.MathLens.mount(host, {katex, source: bank.lens, config: me.on, teacher: me.staff, onResult})
-        : window.MathTraining.mount(host, {katex, source: bank, config: me.on, note: me.save ? "解いた結果は、学習の記録に残ります。" : undefined, onResult});
+      screen = area === "lens" ? window.MathLens.mount(host, {katex, source: bank.lens, config: kindsOf(me), teacher: me.staff, onResult})
+        : window.MathTraining.mount(host, {katex, source: bank, config: kindsOf(me), note: me.save ? "解いた結果は、学習の記録に残ります。" : undefined, onResult});
       if (me.admin) box.append(control());
     } catch { if (mine === turn) host.textContent = "読み込めませんでした。通信を確かめて、開き直してください。"; }
   }

@@ -107,8 +107,10 @@
           progress(m);
           const rows = await records(m);
           if (!rows.length) continue;
-          const {body, students} = build(rows, uid => sets.get(uid) || sets.set(uid, ctx.seenSet()).get(uid), await ctx.lookupFor(rows));
+          const lookup = await ctx.lookupFor(rows), {body, students} = build(rows, uid => sets.get(uid) || sets.set(uid, ctx.seenSet()).get(uid), lookup);
           if (!live()) return done;
+          // Records that contradict the key are left out, as in the class figures.
+          if (ctx.prove) await ctx.prove(m, rows.filter(h => { const q = lookup(h.questionId); return !(Number.isInteger(q?.answer) && Number.isInteger(h.selected) && (h.selected === q.answer) !== h.correct); }));
           const batch = ctx.db.batch(), parts = Array.from({length: SHARDS}, () => ({}));
           for (const [uid, s] of sets) parts[shardOf(uid)][uid] = s.text();
           batch.set(month(m), {classId: ctx.classId, month: m, students, body: JSON.stringify(body), createdAt: ctx.stamp(), createdBy: ctx.uid});

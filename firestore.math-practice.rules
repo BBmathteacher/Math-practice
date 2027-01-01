@@ -49,7 +49,7 @@ service cloud.firestore {
     match /mpSettings/access {
       allow get: if signedIn();
       allow create, update: if admin()
-        && request.resource.data.keys().hasOnly(['paused', 'updatedAt', 'updatedBy'])
+        && request.resource.data.keys().hasOnly(['paused', 'growth', 'updatedAt', 'updatedBy']) && request.resource.data.get('growth', true) is bool
         && request.resource.data.paused is bool
         && request.resource.data.updatedAt == request.time
         && request.resource.data.updatedBy == request.auth.uid;
@@ -89,6 +89,15 @@ service cloud.firestore {
         && row().schoolYear is int && row().schoolYear >= 2020 && row().schoolYear <= 2100
         && classId.matches('^' + string(row().schoolYear) + '-.*')
         && row().active is bool && row().updatedAt == request.time;
+      // When something was last delivered to the class, by kind (growth/class-feed.js). Teachers of the class move a time to
+      // now in the same request as the delivery; nothing else of the class can be changed this way.
+      allow update: if manages(classId) && row().diff(resource.data).affectedKeys().hasOnly(['notice'])
+        && row().notice is map && row().notice.keys().hasOnly(['exam', 'review', 'weekly', 'task'])
+        && row().notice.values().hasAny([request.time])
+        && moved('exam') && moved('review') && moved('weekly') && moved('task');
+      function moved(kind) {
+        return row().notice.get(kind, null) == resource.data.get('notice', {}).get(kind, null) || row().notice.get(kind, null) == request.time;
+      }
       // Teacher-created exam plans. Metadata may be read by class members after publication; the selectors of
       // locked missions are separate documents and cannot be fetched before their unlock condition.
       match /examPlans/{planId} {
@@ -146,6 +155,35 @@ service cloud.firestore {
             && r().best == (r().correct > resource.data.best ? r().correct : resource.data.best)
             && r().passed == (resource.data.passed || r().correct * 100 >= mission(r().missionId).target * r().n);
         }
+      }
+      // Missions given by a teacher (BASIC, STANDARD, MASTER, CUSTOM). to: '*' = the class, otherwise one student, whom only
+      // that student and the staff can see. Unit selectors and conditions only: no question text, no answers.
+      match /assignments/{id} {
+        function a() { return request.resource.data; }
+        function goalOk(v) {
+          return v is map && v.keys().hasOnly(['count','accuracy','overcome','days','units'])
+            && v.count is int && v.count >= 0 && v.count <= 100 && v.accuracy is int && v.accuracy >= 0 && v.accuracy <= 100
+            && v.overcome is int && v.overcome >= 0 && v.overcome <= 100 && v.days is int && v.days >= 0 && v.days <= 28
+            && v.units is int && v.units >= 0 && v.units <= 40 && v.count + v.accuracy + v.overcome + v.days + v.units > 0;
+        }
+        function modeOk(m, v) {
+          return m == 'CUSTOM' || (m == 'BASIC' && v.count > 0) || (m == 'STANDARD' && v.count > 0 && v.accuracy > 0)
+            || (m == 'MASTER' && v.count > 0 && v.accuracy > 0 && v.overcome > 0);
+        }
+        function assignmentOk() {
+          return a().keys().hasOnly(['gid','to','title','note','mode','subject','form','level','scopes','labels','pool','goal','from','until','published','createdBy','updatedAt'])
+            && id.matches('^[0-9a-f-]{36}$') && a().gid is string && a().gid.matches('^[0-9a-f-]{36}$') && nonempty(a().to, 128)
+            && nonempty(a().title, 80) && a().note is string && a().note.size() <= 300 && nonempty(a().subject, 40)
+            && a().form in ['any','choice','sheet','detective','builder','lens'] && a().level in ['','beginner','standard','advanced']
+            && a().scopes is list && a().scopes.size() >= 1 && a().scopes.size() <= 40 && a().labels is list && a().labels.size() <= 40
+            && a().pool is int && a().pool >= 0 && goalOk(a().goal) && modeOk(a().mode, a().goal)
+            && a().from is timestamp && a().until is timestamp && a().until > a().from && a().until <= a().from + duration.value(28, 'd')
+            && a().published is bool && a().createdBy is string && a().updatedAt == request.time;
+        }
+        allow get, list: if manages(classId) || (inClass(classId) && resource.data.published == true && (resource.data.to == '*' || resource.data.to == request.auth.uid));
+        allow create: if manages(classId) && activeClass(classId) && assignmentOk() && a().createdBy == request.auth.uid && a().published;
+        // After delivery only the text, the deadline and the withdrawal can change, so that progress already made keeps its meaning.
+        allow update: if manages(classId) && assignmentOk() && a().diff(resource.data).affectedKeys().hasOnly(['title','note','until','published','updatedAt']);
       }
       // A class event contains unit selectors only. Problem bodies stay in the approved catalog.
       match /weekly/event {
@@ -248,6 +286,19 @@ service cloud.firestore {
               : score().score == resource.data.score && score().elapsedMs == resource.data.elapsedMs);
         }
 
+        // The shared ranking of one challenge period: one document with [seat, score, elapsedMs] of every finished student,
+        // so that a class reads one document instead of one per classmate. A copy of the scores below; each student changes
+        // only the own entry, and only to the values of the own finished claim. No uid and no name in it.
+        match /boards/{period} {
+          function b() { return request.resource.data; }
+          function own() { return get(/databases/$(database)/documents/mpWeeklyClaims/$(eventId + '_' + period + '_' + request.auth.uid)).data; }
+          allow get: if weeklyEnabled() && activeClass(classId) && (manages(classId) || (student() && account().get('classId', '') == classId));
+          allow create, update: if weeklyEnabled() && student() && account().get('classId', '') == classId && activeClass(classId)
+            && b().keys().hasOnly(['r','updatedAt']) && b().updatedAt == request.time && b().r is map && b().r.size() <= 200
+            && own().classId == classId && own().eventId == eventId && own().get('finishedAt', null) != null
+            && b().r[own().rankId] == [own().seat, own().score, own().elapsedMs]
+            && (resource == null ? b().r.keys().hasOnly([own().rankId]) : b().r.diff(resource.data.r).affectedKeys().hasOnly([own().rankId]));
+        }
         // Ranking projection of one challenge period (period = JST day number, or 'all' for one attempt).
         // Seat number only; derived from the student's own claim in the same batch.
         match /boards/{period}/scores/{rankId} {
@@ -734,6 +785,171 @@ service cloud.firestore {
       allow create, update: if student() && own(pr().uid) && pr().kind in ['detective', 'builder', 'lens'] && id == pr().uid + '_' + pr().kind
         && pr().keys().hasOnly(['uid','kind','rev','body','updatedAt']) && pr().rev is int
         && pr().rev == (resource == null ? 1 : resource.data.rev + 1) && nonempty(pr().body, 300000) && pr().updatedAt == request.time;
+    }
+    // Growth of a student: experience, level, evolution and the short progress of the teacher's missions. One document per
+    // student, written by the student's own browser from the learning records, which stay the record of truth. It is for
+    // encouragement only and never a basis of grades. Rules keep it from going back, from being written twice for the same
+    // change (rev), from jumping (at most 1,000 a day, far above a real day of study, 3,000 at the start) and from another day than the server's (device clocks).
+    // mpSettings/access.growth == false stops experience at once; the missions of a teacher go on.
+    match /mpGrowth/{uid} {
+      function g() { return request.resource.data; }
+      function growthOn() {
+        let settings = /databases/$(database)/documents/mpSettings/access;
+        return !exists(settings) || get(settings).data.get('growth', true) == true;
+      }
+      function growthDay() { return int((request.time.toMillis() + 32400000) / 86400000); }
+      function growthOk() {
+        return student() && own(uid) && g().keys().hasOnly(['uid','classId','rev','day','open','xp','level','body','missions','updatedAt'])
+          && g().uid == uid && g().classId == account().get('classId', '') && g().day == growthDay() && g().updatedAt == request.time
+          && g().rev is int && g().xp is int && g().open is int && g().level is int && g().level >= 1 && g().level <= 100
+          && nonempty(g().body, 60000) && g().missions is map && g().missions.size() <= 30;
+      }
+      allow get: if (student() && own(uid)) || (resource != null && manages(resource.data.classId));
+      allow list: if request.query.limit <= 100 && manages(resource.data.classId);
+      allow create: if growthOk() && g().rev == 1 && g().xp >= 0 && g().xp <= 3000 && g().open == g().xp && (growthOn() || g().xp == 0);
+      allow update: if growthOk() && g().rev == resource.data.rev + 1 && g().day >= resource.data.day && g().xp >= resource.data.xp && g().level >= resource.data.level
+        && (g().day == resource.data.day ? g().open == resource.data.open
+          : g().open >= resource.data.xp && g().open <= resource.data.xp + 1000 * (g().day - resource.data.day - 1))
+        && (g().xp <= g().open + 1000 || g().xp == resource.data.xp)
+        && (growthOn() || (g().body == resource.data.body && g().xp == resource.data.xp));
+    }
+    // Self study, materials made by students, and the LAB. Nothing here is a learning record or a basis of grades.
+    // A student can never publish: only staff of the class write the library, and only staff give the right to submit.
+    match /mpMine/{uid} {
+      function m() { return request.resource.data; }
+      allow get: if student() && own(uid);
+      allow create, update: if student() && own(uid) && m().keys().hasOnly(['uid','rev','body','updatedAt']) && m().uid == uid && nonempty(m().body, 60000)
+        && m().updatedAt == request.time && m().rev is int && m().rev == (resource == null ? 1 : resource.data.rev + 1);
+    }
+    function grantLevel(uid) {
+      let path = /databases/$(database)/documents/mpGrants/$(uid);
+      return exists(path) ? get(path).data.get('level', 0) : 0;
+    }
+    match /mpGrants/{uid} {
+      function g() { return request.resource.data; }
+      function askOk() { return student() && own(uid) && g().ask in [50, 70] && g().askedAt == request.time; }
+      allow get: if (student() && own(uid)) || (resource != null && manages(resource.data.classId));
+      allow list: if request.query.limit <= 100 && manages(resource.data.classId);
+      allow create: if (askOk() && g().keys().hasOnly(['uid','classId','ask','askedAt']) && g().uid == uid && inClass(g().classId))
+        || (manages(g().classId) && grantOk());
+      allow update: if (askOk() && inClass(g().classId) && g().diff(resource.data).affectedKeys().hasOnly(['ask','askedAt','classId']))
+        || (manages(g().classId) && manages(resource.data.classId) && grantOk());
+      // The student must belong to the class that the teacher manages; the class is not taken from the request.
+      function grantOk() {
+        return g().keys().hasOnly(['uid','classId','ask','askedAt','level','xp','note','by','at']) && g().uid == uid && get(accessPath(uid)).data.classId == g().classId
+          && g().level in [0, 50, 70] && g().ask == 0 && g().xp is int && g().note is string && g().note.size() <= 300 && g().by == request.auth.uid && g().at == request.time;
+      }
+    }
+    match /mpCreations/{id} {
+      function c() { return request.resource.data; }
+      function old() { return resource.data; }
+      function rightFor(kind) { return kind == 'drill' ? 50 : 70; }
+      function shape() {
+        return c().keys().hasOnly(['uid','classId','kind','title','status','rev','body','by','show','nick','nameOk','name','scope','log','talk','updatedAt','publishedAt'])
+          && nonempty(c().body, 40000) && c().title is string && c().title.size() <= 40 && c().show in ['none','nick','real'] && c().nick is string && c().nick.size() <= 20 && (c().show == 'nick' || c().nick == '')
+          && c().nameOk is bool && c().name is string && c().name.size() <= 30 && (c().name == '' || (c().nameOk && c().show == 'real')) && c().updatedAt == request.time
+          && c().log is list && c().log.size() <= 60 && c().talk is list && c().talk.size() <= 100
+          && (resource == null || (c().log.hasAll(old().log) && c().talk.hasAll(old().talk)));
+      }
+      function studentStep(from, to) {
+        return (from == 'draft' && to in ['draft','submitted']) || (from == 'returned' && to in ['returned','draft','submitted'])
+          || (from == 'submitted' && to == 'draft') || (from == 'working' && to == 'working');
+      }
+      function staffStep(from, to) {
+        return from == to ? from in ['submitted','working','trial','published','stopped','returned']
+          : (from == 'submitted' && to in ['returned','declined','working','trial','published']) || (from == 'working' && to in ['returned','declined','trial','published'])
+          || (from == 'trial' && to in ['working','published','stopped']) || (from == 'published' && to == 'stopped') || (from == 'stopped' && to in ['working','published']);
+      }
+      allow get: if (student() && own(resource.data.uid)) || manages(resource.data.classId);
+      allow list: if request.query.limit <= 60 && ((student() && own(resource.data.uid)) || manages(resource.data.classId));
+      allow create: if student() && own(c().uid) && inClass(c().classId) && shape() && id.matches('^[0-9a-f-]{36}$') && c().status in ['draft','submitted'] && c().rev == 1 && c().by == 'student'
+        && c().kind in ['drill','problem','detective','builder','lens','special','idea','archive'] && c().log.size() == 0 && c().talk.size() == 0 && c().nameOk == false && c().name == ''
+        && !('publishedAt' in c()) && !('scope' in c()) && grantLevel(request.auth.uid) >= rightFor(c().kind);
+      allow update: if shape() && c().rev == old().rev + 1
+        && ((student() && own(old().uid) && c().by == 'student' && (studentStep(old().status, c().status) || (c().status == old().status && c().diff(old()).affectedKeys().hasOnly(['talk','rev','by','updatedAt'])))
+            && c().diff(old()).affectedKeys().hasOnly(['title','status','rev','body','by','show','nick','nameOk','name','talk','updatedAt'])
+            // Any change of the wish or the text asks a teacher again before a name is shown.
+            && (c().nameOk == false ? c().name in ['', old().name] : (c().nameOk == old().nameOk && c().name == old().name && c().show == old().show && c().nick == old().nick && c().body == old().body))
+            && grantLevel(request.auth.uid) >= rightFor(old().kind))
+          || (manages(old().classId) && c().by == 'staff' && staffStep(old().status, c().status)
+            && c().diff(old()).affectedKeys().hasOnly(['title','status','rev','body','by','nameOk','name','scope','log','talk','updatedAt','publishedAt'])
+            && (c().get('scope', '') in ['', old().classId] || admin() || c().get('scope', '') == old().get('scope', ''))));
+      match /versions/{rev} {
+        function v() { return request.resource.data; }
+        allow get, list: if manages(resource.data.classId) || (student() && own(get(/databases/$(database)/documents/mpCreations/$(id)).data.uid));
+        allow create: if v().keys().hasOnly(['rev','status','body','by','uid','classId','at']) && v().uid == request.auth.uid && v().at == request.time && string(v().rev) == rev
+          && getAfter(/databases/$(database)/documents/mpCreations/$(id)).data.rev == v().rev && getAfter(/databases/$(database)/documents/mpCreations/$(id)).data.body == v().body
+          && getAfter(/databases/$(database)/documents/mpCreations/$(id)).data.classId == v().classId
+          && (manages(v().classId) || (student() && getAfter(/databases/$(database)/documents/mpCreations/$(id)).data.uid == request.auth.uid));
+      }
+    }
+    // The open library. scope = a class, or 'all' (administrators only).
+    match /mpLibrary/{scope} {
+      function reader() { return inClass(scope) || (scope == 'all' && student()) || staff(); }
+      function keeper() { return scope == 'all' ? admin() : manages(scope); }
+      allow get: if reader();
+      allow create, update: if keeper() && request.resource.data.keys().hasOnly(['items','updatedAt','updatedBy']) && request.resource.data.items is map && request.resource.data.items.size() <= 200
+        && request.resource.data.updatedAt == request.time && request.resource.data.updatedBy == request.auth.uid;
+      match /items/{id} {
+        function i() { return request.resource.data; }
+        function made() { return getAfter(/databases/$(database)/documents/mpCreations/$(id)).data; }
+        allow get: if keeper() || (reader() && (resource == null || resource.data.stopped != true));
+        // Contents always equal an approved creation, written in the same batch.
+        allow create, update: if keeper() && i().keys().hasOnly(['kind','body','maker','v','trial','stopped','classId','updatedAt','updatedBy','tries','right','total','good'])
+          && i().updatedAt == request.time && i().updatedBy == request.auth.uid
+          // The maker is shown only as the student asked and a teacher allowed.
+          && (i().stopped == true || i().maker == '' || (made().nameOk && ((made().show == 'nick' && i().maker == made().nick) || (made().show == 'real' && i().maker == made().name))))
+          && (i().stopped == true ? i().diff(resource.data).affectedKeys().hasOnly(['stopped','trial','updatedAt','updatedBy']) : (made().status in ['trial','published'] && made().body == i().body && made().rev == i().v && (admin() || made().classId == scope)))
+          && (resource == null ? (i().tries == 0 && i().right == 0 && i().total == 0 && i().good == 0) : (i().tries == resource.data.tries && i().right == resource.data.right && i().total == resource.data.total && i().good == resource.data.good));
+        allow update: if student() && reader() && resource.data.stopped != true && i().diff(resource.data).affectedKeys().hasOnly(['tries','right','total','good'])
+          && !exists(/databases/$(database)/documents/mpLibrary/$(scope)/items/$(id)/results/$(request.auth.uid))
+          && i().tries == resource.data.tries + 1 && i().right == resource.data.right + mine().right && i().total == resource.data.total + mine().total && i().good == resource.data.good + (mine().good ? 1 : 0);
+        function mine() { return getAfter(/databases/$(database)/documents/mpLibrary/$(scope)/items/$(id)/results/$(request.auth.uid)).data; }
+        match /results/{uid} {
+          function r() { return request.resource.data; }
+          allow get: if (student() && own(uid)) || keeper();
+          allow create: if student() && own(uid) && reader() && r().keys().hasOnly(['uid','right','total','good','at']) && r().uid == uid && r().at == request.time && r().good is bool
+            && r().total is int && r().total >= 0 && r().total <= 20 && r().right is int && r().right >= 0 && r().right <= r().total
+            && getAfter(/databases/$(database)/documents/mpLibrary/$(scope)/items/$(id)).data.tries == get(/databases/$(database)/documents/mpLibrary/$(scope)/items/$(id)).data.tries + 1;
+        }
+      }
+    }
+    match /mpSettings/lab {
+      allow get: if signedIn();
+      allow create, update: if admin() && request.resource.data.keys().hasOnly(['on','updatedAt','updatedBy']) && request.resource.data.on is list && request.resource.data.on.size() <= 20
+        && request.resource.data.updatedAt == request.time && request.resource.data.updatedBy == request.auth.uid;
+    }
+    // Solution cards and LAB statements. They are not kept in the public repository.
+    match /mpSettings/growthContent {
+      allow get: if staff() || student();
+      allow create, update: if admin() && request.resource.data.keys().hasOnly(['body','updatedAt','updatedBy']) && nonempty(request.resource.data.body, 60000)
+        && request.resource.data.updatedAt == request.time && request.resource.data.updatedBy == request.auth.uid;
+    }
+    // Forms of the drill problems (texts, answer formulas). Not kept in the public repository.
+    // Only staff and students whose right a teacher has confirmed may read them.
+    match /mpSettings/drillForms {
+      allow get: if staff() || (student() && grantLevel(request.auth.uid) >= 50);
+      allow create, update: if admin() && request.resource.data.keys().hasOnly(['body','updatedAt','updatedBy']) && nonempty(request.resource.data.body, 60000)
+        && request.resource.data.updatedAt == request.time && request.resource.data.updatedBy == request.auth.uid;
+    }
+    match /mpLab/{id} {
+      function f() { return request.resource.data; }
+      allow get: if (student() && resource != null && own(resource.data.uid)) || (resource != null && manages(resource.data.classId));
+      allow list: if request.query.limit <= 100 && manages(resource.data.classId);
+      allow create, update: if student() && own(f().uid) && inClass(f().classId) && f().keys().hasOnly(['uid','classId','feature','stars','kind','text','updatedAt']) && id == f().feature + '_' + request.auth.uid
+        && f().feature in get(/databases/$(database)/documents/mpSettings/lab).data.on && f().stars is int && f().stars >= 1 && f().stars <= 5 && f().kind in ['感想','不具合','提案']
+        && f().text is string && f().text.size() <= 500 && f().updatedAt == request.time;
+    }
+    // Experience of closed months, computed by a teacher's device from the raw records while it closes the month
+    // (class-months.js) and never by the student. Months are only added, never changed, so that the right to publish
+    // materials can still be checked after the daily figures are folded away.
+    match /mpGrowthProof/{uid} {
+      function p() { return request.resource.data; }
+      allow get: if (resource != null && manages(resource.data.classId)) || (staff() && manages(get(accessPath(uid)).data.classId));
+      allow create, update: if manages(p().classId) && p().keys().hasOnly(['uid','classId','key','months','by','at']) && p().uid == uid
+        && p().by == request.auth.uid && p().at == request.time && p().months is map && p().months.size() <= 200
+        && p().key.matches('^' + p().classId + '_[0-9]{4}-[0-9]{2}$')      // only a month of a class that this teacher manages
+        && (resource == null ? p().months.keys().hasOnly([p().key]) : p().months.diff(resource.data.months).affectedKeys().hasOnly([p().key]) && (!(p().key in resource.data.months) || p().months[p().key] == resource.data.months[p().key]));
     }
     match /mathPracticeReports/{id} {
       function report() { return request.resource.data; }

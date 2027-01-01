@@ -518,6 +518,7 @@
         const batch = db().batch();
         batch.set(cref.collection("reviews").doc(id), {...built.public, from:FV().serverTimestamp(), until:TS().fromMillis(end), createdBy:uid(), createdAt:FV().serverTimestamp()});
         batch.set(cref.collection("reviewKeys").doc(id), {key:built.key, createdBy:uid()});
+        window.MathPracticeFeed.touch(batch, classId, "review");
         await batch.commit();
         T.deliveries.delete(classId);
         T.picked = []; T.resultsClass = classId; T.tab = "results"; renderTeacher();
@@ -654,8 +655,8 @@
       send.disabled = true; status.textContent = "配信しています…";
       try {
         const id = crypto.randomUUID();
-        await db().collection("mpClasses").doc(classId).collection("reviews").doc(id)
-          .set({...built, from:FV().serverTimestamp(), until:TS().fromMillis(end), createdBy:uid(), createdAt:FV().serverTimestamp()});
+        await window.MathPracticeFeed.change(classId, "review", b => b.set(db().collection("mpClasses").doc(classId).collection("reviews").doc(id),
+          {...built, from:FV().serverTimestamp(), until:TS().fromMillis(end), createdBy:uid(), createdAt:FV().serverTimestamp()}));
         T.deliveries.delete(classId);
         T.tray = []; T.resultsClass = classId; T.tab = "results"; dropPhoto(); renderTeacher();
       } catch (error) { status.textContent = "配信できませんでした（" + (error.code || error.message) + "）。担当クラスかを確認してください。"; send.disabled = false; }
@@ -909,7 +910,7 @@
       stop.onclick = async () => {
         if (!confirm("「" + d.title + "」の受付を今すぐ終了します。終了後は生徒全員が答えと解説を見られます。")) return;
         stop.disabled = true;
-        try { await db().collection("mpClasses").doc(classId).collection("reviews").doc(d.id).update({until:FV().serverTimestamp()}); d.until = new Date(); renderTeacher(); }
+        try { await window.MathPracticeFeed.change(classId, "review", b => b.update(db().collection("mpClasses").doc(classId).collection("reviews").doc(d.id), {until:FV().serverTimestamp()})); d.until = new Date(); renderTeacher(); }
         catch (error) { alert("終了できませんでした（" + (error.code || error.message) + "）。"); stop.disabled = false; }
       };
       return el("article", {className:"rv-delivery"},
@@ -962,10 +963,9 @@
     if (S.state && !force) return S.state;
     if (S.loading) return S.loading;
     S.loading = (async () => {
-      const snap = await db().collection("mpClasses").doc(classId).collection("reviews").orderBy("until", "desc").limit(1).get({source:"server"});
-      const doc = snap.docs[0];
+      const [doc] = await window.MathPracticeFeed.rows(classId, "review", () => db().collection("mpClasses").doc(classId).collection("reviews").orderBy("until", "desc").limit(1).get({source:"server"}), {fresh:Boolean(force)});
       if (!doc) return {none:true};
-      const delivery = {id:doc.id, ...doc.data()};
+      const delivery = {id:doc.id, ...doc.data};
       const open = ms(delivery.until) > Date.now();
       let submitted = Boolean(store.get(doneKey(delivery.id)));
       if (open && !submitted) {

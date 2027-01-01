@@ -20,18 +20,18 @@
    card.querySelector(".material-tag").textContent=rows.length+"件配信中";
    card.querySelector("button").textContent=rows.length?"学習プランを見る":"準備中";
  }
- async function refresh(){
+ async function refresh(fresh=false){
    if(context?.viewRole!=="student"||context.preview)return;
    const t=token;
    try{
-     const snap=await plans(context.profile.classId).where("published","==",true).where("until",">",ts(Date.now())).orderBy("until","desc").limit(20).get({source:"server"});
-     if(valid(t)){activePlans=snap.docs.map(x=>({id:x.id,...x.data()}));renderCard();}
+     const rows=await window.MathPracticeFeed.rows(context.profile.classId,"exam",()=>plans(context.profile.classId).where("published","==",true).where("until",">",ts(Date.now())).orderBy("until","desc").limit(20).get({source:"server"}),{fresh});
+     if(valid(t)){activePlans=rows.map(x=>({id:x.id,...x.data}));renderCard();}
    }catch{if(valid(t)){activePlans=[];renderCard();}}
  }
  async function studentOpen(){
    const t=token,c=context.profile.classId,uid=context.user.uid,d=dialog("定期テスト対策"),out=el("div");d.append(out);
    const draw=async()=>{
-     out.textContent="配信を確認中…";await refresh();if(!valid(t)||!d.open)return;out.replaceChildren();
+     out.textContent="配信を確認中…";await refresh(true);if(!valid(t)||!d.open)return;out.replaceChildren();
      for(const p of activePlans.filter(x=>core.active(x))){
        const ref=plans(c).doc(p.id),section=el("section",{className:"exam-plan"},el("h3",{textContent:p.title}),el("p",{textContent:p.subject+"・試験まで "+Math.max(0,Math.round((Date.parse(p.examDate)-Date.parse(app().today()))/86400000))+"日"}));
        out.append(section);
@@ -86,12 +86,12 @@
          const p=doc.data(), ref=doc.ref;
          const line=el("section",{className:"exam-plan"},el("h3",{textContent:p.title}),el("p",{textContent:(p.published?"配信中":"下書き")+"・"+p.examDate}));
          const load=async(copy)=>{try{const m=await ref.collection("missions").limit(core.LIMIT).get({source:"server"});if(!valid(t)||!d.open)return;edit=copy?null:doc.id;const all=new Map(m.docs.map(x=>[x.id,{id:x.id,...x.data()}]));drawEditor(copy?{...p,published:false}:p,p.missions.map(x=>({...all.get(x.id),...x,...(copy?{open:false}:{})})));}catch{alert("取得できませんでした。");}};
-         if(!p.published)line.append(btn("編集",()=>load(false)),btn("配信する",async()=>{if(confirm("この学習プランを配信しますか？")){try{await ref.update({published:true,updatedAt:stamp()});list();}catch{alert("配信できませんでした。");}}}));
+         if(!p.published)line.append(btn("編集",()=>load(false)),btn("配信する",async()=>{if(confirm("この学習プランを配信しますか？")){try{await window.MathPracticeFeed.change(csel.value,"exam",b=>b.update(ref,{published:true,updatedAt:stamp()}));list();}catch{alert("配信できませんでした。");}}}));
          line.append(btn("複製",()=>load(true)));
          if(p.published){
            for(const m of p.missions){
              const row=el("div",{className:"exam-mission"},el("strong",{textContent:m.title}));
-             if(m.unlock==="manual"&&!m.open)row.append(btn("開放する",async()=>{try{const batch=db().batch();batch.update(ref,{missions:p.missions.map(x=>x.id===m.id?{...x,open:true}:x),updatedAt:stamp()});batch.update(ref.collection("missions").doc(m.id),{open:true});await batch.commit();list();}catch{alert("開放できませんでした。");}}));
+             if(m.unlock==="manual"&&!m.open)row.append(btn("開放する",async()=>{try{const batch=db().batch();batch.update(ref,{missions:p.missions.map(x=>x.id===m.id?{...x,open:true}:x),updatedAt:stamp()});batch.update(ref.collection("missions").doc(m.id),{open:true});await window.MathPracticeFeed.touch(batch,csel.value,"exam").commit();list();}catch{alert("開放できませんでした。");}}));
              row.append(btn("達成状況",async()=>{try{const s=await ref.collection("progress").where("missionId","==",m.id).limit(200).get({source:"server"});if(!valid(t)||!d.open)return;row.append(el("p",{textContent:"達成 "+s.docs.filter(x=>x.data().passed).length+"人 / 取組 "+s.size+"人"}),...s.docs.map(x=>el("p",{textContent:(window.MathPracticeStaff?.nameOf(x.data().uid)||"氏名未取得")+"　"+x.data().best+"/"+x.data().n+"問"})));}catch{alert("取得できませんでした。");}}));line.append(row);
            }
          }

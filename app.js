@@ -914,7 +914,7 @@
     if(reviewMode==="weekly" && weeklyRun && weekly.livesExhausted(weeklyRun.challenge.wrongLimit,setResults)) {finishWeekly();return;}
     if (activeIndex + 1 < activeQuestions.length) { activeIndex++; renderQuestion(); if(reviewMode==="weekly") saveWeeklyProgress(false); $("question-text").focus(); }
     else if(reviewMode==="weekly") finishWeekly();
-    else { const mode=reviewMode; if(mode==="exam"){const save=examCompletion;examCompletion=null;renderStudent();show("student-view");showSetResult("定期テスト対策終了",save);return;} if (["normal","freeRetry"].includes(mode)) {finishFreePractice(mode);return;} renderStudent(); show("student-view"); if (mode==="daily5") showSetResult("5分チャレンジ終了"); if(mode==="challenge10") showSetResult("10分チャレンジ終了"); if(mode==="weeklyRetry") showSetResult("解き直し終了（チャレンジの成績は変わりません）"); }
+    else { const mode=reviewMode; if(mode==="exam"){const save=examCompletion;examCompletion=null;renderStudent();show("student-view");showSetResult(save?.title||"定期テスト対策終了",save);return;} if (["normal","freeRetry"].includes(mode)) {finishFreePractice(mode);return;} renderStudent(); show("student-view"); if (mode==="daily5") showSetResult("5分チャレンジ終了"); if(mode==="challenge10") showSetResult("10分チャレンジ終了"); if(mode==="weeklyRetry") showSetResult("解き直し終了（チャレンジの成績は変わりません）"); }
   });
   function finishFreePractice(mode) {
     const rows = setResults.slice();
@@ -1555,11 +1555,12 @@
     const query=all?weeklyEvents(classId).orderBy("until","desc").limit(20)
       :weeklyEvents(classId).where("until",">",firebase.firestore.Timestamp.fromMillis(now)).limit(20);
     let skipLegacy=false;
-    try {skipLegacy=localStorage.getItem(legacyNoneKey(classId))===String(weekly.day(now));} catch {}
-    const [list,legacy]=await Promise.all([netRetry(()=>query.get({source:"server"})),
+    try {const seen=localStorage.getItem(legacyNoneKey(classId));skipLegacy=seen===String(weekly.day(now))||(window.MathPracticeFeatures?.classFeed===true&&seen!==null&&weekly.day(now)-Number(seen)<30);} catch {}
+    const ask=()=>netRetry(()=>query.get({source:"server"})), feed=window.MathPracticeFeed;
+    const [list,legacy]=await Promise.all([all||!feed?ask().then(s=>s.docs.map(d=>({id:d.id,data:d.data()}))):feed.rows(classId,"weekly",ask,{fresh}),
       skipLegacy?null:netRetry(()=>weeklyEvent(classId).get({source:"server"})).catch(()=>null)]);
-    if(legacy&&!legacy.exists) {try {localStorage.setItem(legacyNoneKey(classId),String(weekly.day(now)));} catch {}}
-    const rows=list.docs.map(d=>challengeOf(classId,d.id,d.data(),false));
+    if(!skipLegacy&&legacy&&!legacy.exists) {try {localStorage.setItem(legacyNoneKey(classId),String(weekly.day(now)));} catch {}}
+    const rows=list.map(d=>challengeOf(classId,d.id,d.data,false)).filter(c=>all||c.until>now);
     const old=legacy?.data();
     if(old&&(all||weekly.millis(old.until)>now)) rows.push(challengeOf(classId,old.id,old,true));
     rows.sort((a,b)=>a.from-b.from||a.title.localeCompare(b.title,"ja"));
@@ -1682,7 +1683,7 @@
       const self=mine&&row.id===mine.rankId;
       podium.append(el("li",{className:"podium-"+row.rank+(self?" is-self":"")},
         el("span",{className:"podium-medal",textContent:row.rank+"位"}),
-        el("strong",{textContent:row.seat+"番"+(self?"（あなた）":"")}),
+        el("strong",{},row.seat+"番"+(self?"（あなた）":""),self&&window.MathPracticeGrowthApp?.crown()||""),
         el("small",{textContent:row.score+"問正解 · "+weekly.time(row.elapsedMs)})));
     }
     const table=el("table",{className:"weekly-rank-table"});
@@ -1709,6 +1710,7 @@
     const area=el("div");area.setAttribute("aria-live","polite");
     box.append(head,area);
     const saver=window.MathPracticeSaver;
+    if(window.MathPracticeFeatures?.lightRanking===true&&!c.legacy) return sharedRanking(c,periodKey,mine,{box,area,stamp,button,saver,onRank});
     if(saver&&!saver.allows("live")&&!c.legacy) return savingRanking(c,periodKey,mine,{box,area,stamp,button,saver,onRank});
     const watch=weekly.live(()=>watchQuery(boardQuery(c,periodKey),docs=>{
       if(!box.isConnected) return;
@@ -1746,6 +1748,34 @@
     return {box,load:()=>{
       if(!box.isConnected) return;
       if(saver.allows("autoRanking")) return void read();
+      stamp.textContent="節約モード中です。「更新」を押すと表示します。";
+    },stop:()=>{}};
+  }
+
+  // One shared document per challenge period (growth/class-feed.js): the ten best and the student's own place, whatever it
+  // is, for one document read. Read when it is shown and when asked for, at most twice a minute; no listener.
+  function sharedRanking(c,periodKey,mine,{box,area,stamp,button,saver,onRank}) {
+    let busy=false,last=0;
+    const read=async()=>{
+      if(busy) return;
+      if(Date.now()-last<30000) {stamp.textContent="30秒ほど待ってから、もう一度押してください。";return;}
+      busy=true;button.disabled=true;stamp.textContent="更新中…";
+      try {
+        const rows=await netRetry(()=>window.MathPracticeFeed.ranks(c,periodKey,mine,window.mathPracticeProfile?.number)).catch(error=>{if(error.code==="permission-denied") return null;throw error;});
+        // Not there yet (a challenge that began before it was used): the entries themselves, once.
+        const docs=rows?rows.map(row=>({id:row.id,data:()=>row})):(await netRetry(()=>scoresOf(c,periodKey).orderBy("sortKey","desc").limit(60).get({source:"server"}))).docs;
+        if(!box.isConnected) return;
+        const board=boardOf(c,docs,mine);
+        renderBoard(area,board,mine);onRank?.(board);
+        if(board.self?.rank>10) area.append(el("p",{className:"weekly-note",textContent:"あなたは "+board.participants+"人中 "+board.self.rank+"位です。"}));
+        last=Date.now();stamp.textContent=weeklyClock()+" 時点（「更新」で新しくなります）";
+      } catch {if(box.isConnected) stamp.textContent="取得できませんでした（更新で再試行）";}
+      finally {busy=false;button.disabled=false;}
+    };
+    button.onclick=read;
+    return {box,load:()=>{
+      if(!box.isConnected) return;
+      if(!saver||saver.allows("autoRanking")) return void read();
       stamp.textContent="節約モード中です。「更新」を押すと表示します。";
     },stop:()=>{}};
   }
@@ -1995,6 +2025,7 @@
       if(!(stored?.finishedAt && stored.score===r.score && stored.answered===r.n)) return false;
     }
     progress.saved=true;
+    window.MathPracticeFeed?.send(c,periodKey,progress.rankId,r);
     claimMemory.delete(ref.id);
     keepClaim(ref.id,cloudUser.uid,{rankId:progress.rankId,score:r.score,answered:r.n,n:r.total,elapsedMs:r.elapsedMs,finishedAt:Date.now()});
     return true;
@@ -2166,7 +2197,7 @@
         end.disabled=true;
         try {
           if(c.legacy) await weeklyEvent(c.classId).delete();
-          else await weeklyEvents(c.classId).doc(c.id).update({endedAt:weeklyStamp(),updatedAt:weeklyStamp(),updatedBy:cloudUser.uid});
+          else await window.MathPracticeFeed.change(c.classId,"weekly",b=>b.update(weeklyEvents(c.classId).doc(c.id),{endedAt:weeklyStamp(),updatedAt:weeklyStamp(),updatedBy:cloudUser.uid}));
           if(live()) {status.textContent="配信を終了しました。";reload();}
         } catch {if(live()) {status.textContent="配信を終了できません（権限・Rules を確認してください）。";end.disabled=false;}}
       };
@@ -2190,7 +2221,7 @@
       const problems=weekly.validateEvent({...next,scopes:c.scopes});
       if(problems.length) {status.textContent="確認してください："+problems.join("、");return;}
       try {
-        await weeklyEvents(c.classId).doc(c.id).update({title:next.title,comment:next.comment,until:firebase.firestore.Timestamp.fromMillis(until),updatedAt:weeklyStamp(),updatedBy:cloudUser.uid});
+        await window.MathPracticeFeed.change(c.classId,"weekly",b=>b.update(weeklyEvents(c.classId).doc(c.id),{title:next.title,comment:next.comment,until:firebase.firestore.Timestamp.fromMillis(until),updatedAt:weeklyStamp(),updatedBy:cloudUser.uid}));
         status.textContent="保存しました。";reload();
       } catch {status.textContent="保存できません（権限・期間を確認してください）。";}
     };
@@ -2350,6 +2381,7 @@
             for(const cls of targets) batch.set(weeklyEvents(cls.id).doc(crypto.randomUUID()),{title,comment,scopes:[...ranges],n,min,lock,attempts,...(wrongLimit?{wrongLimit}:{}),...(aggregateRanking?{aggregateRanking:true}:{}),
               from:firebase.firestore.Timestamp.fromMillis(from),until:firebase.firestore.Timestamp.fromMillis(until),
               createdAt:weeklyStamp(),updatedAt:weeklyStamp(),updatedBy:cloudUser.uid});
+            for(const cls of targets) window.MathPracticeFeed.touch(batch,cls.id,"weekly");
             await batch.commit();
             if(live()) {status.textContent=targets.length+"授業集団に配信しました。";done?.("「"+title+"」を"+targets.length+"授業集団に配信しました。");}
           }
@@ -2434,6 +2466,13 @@ window.MathPracticeApp={
   dailyOptions:()=>cloudRole==="student"?dailyOptions().map(x=>({id:x.m.id,title:x.m.title,count:Math.min(x.qs.length,x.m.dailyChallenge?.count||5),done:data.history.some(h=>h.uid===cloudUser?.uid&&h.date===today()&&h.practiceMode==="daily5"&&h.materialId===x.m.id)})):[],
   openDaily:id=>launchDaily?.(id),
   today,
+  // Growth and missions (growth/): what is already loaded. No extra reads.
+  questions:()=>data.questions.map(q=>({id:q.id,subject:q.subject,materialId:q.materialId,chapter:q.chapter,section:q.section,subunit:q.subunit,kind:q.kind,published:q.published})),
+  levelOf:id=>materialLevel(data.materials.find(m=>m.id===id)),
+  unitName:reviewedUnit,
+  historySince:()=>learning?.through||historyThrough||"",
+  startSet:qs=>preview||cloudRole!=="student"?false:startReview(qs,"normal"),
+  currentQuestion:()=>activeQuestions?.[activeIndex]?.id||"",
   startExam:async(qs,tag,save)=>{if(preview||cloudRole!=="student")return false;const ok=await startReview(qs,"exam",new Map(qs.map(q=>[q.id,tag])));if(ok)examCompletion=save;return ok;},
   // 5min Review「教材から作成」(review-studio.js): the session's question catalog (content-addressed, cached on the
   // device) and the material list already loaded at sign-in. No extra reads.
@@ -2446,6 +2485,7 @@ renderStudent=function(){
   renderWeakOverview();
   window.MathPracticeDashboard?.renderStudentHome();
   window.MathPracticeExamPlan?.renderCard();
+  window.MathPracticeGrowthApp?.render();
   const visible = data.materials.filter(m=>m.published);
   const historyMaterials = new Set(data.history.filter(h=>h.uid===cloudUser?.uid).map(h=>h.materialId || null).concat([...learning?.materials||[]]));
   const historyScope = visible.filter(m=>historyMaterials.has(m.id) || historyMaterials.has(null));

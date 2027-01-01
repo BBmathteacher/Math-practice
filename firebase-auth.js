@@ -48,7 +48,10 @@
       if (!snapshot.metadata.fromCache && (record?.status !== "approved" || record.role !== profile.role)) revoke();
     },revoke);
     gate?.attach(snapshot=>{
-      if (!snapshot.metadata.fromCache && snapshot.data()?.paused === true) revoke();
+      if (snapshot.metadata.fromCache) return;
+      window.mathPracticeGate = snapshot.data() || {};
+      window.dispatchEvent(new Event("mathpractice-gate"));
+      if (window.mathPracticeGate.paused === true) revoke();
     },revoke);
   }
 
