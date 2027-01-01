@@ -178,7 +178,7 @@
     return pending.get(path);
   }
   let lookup = null;
-  const loadTraits = async () => { await script("question-select.js?v=1"); lookup ??= index(root.QuestionSelectData); };
+  const loadTraits = async () => { await script("question-select.js?v=2"); lookup ??= index(root.QuestionSelectData); };
   const loadSheet = async () => { const [, , katex] = await Promise.all([loadTraits(), script("answer-format.js?v=1"), root.MathPracticeMath.engine()]); return katex; };
 
   const PREF = "math-practice-answer-form";
