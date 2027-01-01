@@ -159,6 +159,8 @@ async function main() {
     const t = await openPage(browser, {width: 1280, height: 900}, "teacher");
     t.page.on("request", r => { if (r.method() !== "GET" && (r.postData() || "").length > 20000) uploads.push(r.url()); });
     await teacherHome(t);
+    // The one-time class-feed initialization writes the missing delivery notices. Keep it outside per-action metering.
+    await t.page.waitForFunction(classId => !window.MathPracticeFeatures?.classFeed || localStorage.getItem("mp-class-feed:" + classId) === String(Math.floor((Date.now() + 32400000) / 86400000)), CLASS);
     check("entry: 写真から作成 and 教材から作成 on the 5min Review card",
       (await t.page.locator("[data-action=review] [data-review-tab=photo]").count()) === 1 && (await t.page.locator("[data-action=review] [data-review-tab=bank]").count()) === 1);
     await quiet(t.page);
