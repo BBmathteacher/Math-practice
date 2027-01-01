@@ -857,7 +857,8 @@ async function run(browser, name, viewport, classId) {
     await s.page.click("#back-to-student");
   }
   if (name !== "pc") {
-    await s.page.click("#auth-logout");
+    // The auth listener can report signed out before location.reload() starts. Wait for that reload first.
+    await Promise.all([s.page.waitForNavigation({waitUntil: "load"}), s.page.click("#auth-logout")]);
     await s.page.waitForFunction(() => window.mathPracticeFirebase?.auth && !window.mathPracticeUser && document.getElementById("auth-logout").hidden && document.readyState === "complete");
     check(`${name}: logout clears cached history`, await s.page.evaluate(() =>
       !Object.keys(localStorage).some(k => k.startsWith("mp-history-v1:"))));
