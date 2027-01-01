@@ -104,9 +104,13 @@ async function run(name){
     await page.waitForTimeout(4000);
     return page.evaluate(()=>Math.round(window.__gap));
   };
+  // The released shell starts on ホーム. Use its visible 学ぶ navigation before checking legacy exercise panels.
+  const openLearn = async () => {
+    if (await page.evaluate(() => window.MathPracticeFeatures?.shell === true)) await page.getByRole("navigation", {name:"生徒の画面"}).getByRole("button", {name:"学ぶ",exact:true}).click();
+  };
   const freeze=await signIn();
   assert(freeze<MAX_FREEZE,name+": the page froze for "+freeze+" ms after sign-in");
-  step("home "+freeze+" ms");await shot("home");
+  step("home "+freeze+" ms");await shot("home");await openLearn();
   // Free practice: level, chapter and subject select exactly their own questions.
   await page.evaluate(()=>document.querySelector("[data-mode=free] button").click());
   const wrong=await page.evaluate(list=>{
@@ -170,7 +174,7 @@ async function run(name){
   await answer(10); // every notation of FORMULAS has a good chance; the loop below covers the rest
   // Second sign-in on the same device: the catalog comes from the device.
   const again=await page.evaluate(()=>window.mathPracticeBankStats.mpCatalogPages||0);
-  const second=await signIn();
+  const second=await signIn();await openLearn();
   assert(second<MAX_FREEZE,name+": froze for "+second+" ms at the second sign-in");
   const stats=await page.evaluate(()=>window.mathPracticeBankStats);
   assert.equal(stats.mpCatalogPages||0,0,"the catalog was read again");
