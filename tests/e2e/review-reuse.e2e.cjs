@@ -79,13 +79,13 @@ async function openPage(browser, viewport, label) {
 // Client-side count of Firestore operations: documents read and writes to the studio collections.
 function countOps(page) {
   return page.evaluate(() => {
-    const ops = window.__ops = {docsRead: 0, writes: 0, submissions: 0};
+    const ops = window.__ops = {docsRead: 0, writes: 0, submissions: 0, growthWrites: 0};
     const D = firebase.firestore.DocumentReference.prototype, Q = firebase.firestore.Query.prototype, W = firebase.firestore.WriteBatch.prototype;
     window.__fly = 0;
     const track = p => { window.__fly++; const done = () => { window.__fly--; }; p.then(done, done); return p; };
     const get = D.get, set = D.set, update = D.update, query = Q.get, commit = W.commit;
     D.get = function (...a) { ops.docsRead++; return track(get.apply(this, a)); };
-    D.set = function (...a) { ops.writes++; if (this.path.startsWith("mpReviewSubmissions/")) ops.submissions++; return set.apply(this, a); };
+    D.set = function (...a) { ops.writes++; if (this.path.startsWith("mpReviewSubmissions/")) ops.submissions++; if (window.MathPracticeFeatures?.growth && this.path === "mpGrowth/" + window.mathPracticeFirebase.auth.currentUser?.uid) ops.growthWrites++; return set.apply(this, a); };
     D.update = function (...a) { ops.writes++; return update.apply(this, a); };
     W.commit = function (...a) { ops.writes++; return commit.apply(this, a); };
     Q.get = function (...a) { return track(query.apply(this, a).then(x => { ops.docsRead += Math.max(1, x.size); return x; })); };
@@ -248,7 +248,7 @@ async function main() {
     check("student: explanations from the catalog", (await run.locator(".rv-solution").count()) === 2 && /合成解説/.test(await run.textContent()));
     check("student: no stray placeholder text", !/null|undefined|NaN/.test(await run.textContent()));
     const sOps = await ops(s.page);
-    check("student: one submission write (+1 learning-record write); reads limited to the unit files", sOps.submissions === 1 && sOps.writes <= 2 && sOps.docsRead <= 3, sOps);
+    check("student: one submission write (+1 learning-record write); at most one own growth write; reads limited to the unit files", sOps.submissions === 1 && sOps.growthWrites <= 1 && sOps.writes - sOps.growthWrites <= 2 && sOps.docsRead <= 3, sOps);
     const attemptsOf = async () => (await list("mathPracticeAttempts")).filter(d => d.fields.uid?.stringValue === s.uid);
     let rec = [];
     for (let i = 0; i < 20 && !rec.length; i++) { rec = await attemptsOf(); if (!rec.length) await new Promise(r => setTimeout(r, 300)); }
