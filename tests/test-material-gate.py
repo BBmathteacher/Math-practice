@@ -43,6 +43,10 @@ class Gate(unittest.TestCase):
         self.assertIn("公開中の問題の誤記の訂正", g.summary(g.parse(code(45616, 45616, "bulk-correct"))))
         for after in (45615, 45617):
             with self.assertRaises(g.Stop, msg=after): g.parse(code(45616, after, "bulk-correct"))
+        for kind, before, after, ok in (("training-stage", 0, 948, True), ("training-publish", 0, 154, True), ("training-publish", 154, 0, False), ("training-rollback", 154, 0, True)):
+            if ok: self.assertIn("教材", g.summary(g.parse(code(before, after, kind))))
+            else:
+                with self.assertRaises(g.Stop): g.parse(code(before, after, kind))
         for kind in ("bulk-publish", "gate-test", "bulk-stage"):
             with self.assertRaises(g.Stop, msg=kind): g.parse(code(45617, 45616, kind))
 

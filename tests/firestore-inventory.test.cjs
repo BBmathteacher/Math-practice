@@ -3,7 +3,7 @@
 //   node tests/firestore-inventory.test.cjs --list     the table as Markdown
 const fs = require("node:fs"), path = require("node:path"), root = path.join(__dirname, "..");
 const SKIP = /^(question-bank-(build|audit|verify)|usage-meter|learning-migration)/;
-const files = fs.readdirSync(root).filter(f => /\.js$/.test(f) && !SKIP.test(f));
+const files = fs.readdirSync(root).filter(f => /\.js$/.test(f) && !SKIP.test(f)).concat(fs.readdirSync(path.join(root, "training")).filter(f => f.endsWith(".js")).map(f => "training/" + f));
 // Listeners: file → why it must be live and what stops it.
 const LISTENERS = {
   "firebase-auth.js": [2, "承認待ちの画面／利用停止・緊急停止を授業中に反映。ログアウトで終了"],
@@ -13,6 +13,7 @@ const LISTENERS = {
 // Reads whose limit stands elsewhere (in a variable, or one document held by a name).
 const BOUNDED = [
   [/\b(ref|main|recent|own|query|q|gate|weeklyFlag|learningFlag|indexRef|pr|base|deliveryRef|learningFlag)\.get\(/, "変数に入れた1件、または上限つきのクエリ"],
+  [/ref => \{ stats\.reads\+\+/, "1件（種類の一覧・1単元・教員用の資料）"], [/\bref\(k(ind)?\)\.get\(|doc\.get\(/, "1件"],
   [/readMaterials|materialQuery\.limit/, "上限200"], [/shard\(|month\(|raw\(\)/, "クラス集計の固定件数の文書"], [/weeklyEvent\(classId\)/, "1件"], [/claimRefOf|aggregateMembers\(c\)\.doc|scores\.doc/, "1件"],
 ];
 function reads(file) {
@@ -34,6 +35,11 @@ const all = files.flatMap(reads);
 // levels or totals are calculated from it. A new entry needs a reason why it cannot be calculated from the others.
 const STORED = {
   "mathPracticeAttempts/{id}": "原本：学習記録（5問で1件）",
+  "mpTraining/{kind}": "教材（Detective・Builder・Lens）の一覧。教材の原本は非公開リポジトリ。登録の仕組みだけが書き、管理者は公開の印だけを変えられる",
+  "mpTraining/{kind}/units/{hash}": "同：1単元の教材",
+  "mpTraining/{kind}/guides/{hash}": "同：Lens の教員用の資料",
+  "mpTrainingAttempts/{id}": "原本：教材の学習記録（5回で1件）。問題バンクの問題ではなく、部分点・段階・ヒント・誤答の型を持つため、mathPracticeAttempts とは分ける",
+  "mpTrainingProgress/{id}": "教材の学習記録の集計：本人の経験値・克服率の元",
   "mpLearning/{uid}": "学習記録の集計：苦手克服・間隔反復の状態、累計",
   "mpLearning/{uid}/parts/{part}": "学習記録の集計：締めていない月の解答",
   "mpLearningMonths/{id}": "学習記録の集計：カルテ用の月別件数",

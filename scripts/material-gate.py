@@ -17,6 +17,7 @@ ACCOUNT = f"mp-material-release@{PROJECT}.iam.gserviceaccount.com"
 RESOURCE = f"https://iam.googleapis.com/v1/projects/{PROJECT}/serviceAccounts/{ACCOUNT}"
 USER, TITLE, HOURS = "roles/iam.workloadIdentityUser", "mp-material-window", 2
 KINDS = {"gate-test": "経路の確認だけ（本番への書き込みなし）", "bulk-stage": "教材の登録（生徒には非公開）", "bulk-publish": "確認済み教材の公開（問題は追加しない）",
+         "training-stage": "練習・探究教材の登録（生徒には非公開）", "training-publish": "正式に採用した練習・探究教材の公開", "training-rollback": "練習・探究教材を1つ前の公開の状態に戻す",
          "bulk-revise": "非公開教材の問題の差し替え（生徒に見える教材は変わらない）",
          "bulk-correct": "公開中の問題の誤記の訂正（問題文だけ。正答・選択肢・問題数は変わらない）"}
 MAX_WITHDRAWN = 50  # a replacement may take a few questions out; more than this is not a replacement
@@ -34,6 +35,8 @@ def parse(request):
     before, after = int(before), int(after)
     if kind == "bulk-revise":
         fits = 0 <= before - after <= MAX_WITHDRAWN and after > 0
+    elif kind.startswith("training-"):
+        fits = after > 0 or kind == "training-rollback"  # the first publication is undone by showing nothing
     else:
         fits = after > before if kind == "bulk-stage" else after == before
     if not fits:

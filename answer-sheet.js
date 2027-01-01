@@ -4,7 +4,7 @@
   "use strict";
   // 停止スイッチ。sheet＝共通テスト型の回答欄、select＝CORE/STANDARD/RESERVE による出題。
   // sheet を true にするのは、selected=4 を許す Rules の反映後（docs/answer-sheet.md）。教員のプレビューでは常に試せる。
-  const CONFIG = {sheet: false, select: false};
+  const F = root.MathPracticeFeatures || {}, CONFIG = {sheet: F.sheet === true, select: F.select === true}; // features.js
   // 点数や順位・配信設定に関わる演習は4択のまま
   const MODES = new Set(["normal", "freeRetry", "retry", "spaced", "weak"]);
   const OTHER = 4;                         // どの選択肢とも違う答えの記録（mathPracticeAttempts の selected）
