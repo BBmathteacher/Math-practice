@@ -6,4 +6,4 @@
    classFeed=配信が変わった時だけ問い合わせる（先に Rules。教員の画面も新しくしてから入れる）
    shell=統合ホーム（生徒：ホーム・学ぶ・課題・成長・記録、教員：ホーム・配信・生徒）。読み取りは増えない
    catalogPack=教材の目録のまとめを使う（先に Rules。教員が1人ログインすると、まとめができる） */
-window.MathPracticeFeatures = Object.freeze({sheet: true, select: true, detective: true, builder: true, lens: false, records: false, mission: false, growth: false, lightRanking: false, classFeed: false, shell: false, catalogPack: false});
+window.MathPracticeFeatures = Object.freeze({sheet: true, select: true, detective: true, builder: true, lens: false, records: true, mission: true, growth: false, lightRanking: false, classFeed: false, shell: false, catalogPack: false});
