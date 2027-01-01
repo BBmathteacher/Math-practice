@@ -1,3 +1,4 @@
+const {shellTab} = require("./shell-tab.cjs");
 // Browser E2E for the dedicated-project account flow, on the local Auth/Firestore emulators.
 // Usage (from the repository root):
 //   FIREBASE_COMPAT_DIR=/path/to/node_modules/firebase   # firebase@10.14.1, same as index.html
@@ -248,6 +249,7 @@ const visible = (page, id) => page.locator("#" + id).isVisible();
 
 // Free practice: 「教材を選ぶ」 → subject / chapter / units → 演習開始 (the material list itself is hidden by design).
 async function startFree(page) {
+  await shellTab(page, "student", "学ぶ");
   const panel = page.locator("#student-free-settings");
   if (await panel.isHidden()) await page.locator(".student-mode:has(h3:text-is('フリー演習')) button").click();
   await panel.locator('[data-f="subject"]').selectOption("数学A");
@@ -323,7 +325,7 @@ async function run(browser, name, viewport, classId) {
   // Teacher sees the code, the live roster and approves both at once.
   await t.page.click("[data-role=teacher]");
   await t.page.waitForSelector("#teacher-home-view:not(.hidden)");
-  await t.page.click("#teacher-accounts");
+  await shellTab(t.page, "teacher", "生徒"); await t.page.click("#teacher-accounts");
   await t.page.waitForSelector("#account-panel select option[value='" + classId + "']", {state: "attached"});
   await t.page.waitForSelector("#teacher-home-view #account-panel .account-row.is-pending");
   check(`${name}: roster is a genuine horizontal table row`, await t.page.waitForFunction(()=>{
@@ -360,7 +362,7 @@ async function run(browser, name, viewport, classId) {
   await t.page.locator("#teacher-home-view:not(.hidden) [data-back]").first().click();
   await t.page.click("[data-role=teacher]");
   await t.page.waitForSelector("#teacher-home-view:not(.hidden)");
-  await t.page.locator("#teacher-home-view .material-card:has(h3:text-is('ウィークリーチャレンジ')) button").click();
+  await shellTab(t.page, "teacher", "配信"); await t.page.locator("#teacher-home-view .material-card:has(h3:text-is('ウィークリーチャレンジ')) button").click();
   const weeklyPreview = t.page.locator("dialog.weekly-setup");
   // Two challenges for the same class: titles, a teacher's comment, separate attempt rules (P1).
   const deliverWeekly = async (title, comment, attempts, secondUnit) => {
@@ -393,7 +395,7 @@ async function run(browser, name, viewport, classId) {
     await weeklyPreview.locator(".weekly-card .state-配信中").count() === 2);
   await weeklyPreview.locator("[data-close]").click();
   // The 5min Review card opens the studio; range delivery from the approved bank is one step further.
-  await t.page.locator("#teacher-review-studio").click();
+  await shellTab(t.page, "teacher", "配信"); await t.page.locator("#teacher-review-studio").click();
   await t.page.click(".rv-tabs button:text-is('クラス配信')");
   await t.page.click(".rv-pane button:text-is('範囲指定の配信設定')");
   await t.page.selectOption('[data-d="material"]', MATERIAL);
@@ -419,7 +421,7 @@ async function run(browser, name, viewport, classId) {
   const dailyButton = dailyCard.locator("button").first();
   await d.page.waitForFunction(() => [...document.querySelectorAll("h3")].find(h => h.textContent === "授業前5分チャレンジ")
     ?.closest(".student-mode, article")?.querySelector("button")?.textContent === "チャレンジ開始", null, {timeout: 15000});
-  if (await dailyButton.isHidden()) await d.page.locator("details.student-extra > summary").click();
+  await shellTab(d.page, "student", "学ぶ"); if (await dailyButton.isHidden()) await d.page.locator("details.student-extra > summary").click();
   await dailyButton.click();
   await d.page.waitForSelector("#practice-view:not(.hidden) .choice-button");
   check(`${name}: 5min Review shows the 5-minute clock`, /残り [45]:\d\d/.test(await d.page.locator("#practice-progress + div").textContent()));
@@ -456,7 +458,7 @@ async function run(browser, name, viewport, classId) {
   await t.page.waitForFunction(() => [...document.querySelectorAll("h3")].find(h => h.textContent === "授業前5分チャレンジ")
     ?.closest(".student-mode, article")?.querySelector("button")?.textContent === "チャレンジ開始", null, {timeout: 15000});
   const tDaily = t.page.locator(".student-mode, article").filter({has: t.page.locator('h3:text-is("授業前5分チャレンジ")')}).first().locator("button").first();
-  if (await tDaily.isHidden()) await t.page.locator("details.student-extra > summary").click();
+  await shellTab(t.page, "student", "学ぶ"); if (await tDaily.isHidden()) await t.page.locator("details.student-extra > summary").click();
   await tDaily.click();
   await t.page.waitForSelector("#practice-view:not(.hidden) .choice-button");
   for (let i = 0; i < 3; i++) {
@@ -493,7 +495,7 @@ async function run(browser, name, viewport, classId) {
     await late.page.waitForFunction(() => [...document.querySelectorAll("h3")].find(h => h.textContent === "授業前5分チャレンジ")
       ?.closest(".student-mode, article")?.querySelector("button")?.textContent === "チャレンジ開始", null, {timeout: 15000});
     const lateButton = late.page.locator(".student-mode, article").filter({has: late.page.locator('h3:text-is("授業前5分チャレンジ")')}).first().locator("button").first();
-    if (await lateButton.isHidden()) await late.page.locator("details.student-extra > summary").click();
+    await shellTab(late.page, "student", "学ぶ"); if (await lateButton.isHidden()) await late.page.locator("details.student-extra > summary").click();
     await lateButton.click();
     await late.page.waitForSelector("#practice-view:not(.hidden) .choice-button");
     await late.page.click(".choice-button[data-choice='1']");
@@ -566,7 +568,7 @@ async function run(browser, name, viewport, classId) {
   if (name === "pc") await batchChecks(s, studentUid);
 
   // Other modes: each enabled card must open a practice set or its own dialog without page errors.
-  const modes = {};
+  await shellTab(s.page, "student", "学ぶ"); const modes = {};
   for (const mode of ["今日の苦手克服", "間隔反復トレーニング", "今日の解き直し", "授業前5分チャレンジ", "単元確認テスト", "学習カルテ", "ウィークリーチャレンジ"]) {
     const card = s.page.locator(".student-mode, article").filter({has: s.page.locator(`h3:text-is("${mode}")`)}).first();
     const button = card.locator("button").first();
@@ -574,7 +576,7 @@ async function run(browser, name, viewport, classId) {
     const label = (await button.textContent()).trim();
     if (await card.evaluate(c => c.classList.contains("mg-shut"))) { modes[mode] = "opened later: " + await card.locator(".mg-shut-note").textContent(); continue; } // growth is on: this level opens it later
     if (await button.isDisabled()) { modes[mode] = "disabled: " + label; continue; }
-    if (await button.isHidden()) await s.page.locator("details.student-extra > summary").click();
+    await shellTab(s.page, "student", "学ぶ"); if (await button.isHidden()) await s.page.locator("details.student-extra > summary").click();
     await button.click();
     await s.page.waitForTimeout(600);
     const inPractice = await visible(s.page, "practice-view");
@@ -587,13 +589,13 @@ async function run(browser, name, viewport, classId) {
     .every(mode => modes[mode] === "practice opened" || mode === "今日の苦手克服" && /^opened later: .*Lv\.5 /.test(modes[mode])) && modes["学習カルテ"] === "dialog opened"
     && modes["ウィークリーチャレンジ"] === "dialog opened", modes);
 
-  check(`${name}: exam plan hidden when no teacher delivery exists`,await s.page.locator("[data-mode=exam]").isHidden());
+  await shellTab(s.page, "student", "学ぶ"); check(`${name}: exam plan hidden when no teacher delivery exists`,await s.page.locator("[data-mode=exam]").isHidden());
   check(`${name}: old ten-minute entry removed`,await s.page.locator(".student-mode:has(h3:text-is('10分チャレンジ'))").count()===0);
 
   // A real browser uses the same released bank and the server-enforced daily claim.
   const weeklyCard = title => s.page.locator(".weekly-setup .weekly-card:has(h3:text-is('"+title+"'))");
   const W1 = "第1週 確率チャレンジ", W2 = "期間中1回 復習";
-  if (await learnerWeekly().isHidden()) await s.page.locator("details.student-extra > summary").click();
+  await shellTab(s.page, "student", "学ぶ"); if (await learnerWeekly().isHidden()) await s.page.locator("details.student-extra > summary").click();
   await learnerWeekly().click();
   await weeklyCard(W1).waitFor();
   check(`${name}: student sees both challenges with the title and the teacher's comment`,
@@ -612,7 +614,7 @@ async function run(browser, name, viewport, classId) {
   await s.page.waitForSelector("#student-view:not(.hidden)");
   check(`${name}: student home lists every running challenge`,
     await s.page.waitForFunction(()=>document.querySelectorAll("#student-tasks .task-kind.weekly").length>=2,null,{timeout:15000}).then(()=>true,()=>false));
-  await s.page.locator("#student-tasks button.task-action").filter({hasText:W1}).click();
+  await shellTab(s.page, "student", "課題"); await s.page.locator("#student-tasks button.task-action").filter({hasText:W1}).click();
   await weeklyCard(W1).waitFor();
   check(`${name}: task button opens the matching Weekly without claiming it again`,await weeklyCard(W1).evaluate(c=>c.classList.contains("weekly-focused")));
   await weeklyCard(W1).getByRole("button",{name:"受験を再開する"}).click();
@@ -684,7 +686,7 @@ async function run(browser, name, viewport, classId) {
     await finish.getByRole("button",{name:"ホームに戻る"}).click();
   }
   await s.page.evaluate(()=>document.querySelectorAll("dialog[open]").forEach(d=>d.close()));
-  if (await learnerWeekly().isHidden()) await s.page.locator("details.student-extra > summary").click();
+  await shellTab(s.page, "student", "学ぶ"); if (await learnerWeekly().isHidden()) await s.page.locator("details.student-extra > summary").click();
   await learnerWeekly().click();
   await weeklyCard(W1).locator(".weekly-done").waitFor();
   check(`${name}: retry does not change the challenge result`,
@@ -706,7 +708,7 @@ async function run(browser, name, viewport, classId) {
   await s.page.waitForFunction(()=>window.mathPracticeFirebase?.auth?.currentUser);
   await s.page.click("[data-role=student]");
   await s.page.waitForSelector("#student-view:not(.hidden)");
-  if(await learnerWeekly().isHidden()) await s.page.locator("details.student-extra > summary").click();
+  await shellTab(s.page, "student", "学ぶ"); if(await learnerWeekly().isHidden()) await s.page.locator("details.student-extra > summary").click();
   await learnerWeekly().click();
   await weeklyCard(W2).getByRole("button",{name:"受験を再開する"}).click();
   await s.page.locator("#answer-status").filter({hasText:"回答を記録しました。"}).waitFor();
@@ -726,7 +728,7 @@ async function run(browser, name, viewport, classId) {
   const back = t.page.locator("#teacher-view:not(.hidden) [data-back]");
   if (await back.count()) { await back.click(); await t.page.click("[data-role=teacher]"); }
   await t.page.waitForSelector("#teacher-home-view:not(.hidden)");
-  await t.page.locator("#teacher-home-view .material-card:has(h3:text-is('ウィークリーチャレンジ')) button").click();
+  await shellTab(t.page, "teacher", "配信"); await t.page.locator("#teacher-home-view .material-card:has(h3:text-is('ウィークリーチャレンジ')) button").click();
   const weekly = await t.page.locator("dialog[open]").filter({hasText: "Weekly Challenge"}).waitFor({timeout: 10000}).then(() => true, () => false);
   check(`${name}: teacher weekly settings open`, weekly);
   // Ranking straight from the delivered challenge: participants, finished, accuracy, rank, correct answers, time.
@@ -746,7 +748,7 @@ async function run(browser, name, viewport, classId) {
   check(`${name}: ending one challenge keeps the other running`,
     await t.page.locator(".weekly-setup .weekly-card:has(h3:text-is('第1週 確率チャレンジ')) .state-配信中").count()===1);
   await t.page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close()));
-  await t.page.click("#teacher-accounts");
+  await shellTab(t.page, "teacher", "生徒"); await t.page.click("#teacher-accounts");
   await t.page.selectOption("#account-panel select[name=classId]", classId);
   await t.page.click("#account-panel >> button:text-is(\"名簿を更新\")");
   await t.page.waitForSelector("#account-panel .account-row");
@@ -771,7 +773,7 @@ async function run(browser, name, viewport, classId) {
 
   // Suspension closes the open student session.
   // Learning analysis (class, units, students) is drawn from the same device copy without new reads.
-  await t.page.click("#teacher-analysis");
+  await shellTab(t.page, "teacher", "生徒"); await t.page.click("#teacher-analysis");
   await t.page.locator("#teacher-analysis-host").getByRole("button", {name: /この期間を読み込む|最新の記録を取得/}).click();
   await t.page.waitForSelector("#teacher-analysis-host .analysis-table tbody tr");
   await t.page.locator(".first-accuracy-panel button").first().click();
@@ -784,7 +786,7 @@ async function run(browser, name, viewport, classId) {
   check(`${name}: individual learning view opens`, true);
   await t.page.screenshot({path: path.join(OUT, `${name}-teacher-analysis.png`), fullPage: true});
   await t.page.locator("dialog.individual-karte").getByRole("button",{name:"閉じる",exact:true}).click();
-  await t.page.click("#teacher-accounts");
+  await shellTab(t.page, "teacher", "生徒"); await t.page.click("#teacher-accounts");
   const rowMenu = () => t.page.locator("#account-panel .account-row .account-row-menu > summary").first();
   await rowMenu().click();
   await t.page.click("#account-panel .account-row >> button:text-is(\"利用停止\")");
@@ -812,7 +814,7 @@ async function run(browser, name, viewport, classId) {
   check(`${name}: teacher home has no material management`, (await t.page.locator("#teacher-home-view #teacher-materials, #teacher-management-legacy").count()) === 0);
 
   const freePanel=s.page.locator("#student-free-settings");
-  if (await freePanel.isHidden()) await s.page.locator(".student-mode:has(h3:text-is('フリー演習')) button").click();
+  await shellTab(s.page, "student", "学ぶ"); if (await freePanel.isHidden()) await s.page.locator(".student-mode:has(h3:text-is('フリー演習')) button").click();
   await freePanel.locator('[data-f="subject"]').selectOption("数学Ⅱ");
   await freePanel.locator('[data-f="chapter"]').selectOption("式と証明");
   await freePanel.getByText("対象 1問",{exact:true}).waitFor();

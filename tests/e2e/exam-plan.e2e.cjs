@@ -1,3 +1,4 @@
+const {shellTab} = require("./shell-tab.cjs");
 // The whole life of a learning plan (定期テスト対策) on the emulators: a teacher makes and delivers it, a student sees it,
 // answers, the result is stored, the next mission opens, the teacher sees it, and a reload or a worse retry loses nothing.
 const {chromium} = require("playwright");
@@ -28,7 +29,7 @@ async function answerAll(page, wrong) {
     await kit.seed("mpAccess/" + teacher, {role: "teacher", status: "approved", classIds: [CLASS]});
     const s = await kit.openPage(browser, PORT, {width: 390, height: 844}), student = await kit.signIn(s.page, "exam-student");
     await kit.seed("mpAccess/" + student, {role: "student", status: "approved", classId: CLASS, number: 7, name: "合成 花子"});
-    const home = async () => { await s.page.click("[data-role=student]"); await s.page.waitForSelector("#student-view:not(.hidden)"); };
+    const home = async () => { await s.page.click("[data-role=student]"); await s.page.waitForSelector("#student-view:not(.hidden)"); await shellTab(s.page, "student", "学ぶ"); };
     await home();
     check("student: no card before a delivery", await s.page.locator("[data-mode=exam]").isHidden());
 
@@ -36,7 +37,7 @@ async function answerAll(page, wrong) {
     await t.page.click("[data-role=teacher]");
     await t.page.waitForSelector("#teacher-home-view:not(.hidden)");
     await t.page.locator("#teacher-groups .group-card").first().waitFor();
-    await t.page.locator("[data-action=exam] button").click();
+    await shellTab(t.page, "teacher", "配信"); await t.page.locator("[data-action=exam] button").click();
     const d = t.page.locator("dialog.exam-dialog");
     await d.getByRole("button", {name: "新しい学習プラン"}).click();
     await d.getByLabel("対策名").fill("合成 中間対策");
@@ -119,7 +120,7 @@ async function answerAll(page, wrong) {
     await kit.seed("mpAccess/" + other, {role: "student", status: "approved", classId: "2026-e2e-other", number: 1, name: "合成 別"});
     await o.page.click("[data-role=student]"); await o.page.waitForSelector("#student-view:not(.hidden)");
     const refused = await o.page.evaluate(async path => { try { await window.mathPracticeFirebase.db.doc(path).get({source: "server"}); return false; } catch (e) { return e.code; } }, `mpClasses/${CLASS}/examPlans/${planId}`);
-    check("another class: no card, reading is refused", await o.page.locator("[data-mode=exam]").isHidden() && refused === "permission-denied", refused);
+    await shellTab(o.page, "student", "学ぶ"); check("another class: no card, reading is refused", await o.page.locator("[data-mode=exam]").isHidden() && refused === "permission-denied", refused);
     check("no page errors", ![t, s, o].some(x => x.errors.length), [t, s, o].flatMap(x => x.errors));
   } catch (error) {
     check("the test ran to the end", false, String(error).slice(0, 600));

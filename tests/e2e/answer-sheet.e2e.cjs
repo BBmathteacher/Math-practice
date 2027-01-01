@@ -1,3 +1,4 @@
+const {shellTab} = require("./shell-tab.cjs");
 // 共通テスト型の回答欄と3分類：生徒（スマホ・PC）、記録、Rules、教員の確認画面、停止スイッチ。合成データだけ。
 const {chromium} = require("playwright"), fs = require("node:fs"), path = require("node:path");
 const kit = require("./kit.cjs"), A = require("../../answer-sheet.js");
@@ -40,7 +41,7 @@ const COUNT = 24, id = n => "e2e-as1-" + n, LETTERS = "CSRSrC";     // 種類ご
       await s.page.click("[data-role=student]"); await s.page.waitForSelector("#student-view:not(.hidden)");
       return s;
     };
-    const free = async page => { await page.locator('.student-mode[data-mode="free"] button').click(); await page.locator('#student-free-settings [data-f="start"]').waitFor(); 
+    const free = async page => { await shellTab(page, "student", "学ぶ"); await page.locator('.student-mode[data-mode="free"] button').click(); await page.locator('#student-free-settings [data-f="start"]').waitFor(); 
       for (let i = 0; i < 40 && (await page.locator('[data-f="start"]').innerText()) !== "演習開始"; i++) { if (i === 5) await page.click('[data-f="start"]'); await page.waitForTimeout(250); } await page.waitForTimeout(700); };
     const now = page => page.evaluate(() => ({text: document.querySelector("#question-text").textContent, sheet: !document.querySelector("#question-sheet").hidden, choices: !document.querySelector("#question-choices").classList.contains("hidden"), status: document.querySelector("#answer-status").textContent}));
     const shot = async (page, name) => { if (OUT) { fs.mkdirSync(OUT, {recursive: true}); await page.screenshot({path: path.join(OUT, name + ".png"), fullPage: true}); } };

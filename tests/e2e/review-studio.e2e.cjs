@@ -1,3 +1,4 @@
+const {shellTab} = require("./shell-tab.cjs");
 // Browser E2E for the 5min Review studio on the local Auth/Firestore emulators.
 // Teacher (PC): create a guided item and a final-answer item, save, check, approve, edit (approval drops), preview
 // as a student, deliver 2 questions / 5 minutes to a class, read results, end the delivery.
@@ -109,7 +110,7 @@ async function main() {
     await t.page.click("[data-role=teacher]");
     await t.page.waitForSelector("#teacher-home-view:not(.hidden)");
     await t.page.waitForSelector("#teacher-groups .group-card");
-    await t.page.click("#teacher-review-studio");
+    await shellTab(t.page, "teacher", "配信"); await t.page.click("#teacher-review-studio");
     await t.page.waitForSelector(".rv-studio");
     check("teacher: studio opens from the 5min Review card", await t.page.locator("#teacher-work-title").textContent().then(x => /5min Review/.test(x)));
     check("teacher: empty item list explained", /まだ問題がありません/.test(await t.page.locator(".rv-item-list").textContent()));
@@ -225,7 +226,7 @@ async function main() {
     check("student: delivery shown on the menu", /E2E/.test(await card.textContent()));
     check("student: task list shows the delivery", /先生の5min/.test(await s.page.locator("#student-tasks").textContent()));
     await resetOps(s.page);
-    await s.page.locator("#student-tasks button.rv-task").click();
+    await shellTab(s.page, "student", "課題"); await s.page.locator("#student-tasks button.rv-task").click();
     const run = s.page.locator("dialog.rv-run");
     await run.waitFor();
     check("student: timer shows about 5 minutes", /残り [45]:/.test(await run.locator(".rv-clock").textContent()));
@@ -253,11 +254,11 @@ async function main() {
     await s.page.waitForFunction(() => window.mathPracticeFirebase?.auth?.currentUser);
     await s.page.click("[data-role=student]");
     await s.page.waitForFunction(() => /結果を見る/.test(document.querySelector("#student-review-card .primary-button")?.textContent || ""));
-    await card.locator(".primary-button").click();
+    await shellTab(s.page, "student", "学ぶ"); await card.locator(".primary-button").click();
     await s.page.locator("dialog.rv-run .rv-results").waitFor();
     check("student: result restored after reload", /正解 2 \/ 3/.test(await s.page.locator("dialog.rv-run .rv-score").textContent()));
     await s.page.locator("dialog.rv-run button:text-is('閉じる')").click();
-    await card.locator(".rv-history-link").click();
+    await shellTab(s.page, "student", "学ぶ"); await card.locator(".rv-history-link").click();
     await s.page.locator("dialog.rv-run .history-row").waitFor();
     check("student: history lists the submission", /E2E/.test(await s.page.locator("dialog.rv-run .history-row").textContent()));
     await s.page.locator("dialog.rv-run button:text-is('閉じる')").click();
@@ -270,7 +271,7 @@ async function main() {
     const deliveryId = review.name.split("/").pop();
     await s2.page.evaluate(([uid, id]) => localStorage.setItem("mp-review-run:" + uid + ":" + id,
       JSON.stringify({startedAt: Date.now() - 297000, values: [["-3", ""], [""]]})), [s2.uid, deliveryId]);
-    await s2.page.locator("#student-review-card .primary-button").click();
+    await shellTab(s2.page, "student", "学ぶ"); await s2.page.locator("#student-review-card .primary-button").click();
     await s2.page.locator("dialog.rv-run .rv-results").waitFor({timeout: 15000});
     check("tablet: answers kept on the device are submitted when time runs out", /正解 1 \/ 3/.test(await s2.page.locator("dialog.rv-run .rv-score").textContent()));
     await shot(s2.page, "student-result-tablet");
@@ -304,7 +305,7 @@ async function main() {
     await seed(`mpAccess/${tp.uid}`, {role: "teacher", status: "approved", classIds: [CLASS]});
     await tp.page.click("[data-role=teacher]");
     await tp.page.waitForSelector("#teacher-home-view:not(.hidden)");
-    await tp.page.click("#teacher-review-studio");
+    await shellTab(tp.page, "teacher", "配信"); await tp.page.click("#teacher-review-studio");
     await tp.page.waitForSelector(".rv-item");
     check("phone: another teacher sees shared items (copy, not edit)", (await tp.page.locator(".rv-item button:text-is('複製')").count()) >= 3
       && (await tp.page.locator(".rv-item button:text-is('編集')").count()) === 0);
@@ -324,13 +325,13 @@ async function main() {
     await bulk(130, n => [`mpReviewItems/${serial(n)}`, {...Object.fromEntries(["subject", "scope", "format", "origin", "content", "hash"].map(k => [k, first[k].stringValue])), title: "昔の教材" + n, rightsConfirmed: true, status: "draft",
       createdBy: "someone", updatedBy: "someone"}, {createdAt: Date.now() - (n + 9) * DAY, updatedAt: Date.now() - (n + 9) * DAY}]);
     await s.page.reload(); await s.page.click("[data-role=student]");
-    await s.page.locator("#student-review-card .rv-history-link").click();
+    await shellTab(s.page, "student", "学ぶ"); await s.page.locator("#student-review-card .rv-history-link").click();
     const rowsOf = s.page.locator("dialog.rv-run .history-row"); await rowsOf.first().waitFor();
     check("student, 231 submissions: the newest first, 30 at a time", (await rowsOf.count()) === 30 && /E2E/.test(await rowsOf.first().textContent()) && /昔の記録28/.test(await rowsOf.last().textContent()), await rowsOf.last().textContent());
     for (let i = 0; i < 7; i++) await s.page.locator("dialog.rv-run button:text-is('前の記録を見る')").click();
     check("student, 231 submissions: every one can be reached", (await rowsOf.count()) === 231 && /昔の記録229/.test(await rowsOf.last().textContent()) && (await s.page.locator("dialog.rv-run button:text-is('前の記録を見る')").count()) === 0, await rowsOf.count());
     await tp.page.reload(); await tp.page.click("[data-role=teacher]");
-    await tp.page.waitForSelector("#teacher-home-view:not(.hidden)"); await tp.page.click("#teacher-review-studio"); await tp.page.waitForSelector(".rv-item");
+    await tp.page.waitForSelector("#teacher-home-view:not(.hidden)"); await shellTab(tp.page, "teacher", "配信"); await tp.page.click("#teacher-review-studio"); await tp.page.waitForSelector(".rv-item");
     check("teacher, more than 100 materials: the oldest is in the list", (await tp.page.locator(".rv-item:has-text('昔の教材129')").count()) === 1, await tp.page.locator(".rv-item").count());
 
     for (const [name, x] of [["teacher", t], ["student-phone", s], ["student-tablet", s2], ["student-other", s3], ["teacher-phone", tp]]) {

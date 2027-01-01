@@ -1,3 +1,4 @@
+const {shellTab} = require("./shell-tab.cjs");
 // Monthly learning state on the emulators: the student sees the same figures and the same review questions as from the
 // full history, with bounded reads; the raw records are untouched; nobody reads or writes another student's state.
 const {chromium} = require("playwright");
@@ -28,9 +29,10 @@ const hex = (a, n) => a.repeat(8) + "-" + a.repeat(4) + "-4" + a.repeat(3) + "-8
     const login = async () => { await s.page.click("[data-role=student]"); await s.page.waitForSelector("#student-view:not(.hidden)"); await settle(s.page); return total(await s.page.evaluate(() => __reads.list.splice(0))); };
     // Everything on the student's home that comes from the history, and 学習カルテ for every subject.
     const view = async () => {
+      await shellTab(s.page, "student", "記録");
       const home = await s.page.evaluate(() => ({cards: [...document.querySelectorAll("#student-view .student-mode")].map(c => c.querySelector("h3").textContent + "：" + c.querySelector(".material-tag").textContent), count: document.querySelector("#student-history-count").textContent,
         rate: document.querySelector("#accuracy-rate")?.textContent, week: document.querySelector("#week-count")?.textContent, trend: document.querySelector("#student-trend")?.innerText, overview: document.querySelector(".learning-progress-card")?.innerText, latest: document.querySelector("#student-history").innerText}));
-      await s.page.evaluate(() => [...document.querySelectorAll("#student-view .student-mode")].find(c => c.querySelector("h3").textContent === "学習カルテ").querySelector("button").click());
+      await shellTab(s.page, "student", "学ぶ"); await s.page.evaluate(() => [...document.querySelectorAll("#student-view .student-mode")].find(c => c.querySelector("h3").textContent === "学習カルテ").querySelector("button").click());
       await s.page.locator("[data-k-report] .stats-grid").waitFor();
       const karte = {};
       for (const sub of ["全科目", "数学A", "数学B"]) { await s.page.selectOption("[data-k-sub]", sub); karte[sub] = (await s.page.locator("[data-k-report]").innerText()).split("\n").sort().join("\n"); }
@@ -79,7 +81,7 @@ const hex = (a, n) => a.repeat(8) + "-" + a.repeat(4) + "-4" + a.repeat(3) + "-8
     await kit.seed("mpSettings/learningState", {enabled: true, all: true, classes: []});
     // ---- Older records on request.
     await signOut(); await login();
-    await s.page.evaluate(() => { document.querySelector("#student-history").closest("details").open = true; });
+    await shellTab(s.page, "student", "記録"); await s.page.evaluate(() => { document.querySelector("#student-history").closest("details").open = true; });
     const month = jst(Date.now() - 120 * DAY).slice(0, 7);
     await s.page.fill("#student-history-month", month); await s.page.click("#student-history-load"); await s.page.locator("#student-history-old .history-row").first().waitFor();
     check("older records are shown for the chosen month only", (await s.page.locator("#student-history-old .history-row small").allInnerTexts()).every(t => t.startsWith(month)));
@@ -121,7 +123,7 @@ const hex = (a, n) => a.repeat(8) + "-" + a.repeat(4) + "-4" + a.repeat(3) + "-8
     const forgedAt = Date.now() - 100 * DAY, forged = {id: hex("c", 1), ...q(3), correct: true, selected: 1, practiceMode: "normal", reviewKey: "", answeredAt: Math.floor(forgedAt)}; delete forged.orig;
     await kit.seed("mathPracticeAttempts/" + hex("d", 1), {uid: other, classId: CLASS, studentEmail: "x@example.invalid", date: jst(forgedAt), v: 2, n: 1, ids: [forged.id], answers: [forged], createdAt: new Date(forgedAt)});
     await t.page.click("[data-role=teacher]"); await t.page.locator("#teacher-groups .group-card").first().waitFor();
-    await t.page.click("#teacher-analysis");
+    await shellTab(t.page, "teacher", "生徒"); await t.page.click("#teacher-analysis");
     const box = t.page.locator(".closed-months"), run = box.getByRole("button", {name: "未集計の月を集計して保存"});
     await run.click(); await box.locator(".unit-row").first().waitFor({timeout: 60000});
     const cms = await kit.list("mpClassMonths"), bodies = cms.map(d => JSON.parse(d.fields.body.stringValue)), firsts = await kit.list("mpClassFirst");
