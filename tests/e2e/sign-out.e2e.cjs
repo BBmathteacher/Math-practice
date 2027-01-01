@@ -85,9 +85,11 @@ const device = page => page.evaluate(async () => {
     await s.page.waitForSelector("#practice-view:not(.hidden)"); await s.page.locator("#question-choices button").first().click();
     await s.page.waitForFunction(() => !document.querySelector("#check-answer").disabled, null, {timeout: 15000}); await s.page.click("#check-answer"); await s.page.waitForTimeout(500);
     await s.page.reload(); await s.page.waitForFunction(() => window.mathPracticeFirebase?.auth?.currentUser);
-    await s.page.evaluate(() => { document.querySelector("#auth-logout").hidden = false; window.mathPracticeBeforeLogout = null; }); // sign out with the queue still full
+    await s.page.evaluate(() => { document.querySelector("#auth-logout").hidden = false; window.mathPracticeBeforeLogout = null; localStorage.setItem("mp-growth-v2:" + mathPracticeFirebase.auth.currentUser.uid, "{}"); }); // sign out with the queue still full and a personal growth cache
     await signOut(s.page);
-    const kept = await device(s.page), keys = Object.keys(kept).filter(k => /outbox|weekly2|review-run/.test(k)), leftover = JSON.stringify(keys.map(k => kept[k]));
+    const kept = await device(s.page);
+    check("shared device: growth cache cleared even without logout hook", !Object.keys(kept).some(k => k.startsWith("local:mp-growth-v2:")), Object.keys(kept));
+    const keys = Object.keys(kept).filter(k => /outbox|weekly2|review-run/.test(k)), leftover = JSON.stringify(keys.map(k => kept[k]));
     check("shared device: only unsent work stays, filed under its owner", keys.length === 2 && keys.every(k => k.includes(student)), keys);
     check("shared device: it holds no name, e-mail or question text", ![NAME, "@example", "合成問題", "合成解説"].some(x => leftover.includes(x)), leftover.slice(0, 300));
     const b = await kit.signIn(s.page, "so-other"); await kit.seed("mpAccess/" + b, {role: "student", status: "approved", classId: CLASS, number: 4, name: B});

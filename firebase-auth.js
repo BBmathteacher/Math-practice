@@ -27,6 +27,12 @@
       stop() { clearTimeout(timer); settle.reject(Object.assign(new Error("中断しました。"), {code:"cancelled"})); next = fail = null; stop(); }};
   }
 
+  // Remove personal growth caches even if the lazy growth module has not loaded.
+  function clearGrowthCache({stop = false} = {}) {
+    if (stop) window.MathGrowthStore?.clear();
+    try { for (let i = localStorage.length - 1; i >= 0; i--) { const key = localStorage.key(i); if (key?.startsWith("mp-growth-v2:")) localStorage.removeItem(key); } } catch {}
+  }
+
   let stopAccessWatch = () => {};
   function watchAccess(user, profile, access, gate) {
     stopAccessWatch();
@@ -185,7 +191,7 @@
       window.mathPracticeUser = user;
       window.mathPracticeProfile = null;
       document.getElementById("admin-mode-card").hidden=false;
-      if (!user) { stopAccessWatch(); setStatus("ログインしていません"); return; }
+      if (!user) { clearGrowthCache(); stopAccessWatch(); setStatus("ログインしていません"); return; }
       setStatus("ログイン済み・利用モードを選択してください", true);
     });
   } catch (e) {
@@ -308,8 +314,11 @@
   document.getElementById("auth-logout")?.addEventListener("click", async () => {
     // Unsent answers are sent first; if some remain the student decides (they stay on this device).
     if (window.mathPracticeBeforeLogout && !(await window.mathPracticeBeforeLogout())) return;
-    window.MathPracticeHistoryCache?.clearAll();window.MathPracticeQuestionSource?.clear(undefined,{keepPages:true});
+    window.mathPracticeSigningOut = true;
+    clearGrowthCache({stop: true});
+    window.MathPracticeHistoryCache?.clearAll();await window.MathPracticeQuestionSource?.clear(undefined,{keepPages:true});
     if (auth) await auth.signOut();
+    clearGrowthCache();
     window.MathPracticeHistoryCache?.clearAll(); // an answer from the server may have been stored again meanwhile
     location.reload();
   });

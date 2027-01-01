@@ -7,7 +7,7 @@
   const BASE = ["growth-config.js", "growth-engine.js", "mission-engine.js", "study-engine.js", "crown.js", "growth-store.js", "growth.css"], MORE = ["creator-engine.js", "more-store.js", "growth-more.js"];
   const make = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(x => x != null && x !== false)); return e; };
   const loaded = new Map(), app = () => window.MathPracticeApp, db = () => window.mathPracticeFirebase.db, stopped = () => window.mathPracticeGate?.growth === false;
-  const asset = name => { if (!loaded.has(name)) loaded.set(name, new Promise((ok, no) => { const css = name.endsWith(".css"), src = "growth/" + name + "?v=1", n = make(css ? "link" : "script", css ? {rel: "stylesheet", href: src} : {src, async: false}); n.onload = ok; n.onerror = () => { n.remove(); loaded.delete(name); no(Error(name)); }; document.head.append(n); })); return loaded.get(name); };
+  const asset = name => { if (!loaded.has(name)) loaded.set(name, new Promise((ok, no) => { const css = name.endsWith(".css"), src = "growth/" + name + (name === "growth-store.js" ? "?v=2" : "?v=1"), n = make(css ? "link" : "script", css ? {rel: "stylesheet", href: src} : {src, async: false}); n.onload = ok; n.onerror = () => { n.remove(); loaded.delete(name); no(Error(name)); }; document.head.append(n); })); return loaded.get(name); };
   const parts = () => Promise.all(BASE.map(asset));
   let who = null, now = null, panel = null, dialog = null, tab = "growth", more = "", sheet = null, timer = null, last = "";
   const E = () => window.MathGrowthEngine, M = () => window.MathMissionEngine, G = () => window.MathGrowthConfig, SE = () => window.MathStudyEngine;
@@ -199,7 +199,7 @@
   });
   document.addEventListener("visibilitychange", () => { if (document.hidden && who?.ready) refresh({save: true}); });
   const before = window.mathPracticeBeforeLogout;
-  window.mathPracticeBeforeLogout = async (...a) => { if (who?.ready) await Promise.race([refresh({save: true}), new Promise(ok => setTimeout(ok, 4000))]); const ok = await before?.(...a); if (ok !== false) { window.MathGrowthStore?.clear(); window.MathMoreStore?.clear(); window.MathPracticeFeed?.clear({personal: true}); } return ok ?? true; };
+  window.mathPracticeBeforeLogout = async (...a) => { if (who?.ready) await Promise.race([refresh({save: true}), new Promise(ok => setTimeout(ok, 4000))]); const ok = await before?.(...a); if (ok !== false) { leave(); window.MathGrowthStore?.clear(); window.MathMoreStore?.clear(); window.MathPracticeFeed?.clear({personal: true}); } return ok ?? true; };
   // 教員：「課題（ミッション）」のカード。切のうちは管理者にだけ見せる（確認用）
   let teacher = null;
   function staff(d) {
