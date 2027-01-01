@@ -77,3 +77,16 @@ test("records: 4 means none of the choices, and sheets stay out of the first acc
 });
 
 test("figures of the teacher's table", () => assert.deepEqual(T.tally("CcSrR"), {all: 5, sheet: 3, CORE: 2, STANDARD: 1, RESERVE: 2}));
+
+// 2027-01-01 の本番読み取り専用予行（run 53079835420）で得た2教材の分類。
+// 教材本文・問題順が変わる場合は再検証した分類と一緒に更新する。
+test("the live Math II standard classification includes both reviewed materials", () => {
+  for (const [id, h, length, sheet] of [
+    ["m2-clearA-fukuso", "a348db0a", 1282, 1182],
+    ["m2-clearA-shiki", "bee0a194", 839, 785],
+  ]) {
+    assert.equal(data[id].h, h);
+    assert.equal(data[id].k.length, length);
+    assert.equal((data[id].k.match(/[CSR]/g) || []).length, sheet);
+  }
+});
