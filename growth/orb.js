@@ -5,7 +5,7 @@
   "use strict";
   const PARTS = ["evolution-meshes-ext.js", "evolution-renderer.js", "evolution-fx.js"], CROWNS = [30, 50, 70, 100];
   const COLOR = {blue: "sapphire", green: "emerald", purple: "amethyst", gold: "royal_gold"};            // 本番で選べる4色 → AI Studio の色
-  const SLOT = {cockpit: {size: 120, rotationMode: "gentle"}, hero: {size: 240, rotationMode: "gentle"}, small: {size: 96, rotationMode: "static"}};
+  const SLOT = {cockpit: {size: 184, rotationMode: "gentle"}, hero: {size: 290, rotationMode: "gentle"}, small: {size: 190, rotationMode: "static"}};
   const D = () => root.MathEvolutionData, clamp = n => Math.max(1, Math.min(100, Math.round(Number(n) || 1)));
   const crownAt = level => CROWNS.filter(c => level >= c).pop() || 0;
   /** レベルと色 → 図形の設定。段階は AI Studio の21段階（5レベルごと）、形は各段階の基本形 */

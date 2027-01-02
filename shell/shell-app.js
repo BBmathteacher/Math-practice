@@ -5,7 +5,7 @@
   "use strict";
   const F = window.MathPracticeFeatures || {}, $ = id => document.getElementById(id), view = $("student-view"); if (!view) return;
   const FILES = ["shell-core.css", "shell.css", "student.css", "shell-model.js", "shell-view.js", "shell-hub.js"]; let ready = null, who = null, screen = "home", host = null, bar = null, tasks = null, growth = null, timer = 0, watch = null, known = null, acts = new Map();
-  const asset = name => new Promise((ok, no) => { const css = name.endsWith(".css"), src = "shell/" + name + "?v=2", n = Object.assign(document.createElement(css ? "link" : "script"), css ? {rel: "stylesheet", href: src} : {src, async: false}); n.onload = ok; n.onerror = () => { n.remove(); no(Error(name)); }; document.head.append(n); });
+  const asset = name => new Promise((ok, no) => { const css = name.endsWith(".css"), src = "shell/" + name + "?v=3", n = Object.assign(document.createElement(css ? "link" : "script"), css ? {rel: "stylesheet", href: src} : {src, async: false}); n.onload = ok; n.onerror = () => { n.remove(); no(Error(name)); }; document.head.append(n); });
   const parts = () => ready ||= FILES.reduce((p, f) => p.then(() => asset(f)), Promise.resolve()).catch(e => { ready = null; throw e; });
   const text = n => n?.textContent.trim() || "";
   function collect() {
