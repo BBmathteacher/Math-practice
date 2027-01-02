@@ -123,7 +123,18 @@
     if (h.whole && !xs.every(int)) return {ok: false, again: true, text: "整数を入れてください。"}; if (xs.some(x => x < (h.min ?? -Infinity) || x > (h.max ?? Infinity))) return {ok: false, again: true, text: "この命題の条件に合わない数です。"};
     if (!h.hyp(...xs)) return {ok: false, text: "その数は、「ならば」の前の条件を満たしていません。"}; return h.holds(...xs) ? {ok: false, text: "その数では、命題が成り立ちます。ほかの数を試そう。"} : {ok: true, text: "反例です！"};
   }
-  const api = {forms: () => T, loadForms, formsBad, item, make, suggest, hash, KINDS, STATUS, NEXT, can, need, LIMIT, FIELDS, mark, validate, HINT, SECRET, structure, quiz, formal, MAKER, shown, hunts: () => HUNT, load, contentBad, hunt};
+  /** 作品に入っている教材の問題のうち、いま目録で公開中のもの（番号 → 問題の見出し）。目録は教材ごとに読むまで空なので、
+   *  作品が使う教材だけを先に読む。読めば bank.questions() で本文も取れる。通信の失敗は投げる（「公開していない」と混ぜない） */
+  async function bankRows(items, bank) {
+    const out = new Map(), sets = new Map((items || []).filter(i => i.q).map(i => [JSON.stringify([i.s, i.m]), i]));
+    for (const {s, m} of sets.values()) {
+      let rows = [];
+      try { rows = await bank.load(s, m); if (!bank.hierarchical) rows = await bank.open(); } catch (e) { if (e?.code !== "missing-catalog-scope") throw e; }
+      for (const q of rows) if (q.materialId === m && q.published !== false) out.set(q.id, q);
+    }
+    return out;
+  }
+  const api = {bankRows, forms: () => T, loadForms, formsBad, item, make, suggest, hash, KINDS, STATUS, NEXT, can, need, LIMIT, FIELDS, mark, validate, HINT, SECRET, structure, quiz, formal, MAKER, shown, hunts: () => HUNT, load, contentBad, hunt};
   root.MathCreatorEngine = api;
   if (typeof module !== "undefined") module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

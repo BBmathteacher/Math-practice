@@ -1,5 +1,11 @@
 # HANDOVER — Math Practice
 
+## 2027-01-02 取扱説明書の制作中に見つかった不具合5件（claude/manual-defects-2027、未マージ・未公開）
+- 原因・直し方・試験・戻し方：`docs/manual-defects-2027.md`。Rules とデータの変更はない。
+- 手元の試験は合格（画面26件、単体371件）。Rules を通した試験 `tests/e2e/manual-defects.e2e.cjs` は CI で動く。
+- `devcore.json` は上限（30,000 バイト）まで残り12バイトのため変えていない。
+- 次：管理者が PR を見て、main への取り込み（＝公開）を決める。取り込んだ後に、本番の画面と実機で共通テスト型の回答欄を見る。
+
 ## 2027-01-02 画面の刷新（Issue #92、PR #94）
 - 原本との対応・確かめ方・未完了・戻し方：`docs/ui-renewal-2027/README.md`。
 - 見た目は `shell/`・`growth/`・`training/`・`cover/`、本番の値とのつなぎは `growth/orb.js` と `shell/shell-hub.js`。計算・判定・保存・Rules・スイッチは変えていない。
