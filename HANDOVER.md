@@ -1,5 +1,13 @@
 # HANDOVER — Math Practice
 
+## 2027-01-02 今日のおすすめ演習・つまずきの分析（未マージ・未公開、スイッチは切）
+- スイッチは `features.js` の `adaptive`・`adaptiveClasses`（クラスの印。`QuantumAdaptiveEvidence.classMark(クラスの番号)`）と `insight`。今はどれも書いていないので、画面・読み取りは変わらない。
+- **入れる順番：Rules（`mpClasses` の `adaptive` 欄）→ 教員と試すクラスを決める → スイッチ。** 先にスイッチだけ入れても、教員が設定を保存できないので、生徒には出ない。止める時はスイッチを消すか、教員が「このクラスに出す」を外す。
+- 仕組み：`quantum-adaptive-evidence.js`（本人の記録と目録から証拠を作る）、`quantum-adaptive-bridge.js`（計画）、`quantum-adaptive-class.js`（クラスの設定と、今日の計画の控え）、`math-intelligence.js`（分析）。
+- 計画の控えは端末の中だけで、問題の番号だけ。何問解いたかは、毎回本人の記録から数え直す。日付・教材の版・クラスの設定が変わると作り直す。
+- クラスを「停止」してから再開すると、設定は消えて「出さない」に戻る。
+- 手元の試験は合格（単体117件、エミュレータの画面と Rules 56件）。実機の確認は未実施。
+
 ## 2026-12-26 共通テスト型の回答欄と、出題の優先順（claude/gracious-mayer-ogi1fx、未マージ・未公開）
 - 仕組み・公開の手順・戻し方：`docs/answer-sheet.md`。スイッチは2つとも切。**Rules（`selected` 0〜4）を先に反映してから入れる。**
 - 手元の試験は合格（単体・エミュレータのブラウザ・Rules）。GitHub の試験、実機の確認は未実施。

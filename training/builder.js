@@ -126,7 +126,7 @@
       }
       const v = el("section", "mb-verdict" + (x ? x.correct ? " mb-good" : " mb-bad" : ""), "<h3>" + (!x ? "解説" : x.correct ? "答案完成" : x.score >= 60 ? "あと少し" : "組み直してみよう") + "</h3>" + (x ? '<p class="mb-score">' + x.score + "点</p>" : "") + (x?.capped ? "<p>答えを出すために欠かせない根拠が抜けているので、70点までになる。</p>" : "") + (why.length ? "<ul>" + why.map(t => "<li>" + t + "</li>").join("") + "</ul>" : ""));
       out.replaceChildren(v);
-      const order = x ? [key.paths[x.path], ...key.paths.filter((_, i) => i !== x.path)] : key.paths;
+      const own = x ? key.paths[x.path] : null, order = x ? [own, ...key.paths.filter((p, i) => i !== x.path && p.of === undefined && i !== own.of)] : key.paths.filter(p => p.of === undefined);   // 同じ意味のカードに入れかえただけの道すじは、別の解き方として並べない
       order.forEach((p, i) => out.append(el("section", "", "<h3>" + (order.length > 1 ? (i ? "別の解き方：" : "模範の答案：") + esc(p.n) : "模範の答案") + '</h3><ol class="mb-model">' + p.v.map(c => "<li>" + (key.guard.includes(c) ? "<b>大切な根拠</b> " : "") + text(c) + "</li>").join("") + "</ol>")));
       out.append(el("section", "", "<h3>答え</h3><p>" + R(key.answer) + "</p>" + (face.level === 3 ? "" : '<p class="mb-lab">前後を入れかえても筋が通る所は、どちらの順でも正解になる。</p>')));
       const left = Object.entries(key.dummies).filter(([c]) => !x?.dummies.includes(c));

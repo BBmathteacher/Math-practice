@@ -5,5 +5,7 @@
    lightRanking=Weekly の順位を、クラス共通の1文書から読む（11位以下も自分の順位が出る。自動更新はしない）
    classFeed=配信が変わった時だけ問い合わせる（先に Rules。教員の画面も新しくしてから入れる）
    shell=統合ホーム（生徒：ホーム・学ぶ・課題・成長・記録、教員：ホーム・配信・生徒）。読み取りは増えない
+   adaptive=今日のおすすめ演習（復習と個別の問題）。adaptiveClasses に印のあるクラスで、担当の教員が設定で「出す」にした時だけ出る（先に Rules）
+   insight=教員の「つまずきの分析」。教員が押した時だけ、30日分の学習記録を読む
    catalogPack=教材の目録のまとめを使う（先に Rules。教員が1人ログインすると、まとめができる） */
 window.MathPracticeFeatures = Object.freeze({sheet: true, select: true, detective: true, builder: true, lens: false, records: true, mission: true, growth: true, lightRanking: true, classFeed: true, shell: true, catalogPack: true});

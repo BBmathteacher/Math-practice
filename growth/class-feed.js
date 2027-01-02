@@ -12,9 +12,13 @@
 
   // ---- お知らせ印 ----
   let mark = null;                                                                   // {classId, at, notice}：1分は読み直さない（ログイン直後の4種類で1回）
+  // 同じ1回の読み取りで、クラスの文書のほかの欄（おすすめ演習の設定）も知らせる。別に読み直さない
+  let seen = null; const tell = (classId, s) => { seen = {classId, data: s.data() || null}; root.dispatchEvent?.(new CustomEvent("mathpractice-class-doc", {detail: seen})); return s; };
+  /** クラスの文書。1分以内に読んでいれば、それを使う */
+  async function classDoc(classId) { await notice(classId); return seen?.classId === classId ? seen.data : null; }
   async function notice(classId, fresh) {
     if (!fresh && mark?.classId === classId && Date.now() - mark.at < 60000) return mark.notice;
-    const mine = mark = {classId, at: Date.now(), notice: cls(classId).get(SERVER).then(s => Object.fromEntries(Object.entries(s.data()?.notice || {}).map(([k, v]) => [k, v.toMillis()])))};
+    const mine = mark = {classId, at: Date.now(), notice: cls(classId).get(SERVER).then(s => tell(classId, s)).then(s => Object.fromEntries(Object.entries(s.data()?.notice || {}).map(([k, v]) => [k, v.toMillis()])))};
     try { return await mine.notice; } catch (e) { if (mark === mine) mark = null; throw e; }
   }
   /** 配信の一覧 [{id, data}]。印が控えと同じなら控えを、そうでなければ ask() の結果を使う。印を先に読むので、読んでいる間の配信を見落とさない */
@@ -59,7 +63,7 @@
   }
   /** personal＝その生徒あての控えだけ（ログアウトの時）。クラス全員に同じ配信の控えは残し、共用の端末でも次の人の読み取りを減らす */
   let shut = false;                                                                   // ログアウトの後は、個人あての控えを書き戻さない
-  const clear = ({personal = false, store = root.localStorage} = {}) => { mark = null; if (personal) shut = true; for (let i = store.length - 1; i >= 0; i--) { const k = store.key(i); if (k?.startsWith(PREFIX) && (!personal || k.split(":").length > 3)) store.removeItem(k); } };
+  const clear = ({personal = false, store = root.localStorage} = {}) => { mark = seen = null; if (personal) shut = true; for (let i = store.length - 1; i >= 0; i--) { const k = store.key(i); if (k?.startsWith(PREFIX) && (!personal || k.split(":").length > 3)) store.removeItem(k); } };
   root.addEventListener?.("mathpractice-access-revoked", () => { try { clear(); } catch {} });
-  root.MathPracticeFeed = {rows, touch, change, send, ranks, notice, clear, KINDS, PREFIX};
+  root.MathPracticeFeed = {rows, touch, change, send, ranks, notice, classDoc, clear, KINDS, PREFIX};
 })(typeof window !== "undefined" ? window : globalThis);
