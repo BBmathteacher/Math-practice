@@ -354,10 +354,11 @@
     const count = state => roster.filter(row => row.status === state).length;
     const live = roster.filter(row => row.status !== "graduated");
     const chip = (label, value, tone) => el("span", {className:"chip" + (tone ? " chip-" + tone : "")}, label + " ", el("b", {textContent:String(value)}));
-    chips.replaceChildren(el("strong", {className:"roster-class", textContent:className(classSelect.value)}),
+    // replaceChildren は null を「null」という文字にするので、出さない札は先に外す
+    chips.replaceChildren(...[el("strong", {className:"roster-class", textContent:className(classSelect.value)}),
       chip("登録", live.length), chip("承認待ち", count("pending"), count("pending") ? "alert" : ""),
       chip("利用可", count("approved")), chip("利用停止", count("suspended"), count("suspended") ? "muted" : ""),
-      count("graduated") ? chip("年度終了", count("graduated"), "muted") : null);
+      count("graduated") ? chip("年度終了", count("graduated"), "muted") : null].filter(Boolean));
     // Missing attendance numbers, per hundred block for 4-digit numbers (2301-2340 ...), collapsed.
     const numbers = new Set(live.map(row => row.number));
     const blocks = new Map();

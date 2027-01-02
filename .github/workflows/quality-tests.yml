@@ -135,6 +135,14 @@ jobs:
         run: |
           "$RUNNER_TEMP/tools/node_modules/.bin/firebase" emulators:exec --config firebase.json --only auth,firestore \
             --project demo-math-practice "node tests/e2e/answer-sheet.e2e.cjs"
+      - name: Unit test settings and approval of a drill, through the Rules (emulator)
+        env:
+          NODE_PATH: ${{ runner.temp }}/tools/node_modules
+          FIREBASE_COMPAT_DIR: ${{ runner.temp }}/tools/node_modules/firebase
+          E2E_OUT: ${{ runner.temp }}/e2e/manual-defects
+        run: |
+          "$RUNNER_TEMP/tools/node_modules/.bin/firebase" emulators:exec --config firebase.json --only auth,firestore \
+            --project demo-math-practice "node tests/e2e/manual-defects.e2e.cjs"
       - name: Recommended practice and the teachers' analysis, switched on for synthetic classes only (emulator)
         env:
           NODE_PATH: ${{ runner.temp }}/tools/node_modules
