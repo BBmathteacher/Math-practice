@@ -4,10 +4,10 @@
 (function () {
   "use strict";
   const F = window.MathPracticeFeatures || {}, CONFIG = {growth: F.growth === true, mission: F.mission === true};
-  const BASE = ["growth-config.js", "growth-engine.js", "mission-engine.js", "study-engine.js", "crown.js", "growth-store.js", "growth.css"], MORE = ["creator-engine.js", "more-store.js", "growth-more.js"];
+  const BASE = ["growth-config.js", "growth-engine.js", "mission-engine.js", "study-engine.js", "crown.js", "evolution-data.js", "orb.js", "growth-store.js", "growth.css"], MORE = ["creator-engine.js", "more-store.js", "growth-more.js"];
   const make = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(x => x != null && x !== false)); return e; };
   const loaded = new Map(), app = () => window.MathPracticeApp, db = () => window.mathPracticeFirebase.db, stopped = () => window.mathPracticeGate?.growth === false;
-  const asset = name => { if (!loaded.has(name)) loaded.set(name, new Promise((ok, no) => { const css = name.endsWith(".css"), src = "growth/" + name + (name === "growth-store.js" ? "?v=2" : "?v=1"), n = make(css ? "link" : "script", css ? {rel: "stylesheet", href: src} : {src, async: false}); n.onload = ok; n.onerror = () => { n.remove(); loaded.delete(name); no(Error(name)); }; document.head.append(n); })); return loaded.get(name); };
+  const asset = name => { if (!loaded.has(name)) loaded.set(name, new Promise((ok, no) => { const css = name.endsWith(".css"), src = "growth/" + name + (["growth-store.js", "crown.js", "growth.css"].includes(name) ? "?v=2" : "?v=1"), n = make(css ? "link" : "script", css ? {rel: "stylesheet", href: src} : {src, async: false}); n.onload = ok; n.onerror = () => { n.remove(); loaded.delete(name); no(Error(name)); }; document.head.append(n); })); return loaded.get(name); };
   const parts = () => Promise.all(BASE.map(asset));
   let who = null, now = null, panel = null, dialog = null, tab = "growth", more = "", sheet = null, timer = null, last = "";
   const E = () => window.MathGrowthEngine, M = () => window.MathMissionEngine, G = () => window.MathGrowthConfig, SE = () => window.MathStudyEngine;
@@ -50,9 +50,20 @@
     try {
       const k = me.store.known(), before = now; now = compute(structuredClone(k.state), k.missions, me.preview ? undefined : total => me.store.plan(k, total).xp);
       const sign = (xp, missions, state) => JSON.stringify([xp, missions, state?.days?.[now.today] || 0]), mark = sign(now.xp || k.xp, now.missions, now.state || k.state), dirty = mark !== sign(k.xp, k.missions, k.state), big = now.live.some(x => x.done && !k.missions[x.a.id]?.[4]) || (now.level && now.level.level > k.level);
-      draw(); gates(); keepBank(); if (before?.level && now.level && now.level.level > before.level.level) say("レベル " + now.level.level + " になりました！");
+      draw(); gates(); keepBank(); if (before?.level && now.level && now.level.level > before.level.level) { say("レベル " + now.level.level + " になりました！"); rise(me, before.level.level); }
       if (dirty && !me.preview && !me.refused && mark !== last && (save || big || Date.now() - me.savedAt > G().unlocks.sync.saveMinutes * 60000)) { last = mark; me.savedAt = Date.now(); await me.store.save(write).catch(e => { last = ""; if (e.code === "permission-denied") { me.refused = true; say("成長の記録を保存できません。端末の日付と時刻を確かめてください。学習の記録には影響ありません。"); } }); if (who === me) draw(); }
     } catch (e) { console.warn("growth", e?.message); }
+  }
+  /** レベルアップの演出。この画面を開いてから解いた分で上がった時だけ、1回出す（読み込みの途中で値がそろっただけの時は出さない）。問題を解いている間と、ほかの窓が開いている間は待つ */
+  let up = null, upTimer = null;
+  function rise(me, from) {
+    if (me.preview || !(me.acted || app().ownHistory().some(h => M().ms(h.answeredAt || h.createdAt) >= me.since))) return;
+    up = {from: up?.from ?? from}; clearTimeout(upTimer); upTimer = setTimeout(show, 400);
+    function show() {
+      if (who !== me || !now?.level || !up) return; const busy = document.hidden || document.querySelector("dialog[open]") || document.getElementById("student-view").classList.contains("hidden");
+      if (busy) { upTimer = setTimeout(show, 1500); return; }
+      const {from} = up, to = now.level.level; up = null; window.MathOrb.celebrate(from, to, {color: color(), opened: now.unlocks.filter(u => u.lv > from && u.lv <= to && u.state !== "planned" && !G().unlocks.crowns.some(c => c.lv === u.lv)).map(u => u.title)}).catch(e => console.warn("orb", e?.message));
+    }
   }
   const later = () => { clearTimeout(timer); timer = setTimeout(refresh, 300); };
 
@@ -90,33 +101,33 @@
   function assignment(x) {
     const {a, p, done, status} = x, open = status === "配信中", needs = make("ul", {className: "mg-needs"}, ...p.needs.map(n => make("li", {className: n.ok || done ? "is-done" : ""}, make("span", {textContent: (n.ok || done ? "✓ " : "") + n.label}), bar(n.have ?? 0, n.need, n.label), make("b", {textContent: (n.id === "count" ? Math.min(n.have, n.need) : n.have ?? "—") + " / " + n.need + n.unit}))));
     return make("article", {className: "mg-assignment" + (done ? " is-done" : "")},
-      make("header", {}, make("span", {className: "mg-mode", textContent: a.mode}), make("strong", {textContent: a.title}), make("small", {textContent: done ? "達成しました" : open ? until(a) : status})),
+      make("header", {}, make("span", {className: "e4-assign-status " + (done ? "is-done" : "is-pending"), textContent: done ? "✓ 完了済み" : open ? "● 未完了" : status}), make("span", {className: "mg-mode", textContent: a.mode}), make("strong", {textContent: a.title}), (open || done) && make("small", {textContent: done ? "達成しました" : until(a)})),
       a.note && make("p", {textContent: a.note}), needs,
       make("p", {className: "mg-figures", textContent: (p.left && !done ? "残り " + p.left + "問　" : "") + "初回正答率 " + pct(p.firstRate) + "　誤答克服率 " + pct(p.overcomeRate) + (p.wrongKeys.length ? "（未克服 " + p.wrongKeys.length + "問）" : "")}),
       open && make("div", {className: "mg-actions"}, button(done ? "もう一度解く" : p.solved ? "続きを解く" : "課題を始める", () => start(x, false), !done), p.wrongKeys.length > 0 && !M().TRAINING.includes(a.form) && button("間違えた問題を解き直す（" + p.wrongKeys.length + "問）", () => start(x, true), !p.left && !done)));
   }
   const quest = t => make("li", {className: t.done ? "is-done" : ""}, make("span", {textContent: (t.done ? "✓ " : "") + t.text}), make("b", {textContent: t.have + " / " + t.need}), make("small", {textContent: "+" + t.xp}));
   const color = () => { const c = now.state?.look?.color; return now.colors?.find(x => x.id === c && x.open)?.id || "blue"; };
-  function orb(small) {                                                              // 仮の姿。本番の見た目は AI Studio で作る（docs/growth-handoff.md）
-    const e = now.evolution, i = G().evolution.stages.findIndex(s => s.id === e.stage.id), o = make("div", {className: "mg-orb" + (small ? " is-small" : ""), role: "img"}, ...Array.from({length: i + 1}, () => make("i")), make("b", {textContent: "Lv" + now.level.level}));
-    o.dataset.stage = e.stage.id; o.dataset.branch = e.branch || ""; o.dataset.color = color(); o.setAttribute("aria-label", "成長オブジェクト " + e.stage.id + (e.branch ? "・" + e.branch : "")); return o;
-  }
+  /** 成長オブジェクト（図形は growth/orb.js。AI Studio の21段階）。slot＝cockpit（ホーム）・small（成長の見出し）・hero（成長の詳細） */
+  const orb = slot => { const f = window.MathOrb.figure(now.level.level); return window.MathOrb.make({level: now.level.level, color: color(), slot, label: "成長オブジェクト " + f.name + "（" + f.index + " / " + f.of + "）"}); };
   const progress = () => (now.level.max ? "最高レベルです" : "次のレベルまで あと " + now.level.left.toLocaleString()) + "　累計 " + now.xp.toLocaleString() + (now.waiting ? "（ほかに " + now.waiting.toLocaleString() + " は、次に開いた日に入ります）" : "");
+  let folded = true;                                                                // 完了した課題は折りたたむ（開いたままかは、描き直しても覚えておく）
+  const doneFold = list => { const d = make("details", {className: "e4-done-fold", open: !folded}, make("summary", {textContent: "✓ 完了済みの課題（" + list.length + "件）"}), ...list.map(assignment)); d.addEventListener("toggle", () => { folded = !d.open; }); return d; };
   function draw() {
     const host = document.querySelector("#student-view .student-overview"); if (!host || !who?.ready || !now) return;
     if (!panel?.isConnected) { panel = make("section", {className: "panel mg-panel"}); panel.setAttribute("aria-label", "課題と成長"); host.after(panel); }
-    const live = now.live.filter(x => x.status === "配信中"), kids = [];
-    if (CONFIG.mission || who.preview) kids.push(make("div", {className: "mg-block"}, make("div", {className: "mini-head"}, make("h3", {textContent: "先生からの課題"}), make("small", {textContent: live.length ? "未達成 " + live.filter(x => !x.done).length + "件" : "配信中の課題はありません"})), ...live.slice(0, 3).map(assignment), now.live.length > live.slice(0, 3).length && button("すべての課題を見る", () => open("tasks")), CONFIG.mission && !who.preview && button("新しい課題を確かめる", () => { who.fresh = true; who.ready = false; load(who).then(() => say("課題を読み直しました。"), () => { who.ready = true; say("読み込めませんでした。"); }); })));
+    const live = now.live.filter(x => x.status === "配信中"), todo = live.filter(x => !x.done).slice(0, 3), finished = live.filter(x => x.done).slice(0, 5), kids = [];
+    if (CONFIG.mission || who.preview) kids.push(make("div", {className: "mg-block"}, make("div", {className: "mini-head"}, make("h3", {textContent: "先生からの課題"}), make("small", {textContent: live.length ? "未完了 " + live.filter(x => !x.done).length + "件" : "配信中の課題はありません"})), ...todo.map(assignment), !todo.length && make("div", {className: "e4-empty"}, make("p", {textContent: finished.length ? "✓ 配信中の課題は、すべて完了しました。" : "いま、未完了の課題はありません。"})), finished.length > 0 && doneFold(finished), now.live.length > todo.length + finished.length && button("すべての課題を見る", () => open("tasks")), CONFIG.mission && !who.preview && button("新しい課題を確かめる", () => { who.fresh = true; who.ready = false; load(who).then(() => say("課題を読み直しました。"), () => { who.ready = true; say("読み込めませんでした。"); }); })));
     if (now.level) {
       const t = now.state.look?.title && now.got[now.state.look.title] !== undefined ? G().achievements.items.find(a => a.id === now.state.look.title)?.title : "";
-      kids.push(make("div", {className: "mg-block mg-growth"}, make("div", {className: "mg-head"}, orb(true), make("div", {}, make("h3", {}, "レベル " + now.level.level + "　" + now.evolution.stage.id + " ", window.MathCrown.badge(now.level.level)), t && make("small", {textContent: "称号：" + t}), bar(now.level.have, now.level.need, "次のレベルまで"), make("small", {textContent: progress()})), make("div", {className: "mg-actions"}, button("成長を見る", () => open("growth"), true), button("できること", () => open("unlocks")))),
+      kids.push(make("div", {className: "mg-block mg-growth"}, make("div", {className: "mg-head"}, orb("small"), make("div", {}, make("h3", {}, "レベル " + now.level.level + "　" + now.evolution.stage.id + " ", window.MathCrown.badge(now.level.level)), t && make("small", {textContent: "称号：" + t}), bar(now.level.have, now.level.need, "次のレベルまで"), make("small", {textContent: progress()})), make("div", {className: "mg-actions"}, button("成長を見る", () => open("growth"), true), button("できること", () => open("unlocks")))),
         make("div", {className: "mg-quests"}, make("section", {}, make("h4", {textContent: "今日のミッション"}), make("ul", {}, ...now.track.daily.map(quest))), make("section", {}, make("h4", {textContent: "今週のミッション"}), make("ul", {}, ...now.track.weekly.map(quest))))));
     } else if (now.stopped) kids.push(make("p", {className: "auth-note", textContent: "経験値・レベルの表示は、いま止まっています。学習と課題は、いつもどおり使えます。"}));
     kids.push(make("p", {className: "mg-note", role: "status", textContent: note})); panel.replaceChildren(...kids); if (dialog) { if (tab === "more" && sheet) dialog.querySelector(".mg-note").textContent = note; else body(); }
   }
   function open(which) {
     tab = which; sheet = null; if (dialog) return body();
-    dialog = make("dialog", {className: "editor-dialog mg-dialog"}); dialog.setAttribute("aria-label", "成長の記録"); dialog.addEventListener("close", () => { dialog.remove(); dialog = null; }, {once: true}); document.body.append(dialog); body(); dialog.showModal();
+    dialog = make("dialog", {className: "editor-dialog mg-dialog mg-student"}); dialog.setAttribute("aria-label", "成長の記録"); dialog.addEventListener("close", () => { dialog.remove(); dialog = null; }, {once: true}); document.body.append(dialog); body(); dialog.showModal();
   }
   const TABS = [["growth", "成長"], ["tasks", "課題"], ["titles", "称号・コレクション"], ["unlocks", "できること"]];
   function body() {
@@ -142,7 +153,7 @@
   const moreStore = async () => { await Promise.all(MORE.map(asset)); return who.more ||= window.MathMoreStore.open(db(), who.uid, who.classId); };
   async function go(id) {
     const me = who; try { await moreStore(); } catch { return say("読み込めませんでした。通信を確かめてください。"); } if (who !== me || !dialog) return;
-    more = id; tab = "more"; sheet = window.MathGrowthMore.page(id, {app, who: me, now, store: me.more, say, orb: () => orb(), go, close: () => dialog?.close(), analysis: () => analysis(now.state), redraw: () => go(id), save: change, made}); body();
+    more = id; tab = "more"; sheet = window.MathGrowthMore.page(id, {app, who: me, now, store: me.more, say, orb: () => orb("hero"), go, close: () => dialog?.close(), analysis: () => analysis(now.state), redraw: () => go(id), save: change, made}); body();
   }
   /** 台帳を変えて保存する（称号・認定・特別ミッション・作品の公開） */
   async function change(f, strict = false) { const me = who; if (me.preview) return say("お試し中は保存しません。"); await me.store.save((s, m, limit) => { f(s); return write(s, m, limit); }).catch(e => { say("保存できませんでした。もう一度ためしてください。"); if (strict) throw e; }); if (who === me) await refresh(); }
@@ -164,7 +175,7 @@
   }
   function pageGrowth() {
     const e = now.evolution, g = G(), i = g.evolution.stages.findIndex(s => s.id === e.stage.id), most = Math.max(1, ...E().AXES.map(a => now.totals[a]));
-    return [make("div", {className: "mg-hero"}, orb(), make("div", {}, make("h3", {textContent: e.stage.id + (e.branch ? "　" + e.branch + "（" + g.evolution.branches[e.branch].label + "）" : "")}), make("p", {textContent: e.stage.text}), make("p", {textContent: "レベル " + now.level.level + "　" + progress()}), bar(now.level.have, now.level.need, "次のレベルまで"))),
+    return [make("div", {className: "mg-hero"}, orb("hero"), make("div", {}, make("h3", {textContent: e.stage.id + (e.branch ? "　" + e.branch + "（" + g.evolution.branches[e.branch].label + "）" : "")}), make("p", {textContent: e.stage.text}), make("p", {textContent: "レベル " + now.level.level + "　" + progress()}), bar(now.level.have, now.level.need, "次のレベルまで"))),
       make("ol", {className: "mg-stages"}, ...g.evolution.stages.map((s, n) => make("li", {className: n < i ? "is-done" : n === i ? "is-now" : ""}, make("b", {textContent: s.id}), make("small", {textContent: "Lv" + s.level + "〜"})))),
       e.next && make("p", {textContent: "次の進化「" + e.next.id + "」まで：" + (e.next.levelLeft ? "あと " + e.next.levelLeft + "レベル" : "レベルは達成") + (e.next.abilitiesLeft ? "・得意な力をあと " + e.next.abilitiesLeft + "つ（どれでもよい。レベル " + e.next.anyway + " なら、力がなくても進化）" : "")}),
       e.branch && make("section", {}, make("h4", {textContent: "身についた力"}), ...Object.entries(g.evolution.branches).map(([id, b]) => make("div", {className: "mg-row"}, make("span", {textContent: (e.abilities.have.includes(id) ? "✓ " : "") + b.label}), bar(Math.round(e.abilities.score[id]), b.ability, b.label), make("small", {textContent: Math.round(e.abilities.score[id]).toLocaleString() + " / " + b.ability.toLocaleString()})))),
@@ -185,17 +196,17 @@
   }
 
   // ---- つなぎ ----
-  const leave = () => { clearTimeout(timer); starButton?.remove(); starButton = null; saved = new Map(); for (const c of document.querySelectorAll(".mg-shut")) { c.classList.remove("mg-shut"); c.querySelector(".mg-shut-note")?.remove(); } sheet = null; who = null; now = null; last = ""; dialog?.close(); panel?.remove(); panel = null; };
+  const leave = () => { clearTimeout(timer); clearTimeout(upTimer); up = null; window.MathOrb?.stop(); starButton?.remove(); starButton = null; saved = new Map(); for (const c of document.querySelectorAll(".mg-shut")) { c.classList.remove("mg-shut"); c.querySelector(".mg-shut-note")?.remove(); } sheet = null; who = null; now = null; last = ""; dialog?.close(); panel?.remove(); panel = null; };
   window.addEventListener("mathpractice-authenticated", ev => {
     const d = ev.detail; leave(); teacher?.remove(); teacher = null;
     if (d?.viewRole === "teacher" || d?.viewRole === "admin") return staff(d);
     const preview = !!d?.preview; if (d?.viewRole !== "student" || !(CONFIG.growth || CONFIG.mission || preview)) return;
-    who = {uid: d.user.uid, classId: d.profile.classId || "", preview, assignments: [], training: [], bodies: {}, savedAt: 0, ready: false}; const me = who; load(me).catch(e => { console.warn("growth", e?.message); });
+    who = {uid: d.user.uid, classId: d.profile.classId || "", preview, assignments: [], training: [], bodies: {}, savedAt: 0, since: Date.now(), acted: false, ready: false}; const me = who; load(me).catch(e => { console.warn("growth", e?.message); });
   });
   window.addEventListener("mathpractice-access-revoked", () => { leave(); teacher?.remove(); teacher = null; });
   window.addEventListener("mathpractice-gate", () => { if (who?.ready) later(); });
   window.addEventListener("mathpractice-training-saved", ev => {                      // 教材の練習を閉じた時。すでに端末にあるまとめだけを使う
-    if (!who || who.preview) return; for (const [kind, x] of Object.entries(ev.detail || {})) { who.bodies[kind] = x.body; for (const b of x.sent) if (!who.training.some(t => t.id === b.id)) who.training.push({id: b.id, kind, sent: Date.now(), rows: b.rows}); } refresh({save: true});
+    if (!who || who.preview) return; who.acted = true; for (const [kind, x] of Object.entries(ev.detail || {})) { who.bodies[kind] = x.body; for (const b of x.sent) if (!who.training.some(t => t.id === b.id)) who.training.push({id: b.id, kind, sent: Date.now(), rows: b.rows}); } refresh({save: true});
   });
   document.addEventListener("visibilitychange", () => { if (document.hidden && who?.ready) refresh({save: true}); });
   const before = window.mathPracticeBeforeLogout;
@@ -216,5 +227,5 @@
     for (const [uid, x] of people) if (x.now.length) b.set(db.collection("mpGrowthProof").doc(uid), {uid, classId, key: classId + "_" + month, by, at: firebase.firestore.FieldValue.serverTimestamp(), months: {[classId + "_" + month]: SE().proofOf(E().daily([...x.old, ...x.now], G().experience, {level: app().levelOf, from}), G())}}, {merge: true});
     kept = {classId, month, rows}; await b.commit().catch(e => { if (e.code !== "permission-denied") throw e; console.warn("growth proof", month, e.code); });   // すでに残した月は変えられない。集計は続ける
   }
-  window.MathPracticeGrowthApp = {CONFIG, prove, closed, crown: () => now?.level && !who?.preview ? window.MathCrown.badge(now.level.level) : null, render: () => { if (who?.ready) later(); }, refresh, open, view: () => now, store: () => who?.store};
+  window.MathPracticeGrowthApp = {CONFIG, prove, closed, crown: () => now?.level && !who?.preview ? window.MathCrown.badge(now.level.level) : null, render: () => { if (who?.ready) later(); }, refresh, open, orb: slot => now?.level ? orb(slot) : null, say: text => who?.ready && say(text), view: () => now, store: () => who?.store};
 })();
