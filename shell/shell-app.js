@@ -4,8 +4,8 @@
 (function () {
   "use strict";
   const F = window.MathPracticeFeatures || {}, $ = id => document.getElementById(id), view = $("student-view"); if (!view) return;
-  const FILES = ["shell-core.css", "shell.css", "shell-model.js", "shell-view.js"]; let ready = null, who = null, screen = "home", host = null, bar = null, timer = 0, watch = null, known = null, acts = new Map();
-  const asset = name => new Promise((ok, no) => { const css = name.endsWith(".css"), src = "shell/" + name + "?v=1", n = Object.assign(document.createElement(css ? "link" : "script"), css ? {rel: "stylesheet", href: src} : {src, async: false}); n.onload = ok; n.onerror = () => { n.remove(); no(Error(name)); }; document.head.append(n); });
+  const FILES = ["shell-core.css", "shell.css", "student.css", "shell-model.js", "shell-view.js", "shell-hub.js"]; let ready = null, who = null, screen = "home", host = null, bar = null, tasks = null, growth = null, timer = 0, watch = null, known = null, acts = new Map();
+  const asset = name => new Promise((ok, no) => { const css = name.endsWith(".css"), src = "shell/" + name + "?v=2", n = Object.assign(document.createElement(css ? "link" : "script"), css ? {rel: "stylesheet", href: src} : {src, async: false}); n.onload = ok; n.onerror = () => { n.remove(); no(Error(name)); }; document.head.append(n); });
   const parts = () => ready ||= FILES.reduce((p, f) => p.then(() => asset(f)), Promise.resolve()).catch(e => { ready = null; throw e; });
   const text = n => n?.textContent.trim() || "";
   function collect() {
@@ -30,15 +30,18 @@
   function go(name) { if (screen === name) return; screen = name; view.dataset.screen = name; draw(); window.scrollTo({top: 0}); bar?.querySelector("[aria-current]")?.focus({preventScroll: true}); }
   function draw() {
     if (!who || !host) return;
-    try { const m = collect(); if (!m.screens.some(s => s.id === screen)) { screen = "home"; view.dataset.screen = screen; } window.MathShellView.nav(bar, {screens: m.screens, current: screen}, act); window.MathShellView.render(host, m, act); }
+    try { const m = collect(); if (!m.screens.some(s => s.id === screen)) { screen = "home"; view.dataset.screen = screen; } window.MathShellView.nav(bar, {screens: m.screens, current: screen}, act); window.MathShellView.render(host, m, act); if (screen === "tasks") window.MathShellView.tasks(tasks, m, act); if (screen === "growth") window.MathShellView.growth(growth); if (screen === "learn") art(); }
     catch (e) { console.warn("shell", e?.message); stop(); }
   }
+  // 「学ぶ」のカードの絵は、この画面を初めて開いた時だけ読み込む。読めなくても、カードはそのまま使える
+  let drawn = null; const art = () => (drawn ||= asset("art.js")).then(() => { if (who) window.MathShellView.banners(); }, () => { drawn = null; });
   // 元の画面が変わった時だけ描き直す。自分が描いた所の変化は見ない
-  const inside = n => host?.contains(n) || bar?.contains(n), later = list => { if (list && list.every(r => inside(r.target))) return; clearTimeout(timer); timer = setTimeout(() => { if (!view.classList.contains("hidden")) draw(); }, 120); };
-  function stop() { clearTimeout(timer); watch?.disconnect(); watch = null; host?.remove(); bar?.remove(); host = bar = who = known = null; acts.clear(); delete view.dataset.screen; }
+  const own = n => [host, bar, tasks, growth].some(x => x?.contains(n)) || n.classList?.contains("mi-mode-banner"), inside = n => own(n), later = list => { if (list && list.every(r => inside(r.target) || (r.addedNodes.length + r.removedNodes.length > 0 && [...r.addedNodes, ...r.removedNodes].every(own)))) return; clearTimeout(timer); timer = setTimeout(() => { if (!view.classList.contains("hidden")) draw(); }, 120); };
+  function stop() { clearTimeout(timer); watch?.disconnect(); watch = null; for (const n of [host, bar, tasks, growth, ...view.querySelectorAll(".mi-mode-banner")]) n?.remove(); host = bar = tasks = growth = who = known = null; acts.clear(); delete view.dataset.screen; delete view.dataset.tasksTab; }
   async function start(me) {
     who = me; try { await parts(); } catch { if (who === me) who = null; return; } if (who !== me) return;
     screen = "home"; bar = Object.assign(document.createElement("nav"), {className: "shell-nav"}); bar.setAttribute("aria-label", "生徒の画面"); host = Object.assign(document.createElement("div"), {className: "shell-host"});
+    const box = name => Object.assign(document.createElement("div"), {className: "shell-part shell-" + name + (name === "growth" ? " e3-growth-hub" : "")}), overview = view.querySelector(".student-overview"); tasks = box("tasks"); growth = box("growth"); overview.before(tasks); (view.querySelector(".mg-panel") || overview).after(growth);
     view.querySelector(".page-heading").after(bar, host); view.dataset.screen = screen; watch = new MutationObserver(later); watch.observe(view, {subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["hidden", "disabled", "class"]}); draw();
   }
   window.addEventListener("mathpractice-authenticated", e => {
