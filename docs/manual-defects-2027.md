@@ -24,19 +24,20 @@
 ```
 NODE_PATH=<playwright> [CHROMIUM_PATH=…] node tests/manual-defects-browser.cjs
 ```
-Firebase もエミュレータも使わない。`APP_ROOT` に別の版のフォルダを渡すと、その版で試せる。CI には入れていない。
+Firebase もエミュレータも使わない。`APP_ROOT` に別の版のフォルダを渡すと、その版で試せる。
+保存と Rules は `tests/e2e/manual-defects.e2e.cjs`（エミュレータ）で確かめ、CI の利用者の試験に1つ足した。結果は PR の試験を見る。
 
 | 試した物 | 結果（2027-01-02、手元、Chromium） |
 |---|---|
 | 修正前（`348acba`） | 9 / 26。5件とも再現 |
 | 修正後 | 26 / 26 |
 | PR #94（画面の刷新）を含む main `6ab2fa9` に合わせた版 | 26 / 26、単体・契約371件、生徒の画面・Detective と Lens・教室向けの配置の画面試験に合格 |
+| WebKitGTK 2.52（Safari と同じ系統のエンジン、Linux） | 共通テスト型の数字とログイン窓の欄を、修正の前後で目視。修正後は正しい |
 | 約4万問の目録、数式の画面試験（PR #94 を合わせる前） | 合格 |
 
 ## 確かめていないこと
-- Safari（WebKit）と iPhone・iPad・Android の実機。SHEET は重なりの順番の修正なので、Safari で必ず見る
-- Firestore Rules を通した保存（エミュレータを入手できなかった）。保存する項目は変えていない。`unitTest` は以前から使っている欄で、Rules では教員が教材の文書を書ける
-- 本番のアカウントでの操作、GitHub の試験
+- iPhone・iPad・Android の実機、macOS と iOS の Safari そのもの
+- 本番のアカウントでの操作
 
 ## 戻し方
 このブランチのコミットを `git revert` する。データの移行はない。
