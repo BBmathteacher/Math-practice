@@ -1,3 +1,4 @@
+const {shellTab} = require("./shell-tab.cjs");
 // Browser E2E for 5min Review reuse on the local Auth/Firestore emulators (synthetic data only).
 // 教材から作成: a teacher narrows the approved catalog by chapter / subunit, picks 2 questions at random (different
 // 出題形式), previews and delivers; the delivery stores references only. A student answers on a phone and sees
@@ -165,7 +166,7 @@ async function main() {
       (await t.page.locator("[data-action=review] [data-review-tab=photo]").count()) === 1 && (await t.page.locator("[data-action=review] [data-review-tab=bank]").count()) === 1);
     await quiet(t.page);
     await resetOps(t.page);
-    await t.page.click("[data-review-tab=bank]");
+    await shellTab(t.page, "teacher", "配信"); await t.page.click("[data-review-tab=bank]");
     await waitInfo(t.page);
     const pane = t.page.locator(".rv-pane");
     check("bank: the material and its 8 questions are listed from the catalog", /全 8問/.test(await pane.textContent()));
@@ -234,7 +235,7 @@ async function main() {
     await s.page.waitForFunction(() => /挑戦する/.test(document.querySelector("#student-review-card .primary-button")?.textContent || ""));
     check("student: the catalog delivery is on the menu", /2問・5分/.test(await card.textContent()));
     await resetOps(s.page);
-    await card.locator(".primary-button").click();
+    await shellTab(s.page, "student", "学ぶ"); await card.locator(".primary-button").click();
     const run = s.page.locator("dialog.rv-run");
     await run.waitFor();
     check("student: questions loaded from the catalog", (await run.locator(".rv-question").count()) === 2 && /合成問題/.test(await run.textContent()));
@@ -264,7 +265,7 @@ async function main() {
     await s.page.waitForFunction(() => window.mathPracticeFirebase?.auth?.currentUser);
     await s.page.click("[data-role=student]");
     await s.page.waitForFunction(() => /結果を見る/.test(document.querySelector("#student-review-card .primary-button")?.textContent || ""));
-    await card.locator(".primary-button").click();
+    await shellTab(s.page, "student", "学ぶ"); await card.locator(".primary-button").click();
     await s.page.locator("dialog.rv-run .rv-results").waitFor();
     check("student: result restored after reload", /正解 1 \/ 2/.test(await s.page.locator("dialog.rv-run .rv-score").textContent()));
     await s.page.locator("dialog.rv-run button:text-is('閉じる')").click();
@@ -324,7 +325,7 @@ async function main() {
     // ---- Teacher on a phone ------------------------------------------------------------------------------
     const tp = await openPage(browser, {width: 390, height: 844}, "teacher-phone");
     await teacherHome(tp);
-    await tp.page.click("[data-review-tab=bank]");
+    await shellTab(tp.page, "teacher", "配信"); await tp.page.click("[data-review-tab=bank]");
     await waitInfo(tp.page);
     await tp.page.locator(".rv-pane button:text-is('ランダムに選ぶ')").click();
     await tp.page.waitForFunction(() => document.querySelectorAll(".rv-tray-row").length === 2);

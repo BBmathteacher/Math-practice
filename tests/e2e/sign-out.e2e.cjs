@@ -1,3 +1,4 @@
+const {shellTab} = require("./shell-tab.cjs");
 // After sign-out nothing personal stays on the device, and a change of what is published reaches the next sign-in.
 const {chromium} = require("playwright");
 const kit = require("./kit.cjs");
@@ -80,7 +81,7 @@ const device = page => page.evaluate(async () => {
     await s.page.evaluate(() => { // the server refuses for now: answers stay in the device's queue
       const W = firebase.firestore.DocumentReference.prototype, set = W.set; W.set = function (...a) { return this.path.startsWith("mathPracticeAttempts/") ? Promise.reject(Object.assign(new Error("offline"), {code: "unavailable"})) : set.apply(this, a); }; });
     const weekly = s.page.locator("#student-view .material-card:has(h3:text-is('ウィークリーチャレンジ')) button");
-    if (await weekly.isHidden()) await s.page.locator("details.student-extra > summary").click();
+    await shellTab(s.page, "student", "学ぶ"); if (await weekly.isHidden()) await s.page.locator("details.student-extra > summary").click();
     await weekly.click(); await s.page.locator(".weekly-setup .weekly-card").getByRole("button", {name: "受験を始める"}).click();
     await s.page.waitForSelector("#practice-view:not(.hidden)"); await s.page.locator("#question-choices button").first().click();
     await s.page.waitForFunction(() => !document.querySelector("#check-answer").disabled, null, {timeout: 15000}); await s.page.click("#check-answer"); await s.page.waitForTimeout(500);
@@ -96,7 +97,7 @@ const device = page => page.evaluate(async () => {
     await home(); await s.page.waitForTimeout(1500);
     const seen = await s.page.evaluate(() => ({own: MathPracticeApp.ownHistory().length, count: document.querySelector("#student-history-count").textContent, text: document.body.innerText}));
     check("shared device: another student sees none of it", seen.own === 0 && seen.count === "0件" && !seen.text.includes(NAME), {own: seen.own, count: seen.count});
-    if (await weekly.isHidden()) await s.page.locator("details.student-extra > summary").click();
+    await shellTab(s.page, "student", "学ぶ"); if (await weekly.isHidden()) await s.page.locator("details.student-extra > summary").click();
     await weekly.click(); const cardB = s.page.locator(".weekly-setup .weekly-card"); await cardB.first().waitFor();
     check("shared device: another student cannot continue the attempt", await cardB.getByRole("button", {name: "受験を始める"}).count() === 1 && await cardB.getByRole("button", {name: "受験を再開する"}).count() === 0);
     await s.page.locator(".weekly-setup [data-close]").click();
@@ -107,7 +108,7 @@ const device = page => page.evaluate(async () => {
     await kit.signIn(s.page, "so-student"); await home();
     for (let i = 0; i < 60 && (await kit.list("mathPracticeAttempts")).length === sent; i++) await s.page.waitForTimeout(250);
     check("shared device: it is sent when the owner signs in again", (await kit.list("mathPracticeAttempts")).filter(d => d.fields.uid.stringValue === student).length === sent + 1);
-    if (await weekly.isHidden()) await s.page.locator("details.student-extra > summary").click();
+    await shellTab(s.page, "student", "学ぶ"); if (await weekly.isHidden()) await s.page.locator("details.student-extra > summary").click();
     await weekly.click(); await s.page.locator(".weekly-setup .weekly-card").getByRole("button", {name: "受験を再開する"}).waitFor();
     check("shared device: the owner can continue the attempt", true);
 
