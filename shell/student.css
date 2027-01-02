@@ -62,7 +62,7 @@
 :is(#student-view,.mg-student) .mi-obs-pct{margin-left:auto;font-size:12.5px;font-weight:600;color:#bae6fd;font-variant-numeric:tabular-nums}
 :is(#student-view,.mg-student) .shell-bar{height:7px;margin:4px 0 0;overflow:hidden;border-radius:99px;background:var(--mi-surface-3)}
 :is(#student-view,.mg-student) .shell-bar.is-dark{background:rgba(255, 255, 255, 0.16)}
-:is(#student-view,.mg-student) .shell-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg, #38bdf8 0%, #60a5fa 58%, #a78bfa 100%);transition:width 0.45s cubic-bezier(0.16, 1, 0.3, 1)}
+:is(#student-view,.mg-student) .shell-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg, #38bdf8 0%, #60a5fa 58%, #a78bfa 100%);transition:width 0.45s ease-out}
 :is(#student-view,.mg-student) .mi-obs-xp{margin:2px 0 0;font-size:12.5px;color:#cbd5e1;font-variant-numeric:tabular-nums}
 :is(#student-view,.mg-student) .mi-obs-foot{display:flex;flex-wrap:wrap;gap:6px 18px;padding-top:10px;border-top:1px solid rgba(186, 230, 253, 0.16)}
 :is(#student-view,.mg-student) .mi-obs-ms{display:inline-flex;align-items:baseline;gap:6px;font-size:12.5px;min-width:0}
@@ -101,7 +101,7 @@
 :is(#student-view,.mg-student) .mi-m-item.is-done .mi-m-xp{color:var(--mi-emerald)}
 :is(#student-view,.mg-student) .mi-m-meta{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;font-size:12.5px;color:var(--mi-muted)}
 :is(#student-view,.mg-student) .mi-m-gauge{height:6px;border-radius:4px;background:#d7e2f0;overflow:hidden}
-:is(#student-view,.mg-student) .mi-m-gauge i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg, var(--mi-blue), #0ea5e9);transition:width 0.4s cubic-bezier(0.16, 1, 0.3, 1)}
+:is(#student-view,.mg-student) .mi-m-gauge i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg, var(--mi-blue), #0ea5e9);transition:width 0.4s ease-out}
 :is(#student-view,.mg-student) .mi-m-item.is-done .mi-m-gauge{background:#c7ecd8}
 :is(#student-view,.mg-student) .mi-m-item.is-done .mi-m-gauge i{background:linear-gradient(90deg, #059669, #10b981)}
 :is(#student-view,.mg-student) .mi-m-alldone{margin:0;padding:12px 14px;border-radius:10px;background:var(--mi-emerald-soft);color:var(--mi-emerald);font-size:13.5px;font-weight:600}
