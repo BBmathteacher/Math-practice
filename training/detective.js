@@ -52,9 +52,9 @@
       const fig = el("figure", "md-map", face.figure.svg), g = fig.querySelector("svg"), [x0, y1, k, sy, pad] = g.dataset.map.split(" ").map(Number);
       const mk = (t, a) => { const e = document.createElementNS("http://www.w3.org/2000/svg", t); for (const n in a) e.setAttribute(n, a[n]); return e; };
       g.setAttribute("aria-label", face.figure.alt);
-      f.choices.forEach((c, n) => { const X = pad + (c.spot[0] - x0) * k, Y = pad + (y1 - c.spot[1]) * sy, on = r.choiceIds.includes(c.id), good = A?.choiceIds.includes(c.id), col = good ? "#1c6a4c" : A && on ? "#c02e3c" : on ? "#1c6a4c" : "#fff", G = mk("g", {"data-p": c.id});
-        const t = mk("text", {x: X, y: Y + 4.5, "text-anchor": "middle", "font-size": 12, "font-weight": 700, fill: col === "#fff" ? "#1c6a4c" : "#fff"}); t.textContent = AZ[n];
-        G.append(mk("circle", {cx: X, cy: Y, r: 20, fill: "transparent"}), mk("circle", {cx: X, cy: Y, r: 10, fill: col, stroke: col === "#fff" ? "#1c6a4c" : col, "stroke-width": 2}), t); if (!open) G.addEventListener("click", () => toggle(c.id)); g.append(G); });
+      f.choices.forEach((c, n) => { const X = pad + (c.spot[0] - x0) * k, Y = pad + (y1 - c.spot[1]) * sy, on = r.choiceIds.includes(c.id), good = A?.choiceIds.includes(c.id), col = good ? "#0f7b55" : A && on ? "#be2a36" : on ? "#4338ca" : "#fff", G = mk("g", {"data-p": c.id});
+        const t = mk("text", {x: X, y: Y + 4.5, "text-anchor": "middle", "font-size": 12, "font-weight": 700, fill: col === "#fff" ? "#4338ca" : "#fff"}); t.textContent = AZ[n];
+        G.append(mk("circle", {cx: X, cy: Y, r: 20, fill: "transparent"}), mk("circle", {cx: X, cy: Y, r: 10, fill: col, stroke: col === "#fff" ? "#4338ca" : col, "stroke-width": 2}), t); if (!open) G.addEventListener("click", () => toggle(c.id)); g.append(G); });
       return fig;
     }
     function answers(f, r, A, res) {
@@ -78,12 +78,12 @@
 
     // ---- 組み立て
     host.replaceChildren(); host.classList.add("md");
-    const head = el("header", "", "<h2>" + esc(face.title) + '</h2><p class="md-lab">' + esc([face.chapter, face.typeName, "約" + face.minutes + "分"].join("・")) + '</p><div class="md-q">' + R(face.question) + "</div>");
+    const head = el("header", "md-paper", "<h2>" + esc(face.title) + '</h2><p class="md-lab">' + esc([face.chapter, face.typeName, "約" + face.minutes + "分"].join("・")) + '</p><p class="md-step"><b>STEP 1</b>問題と資料を読む</p><div class="md-q">' + R(face.question) + "</div>");
     if (face.figure && face.interactionType !== "point_select") { const f = el("figure", "", face.figure.svg); f.querySelector("svg").setAttribute("aria-label", face.figure.alt); head.append(f); }
     for (const e of face.evidence) head.append(el("div", "md-ev", "<b>" + esc(e.label) + "</b><div>" + R(e.content) + "</div>"));
-    const ask = el("p", "md-ask", ASK[face.interactionType]), ui = el("div"), tips = el("div"), act = el("div", "md-act"), status = el("p", "md-status"), out = el("div", "md-out"); status.setAttribute("role", "status");
+    const ask = el("p", "md-ask", "<b>STEP 2</b>" + ASK[face.interactionType]), state = el("p", "md-state"), work = el("section", "md-work"), ui = el("div"), tips = el("div"), act = el("div", "md-act"), status = el("p", "md-status"), out = el("div", "md-out"); status.setAttribute("role", "status");
     const submit = btn("推理を提出する", () => run(send), "md-main"), tip = btn("", () => run(hint)), reveal = btn("答えと解説を見る", () => run(async () => { await key(); result = null; finish(); }), "md-link"), again = btn("解き直す", reset);
-    act.append(submit, tip, reveal, again); host.append(head, ask, ui, tips, act, status, out);
+    act.append(submit, tip, reveal, again); work.append(ask, state, ui, tips, act, status); host.append(head, work, out);
     async function run(job) { if (busy) return; busy = true; say(""); try { await job(); } catch (e) { if (!gone) say("読み込めませんでした。通信を確かめて、もう一度押してください。"); } finally { busy = false; } }
     async function hint() { await key(); if (hints < 3) hints++; drawTips(); }
     function drawTips() { tips.replaceChildren(...(q ? q.hints.slice(0, hints) : []).map((h, i) => el("p", "md-tip", "<b>ヒント" + (i + 1) + "</b> " + R(h)))); tip.textContent = hints < 3 ? "ヒント（" + hints + "／3）" : "ヒントはここまで"; tip.disabled = hints > 2; }
@@ -112,11 +112,11 @@
       const f = ui.contains(document.activeElement) ? document.activeElement.dataset : null, at = f && {...f};
       ui.replaceChildren(answers(face, r, open ? q.correctAnswer : null, open ? result : null));
       if (at) [...ui.querySelectorAll("button,input,select")].find(b => b.dataset.id === at.id && b.dataset.item === at.item && b.dataset.f === at.f)?.focus({preventScroll: true});
-      ready(); submit.hidden = tip.hidden = reveal.hidden = open; again.hidden = !open; drawTips();
+      ready(); submit.hidden = tip.hidden = reveal.hidden = open; again.hidden = !open; host.dataset.state = open ? "checked" : "thinking"; state.textContent = !open ? "考え中（まだ判定していません）" : result ? "判定しました" : "解説を表示しています"; drawTips();
     }
     function reset() { r = blank(face); hints = 0; result = null; open = false; out.replaceChildren(); say(""); draw(); }
     draw();
-    return {response: () => r, destroy() { gone = true; host.replaceChildren(); host.classList.remove("md"); }};
+    return {response: () => r, destroy() { gone = true; host.replaceChildren(); host.classList.remove("md"); delete host.dataset.state; }};
   }
   const api = {mount, merge, blank, empty};
   root.MathDetective = api;

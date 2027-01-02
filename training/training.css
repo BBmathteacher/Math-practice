@@ -1,14 +1,14 @@
-.md{--ink:#17202c;--sub:#55606e;--line:#cfd6de;--key:#1c6a4c;--bad:#c02e3c;color:var(--ink);line-height:1.75;overflow-wrap:anywhere}
+.md{--ink:#17202c;--sub:#55606e;--line:#cfd6de;--key:#4338ca;--ok:#0f7b55;--bad:#be2a36;color:var(--ink);line-height:1.75;overflow-wrap:anywhere}
 .md h2{font-size:1.25rem;margin:0}.md h3{font-size:1.05rem;margin:1.2em 0 .3em}.md h4{margin:0 0 .3em}.md p{margin:.4em 0}
 .md .md-lab,.md .md-status{color:var(--sub);font-size:.9rem}.md .md-status{min-height:1.6em;color:var(--bad)}.md .md-ask{font-weight:700;margin-top:1em}
 .md .md-x{display:inline-block;max-width:100%;overflow-x:auto;overflow-y:hidden;vertical-align:middle;padding:2px 0}.md .md-nb{display:inline-flex;align-items:center;max-width:100%}
-.md .md-ev{border-left:3px solid var(--key);padding:.2em .8em;margin:.6em 0;background:#f5f8f6}
+.md .md-ev{border-left:3px solid var(--key);padding:.2em .8em;margin:.6em 0;background:#fafbfd}
 .md figure{margin:.8em 0;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px}.md figure>svg{display:block;width:100%;height:auto;max-width:460px;margin:auto}
 .md button,.md input,.md select,.md textarea{font:inherit;color:inherit;min-height:44px;border:1px solid var(--line);border-radius:8px;background:#fff;padding:6px 12px;box-sizing:border-box}
 .md button{cursor:pointer}.md button:disabled{cursor:default}.md :is(button,input,select,textarea):focus-visible{outline:3px solid #2b6cb0;outline-offset:1px}
 .md .md-opt{display:flex;gap:10px;align-items:center;width:100%;text-align:left;margin:6px 0}.md .md-opt span{flex:1;min-width:0}.md i{font-style:normal;font-weight:700;color:var(--key)}
 .md .md-chips,.md .md-keys,.md .md-act{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}.md .md-chip{max-width:100%;text-align:left}
-.md .on{border-color:var(--key);box-shadow:inset 0 0 0 1px var(--key);background:#eaf4ee}.md .good{border-color:var(--key);background:#e2f2e8}.md .bad{border-color:var(--bad);background:#fbe9eb}
+.md .on{border-color:var(--key);box-shadow:inset 0 0 0 1px var(--key);background:#eef2ff}.md .good{border-color:var(--ok);background:#e9f7f1;box-shadow:inset 0 0 0 1px var(--ok)}.md .bad{border-color:var(--bad);background:#fdeeef;box-shadow:inset 0 0 0 1px var(--bad)}
 .md em{font-style:normal;font-size:.85rem;font-weight:700;margin-left:.6em;white-space:nowrap}
 .md .md-main{background:var(--key);border-color:var(--key);color:#fff;font-weight:700}.md .md-main:disabled{background:#e6e9ed;border-color:var(--line);color:var(--sub)}.md .md-link{border-color:transparent;text-decoration:underline;background:none}
 .md .md-row,.md .md-stage{border-top:1px solid var(--line);padding:8px 0}.md .md-field{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}.md .md-field>span{max-width:100%}
@@ -18,7 +18,7 @@
 .md .md-tip{background:#fff8e6;border-radius:8px;padding:8px 12px}.md .md-verdict{border:2px solid var(--line);border-radius:10px;padding:10px 14px}.md .md-verdict h3{margin-top:0}
 .md [hidden]{display:none!important}
 
-.mb{--ink:#17202c;--sub:#55606e;--line:#cfd6de;--key:#2f4f9e;--ok:#1c6a4c;--bad:#c02e3c;color:var(--ink);line-height:1.75;overflow-wrap:anywhere}
+.mb{--ink:#17202c;--sub:#55606e;--line:#cfd6de;--key:#1d56b8;--ok:#0f7b55;--bad:#be2a36;color:var(--ink);line-height:1.75;overflow-wrap:anywhere}
 .mb h2{font-size:1.25rem;margin:0}.mb h3{font-size:1.05rem;margin:1.2em 0 .3em}.mb p{margin:.4em 0}.mb li>b,.mb li b{font-size:.92em}
 .mb .mb-lab,.mb .mb-status{color:var(--sub);font-size:.9rem}.mb .mb-status{min-height:1.6em;color:var(--bad)}.mb .mb-ask{font-weight:700;margin-top:1em}
 .mb .mb-x{display:inline-block;max-width:100%;overflow-x:auto;overflow-y:hidden;vertical-align:middle;padding:2px 0}.mb .mb-nb{display:inline-flex;align-items:center;max-width:100%}
@@ -73,3 +73,21 @@
 .ml-end{background:#f4f7fb;border-radius:10px;padding:2px 16px 14px;margin-top:22px}.ml-teacher{margin-top:26px;border:2px dashed #b9a5e8;border-radius:10px;padding:10px 14px}.ml-teacher summary{min-height:32px;cursor:pointer;font-weight:700}
 @media print{.ml button,.ml-knobs{display:none!important}.ml-stage[hidden]{display:block!important}}
 .ml-notice{border:1px solid #8a6d1a;background:#fff7dc;border-radius:8px;padding:8px 12px;font-size:15px}
+
+/* ---- 2027 の見た目（AI Studio：renewal/src/student/MathDetectiveView.tsx・MathLensView.tsx の配色と構成）。判定・教材・正答の扱いは変えない ---- */
+.training-dialog{width:min(1040px,100vw);background:#f2f6fc;color:#0f1e36}.training-close{border-color:#dce4f0;font-weight:700;color:#13294b;box-shadow:0 2px 8px #13294b1a}
+.mt{color:#0f1e36}.mt .mt-head h2,.ml h2,.md h2{color:#13294b}.mt .mt-note{color:#51627c}.mt .mt-kind,.mt .mt-item{border:1px solid #dce4f0;border-radius:12px;background:#fff;padding:14px 16px}.mt .mt-kind{border-left:5px solid #4338ca}.mt .mt-item{margin:0 0 10px}.mt .mt-item>h3{margin-top:0;color:#13294b}.mt button{border-color:#c9d5e6}.mt .mt-unit{border-radius:10px;font-weight:600}
+.mt .mt-foot{border-color:#dce4f0}.mt .md[data-state=checked]+.mt-foot button:first-child:not(:last-child){background:#13294b;border-color:#13294b;color:#fff;font-weight:700}
+.md{--ink:#0f1e36;--sub:#51627c;--line:#dce4f0;display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}.md .md-paper,.md .md-work,.md .md-out>section{border:1px solid var(--line);border-radius:12px;background:#fff;padding:14px 16px;min-width:0}
+.md .md-step,.md .md-ask{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin:.8em 0 .5em;font-weight:700;color:#13294b}.md .md-ask{margin-top:0}.md .md-step b,.md .md-ask b{padding:1px 9px;border-radius:6px;background:#eef2ff;color:#4338ca;font-size:.8rem;letter-spacing:.04em}
+.md .md-q{font-size:1.06rem;line-height:1.9}.md .md-ev{border:1px solid var(--line);border-left:4px solid #4338ca;border-radius:8px;padding:8px 12px}.md .md-ev>b{font-size:.85rem;color:#4338ca}
+.md .md-state{display:inline-flex;margin:0 0 8px;padding:2px 10px;border-radius:99px;background:#f0f4fa;color:#51627c;font-size:.82rem;font-weight:700}.md[data-state=checked] .md-state{background:#13294b;color:#fff}
+.md .md-opt{min-height:52px;padding:10px 14px;border-radius:10px;margin:8px 0}.md .md-opt:not(:has(i))::before{content:"";flex:none;width:16px;height:16px;border:2px solid #9fb0c9;border-radius:50%;box-sizing:border-box}.md .md-opt.on:not(:has(i))::before{border:5px solid #4338ca}.md .md-opt.on:not(:disabled)::after{content:"選択中";flex:none;font-size:.8rem;font-weight:700;color:#4338ca}
+.md .md-opt:disabled,.md .md-chip:disabled{color:var(--ink);opacity:1}.md em{color:var(--sub)}.md .good em{color:var(--ok)}.md .bad em{color:var(--bad)}.md .md-main{background:#13294b;border-color:#13294b;padding:8px 20px}.md .md-main:disabled{background:#e6ecf5;border-color:#dce4f0;color:#51627c}
+.md .md-out{display:grid;gap:12px}.md .md-out:empty{display:none}.md .md-out>section>h3{margin-top:0;color:#13294b}.md .md-verdict{border-width:2px!important;outline:none}.md .md-verdict.good>h3{color:var(--ok)}.md .md-verdict.bad>h3{color:var(--bad)}.md .md-verdict.good>h3::before{content:"✓ "}.md .md-verdict.bad>h3::before{content:"× "}
+@media(min-width:1000px){.md{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.md .md-out{grid-column:1/-1}.md .md-work{position:sticky;top:56px}.md[data-state=checked] .md-work{position:static}}
+@media(max-width:640px){.training-dialog{padding:10px 10px 40px}.md .md-paper,.md .md-work,.md .md-out>section{padding:12px}.md[data-state=thinking] .md-act{position:sticky;bottom:0;margin:8px -12px 0;padding:8px 12px;background:#fff;border-top:1px solid var(--line)}.md[data-state=thinking] .md-main{flex:1 1 100%}}
+/* 長い式が折り返したとき、上下の分数や根号が重ならないようにする */
+:is(.md,.ml,.mb) .katex .base{margin-top:.45em;margin-bottom:.45em}
+.md .md-opt.good:disabled,.md .md-chip.good:disabled{background:#e9f7f1}.md .md-opt.bad:disabled,.md .md-chip.bad:disabled{background:#fdeeef}
+.md .md-verdict p{color:var(--ink);font-weight:400}
