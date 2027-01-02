@@ -178,7 +178,7 @@
     db = firebase.firestore(app);
     passwordAllowed = target.emulator;
     if (target.emulator) {
-      auth.useEmulator("http://127.0.0.1:9099");
+      auth.useEmulator("http://127.0.0.1:9099", {disableWarnings: true});
       db.useEmulator("127.0.0.1", 8080);
     }
     window.mathPracticeFirebase = { auth, db };

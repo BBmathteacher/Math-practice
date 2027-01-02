@@ -2,10 +2,11 @@
 #student-view[data-screen] .shell-host{display:none}
 #student-view[data-screen=home] .shell-host{display:block}
 #student-view[data-screen=home]>:not(.page-heading):not(.shell-nav):not(.shell-host):not(.preview-note),
-#student-view[data-screen=tasks]>:not(.page-heading):not(.shell-nav):not(.student-overview):not(.mg-panel):not(.preview-note),
-#student-view[data-screen=growth]>:not(.page-heading):not(.shell-nav):not(.mg-panel):not(.preview-note),
+#student-view[data-screen=tasks]>:not(.page-heading):not(.shell-nav):not(.student-overview):not(.mg-panel):not(.shell-tasks):not(.preview-note),
+#student-view[data-screen=growth]>:not(.page-heading):not(.shell-nav):not(.mg-panel):not(.shell-growth):not(.preview-note),
 #student-view[data-screen=record]>:not(.page-heading):not(.shell-nav):not(.student-kpis):not(.student-overview):not(.history-heading):not(.learning-progress-card):not(.lesson-history):not(.preview-note),
-#student-view[data-screen=learn]>:is(.student-kpis,.student-overview,.mg-panel,.history-heading,.learning-progress-card,.lesson-history),
+#student-view[data-screen=learn]>:is(.shell-part,.student-kpis,.student-overview,.mg-panel,.history-heading,.learning-progress-card,.lesson-history),
+#student-view[data-screen=tasks][data-tasks-tab=missions]>:is(.student-overview,.mg-panel),#student-view[data-screen=growth] .mg-panel .mg-quests,
 #student-view[data-screen=tasks] .student-trend-panel,#student-view[data-screen=record] .student-tasks-panel,
 #student-view[data-screen=tasks] .mg-panel>.mg-growth,#student-view[data-screen=growth] .mg-panel>.mg-block:not(.mg-growth){display:none!important}
 /* 教員：ホーム＝数字・担当クラス・すぐに使う、配信＝教材作成・配信、生徒＝担当クラス・学習管理。作業欄（名簿・分析など）は、それを開いた画面にだけ出す */

@@ -30,8 +30,10 @@
       const choose = (name, label, options) => { const s = el("select"); s.setAttribute("aria-label", label); s.append(new Option(label + "：すべて", ""), ...options.map(([v, t]) => new Option(t, v))); s.value = pick[name]; s.addEventListener("change", () => { pick[name] = s.value; if (name === "subject") pick.chapter = ""; home(); }); return s; };
       const uniq = k => [...new Set(list.filter(r => k === "subject" || !pick.subject || r.subject === pick.subject).map(r => r[k]))].map(v => [v, v]);
       bar.append(choose("subject", "科目", uniq("subject")), choose("chapter", "単元", uniq("chapter")), choose("size", "時間", Object.keys(SIZES).map(k => [k, SIZES[k] + "（" + TIME[k] + "）"])));
-      const rows = list.filter(r => Object.entries(pick).every(([k, v]) => !v || r[k] === v));
-      for (const r of rows) box.append(btn(`<span class="ml-tag ml-${r.size}">${SIZES[r.size]}・約${r.minutes}分</span><b>${R(r.title)}</b><span>${R(r.hook)}</span><small>${esc(r.subject + "　" + r.chapter)}</small>`, () => open(r.id), "ml-card"));
+      const order = new Map(); for (const r of list) { const k = r.subject + "|" + r.chapter; if (!order.has(k)) order.set(k, order.size); }
+      const rows = list.filter(r => Object.entries(pick).every(([k, v]) => !v || r[k] === v)).sort((a, b) => order.get(a.subject + "|" + a.chapter) - order.get(b.subject + "|" + b.chapter));
+      let group = "";
+      for (const r of rows) { const name = r.subject + "　" + r.chapter; if (name !== group) { group = name; box.append(el("h3", "ml-group", esc(name) + "<small>" + rows.filter(x => x.subject === r.subject && x.chapter === r.chapter).length + "題</small>")); } box.append(btn(`<span class="ml-tag ml-${r.size}">${SIZES[r.size]}・約${r.minutes}分</span><b>${R(r.title)}</b><span>${R(r.hook)}</span><small>${esc(r.section || "")}</small>`, () => open(r.id), "ml-card")); }
       if (!rows.length) box.append(el("p", "ml-note", "この条件の教材は、まだありません。"));
       show(head, bar, box);
     }
@@ -48,7 +50,11 @@
         for (const p of f.params) { const l = el("label", "", `<span>${esc(p.label)}</span>`), i = el("input"), v = el("output"); Object.assign(i, {type: "range", min: p.min, max: p.max, step: p.step, value: p.value}); const set = () => { vars[p.name] = Number(i.value); v.textContent = i.value + p.unit; }; set(); i.addEventListener("input", () => { set(); draw(); }); l.append(i, v); knobs.append(l); }
         draw(); box.append(view, names, knobs, read);
       }
-      if (f.note) box.append(el("p", "ml-note", R(f.note))); return box;
+      if (f.note) box.append(el("p", "ml-note", R(f.note)));
+      // 図を画面いっぱいに広げる（同じ図のまま。動かした値も残る）。Esc は、教材を閉じずに、広げた図だけを閉じる
+      const big = on => { box.classList.toggle("is-big", on); zoom.textContent = on ? "閉じる" : "⤢ 図を大きく見る"; zoom.setAttribute("aria-expanded", on); }, zoom = btn("", () => big(!box.classList.contains("is-big")), "ml-zoom"); big(false);
+      box.addEventListener("keydown", e => { if (e.key === "Escape" && box.classList.contains("is-big")) { e.preventDefault(); e.stopPropagation(); big(false); } });
+      box.querySelector("figcaption").after(zoom); return box;
     }
     async function open(id) {
       const got = await wait(() => source.item(id), () => open(id)); if (!got) return;

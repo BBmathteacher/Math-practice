@@ -2,7 +2,7 @@
 // 2026-12-23: WebKit's compositor crashed when a running filter animation was removed (the last answer of a practice →
 // back to the home screen). Only properties painted by the page itself may be animated. docs/webkit-stability.md
 const assert = require("node:assert/strict"), test = require("node:test"), fs = require("node:fs"), path = require("node:path");
-const root = path.resolve(__dirname, ".."), files = fs.readdirSync(root).filter(f => /\.(css|html|js)$/.test(f));
+const root = path.resolve(__dirname, ".."), files = ["", "shell/", "growth/", "training/", "cover/"].flatMap(d => fs.readdirSync(path.join(root, d)).filter(f => /\.(css|html|js|svg)$/.test(f)).map(f => d + f));
 const PAINTED = new Set(["background-color", "border-color", "box-shadow", "color", "width"]);
 function wrong(text) {
   const out = [];

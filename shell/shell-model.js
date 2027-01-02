@@ -28,7 +28,7 @@
     if (x.weak > 0 && card("weak")) open.push({id: "card:weak", kind: "weak", label: KIND.weak, title: "間違えた問題を直す", detail: "まだ直していない問題 " + x.weak + "問", until: 0, cta: "解き直す", done: false});
     if (!open.length) open.push({id: "go:learn", kind: "free", label: KIND.free, title: "好きな単元を選んで解く", detail: "先生からの新しい課題はありません", until: 0, cta: "教材を選ぶ", done: false});
     const g = growth(x.view);
-    return {v: 1, date: x.today, number: x.number || null, preview: !!x.preview, loading: !!x.loading, stats: stats(x.rows || [], x.today, x.past), next: open.slice(0, 5), more: Math.max(0, open.length - 5), finished: all.filter(t => t.done).slice(0, 5), growth: g,
+    return {v: 1, date: x.today, number: x.number || null, preview: !!x.preview, loading: !!x.loading, stats: stats(x.rows || [], x.today, x.past), next: open.slice(0, 5), more: Math.max(0, open.length - 5), finished: all.filter(t => t.done).slice(0, 5), weak: x.weak || 0, growth: g,
       features: (x.cards || []).map(c => ({id: "card:" + c.id, title: c.title, text: c.text, tag: c.tag, state: c.soon ? "soon" : c.closed ? "locked" : c.idle ? "idle" : "open", reason: c.closed || ""})),
       screens: SCREENS.filter(([id]) => id !== "growth" || g).map(([id, title]) => ({id, title, count: id === "tasks" ? all.filter(t => !t.done).length : 0}))};
   }
