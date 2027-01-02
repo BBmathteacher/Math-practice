@@ -4,7 +4,8 @@ const watched = new WeakSet();
 async function closeLevelUp(page) {
   if (watched.has(page)) return; watched.add(page);
   const close = page.getByRole("dialog").getByRole("button", {name: "確認して閉じる"});
-  await page.addLocatorHandler(close, () => close.click());
+  // 押す前に、ログアウトや緊急停止で窓が先に消えることがある。その時は待たずに進む（残っているのに押せない時は不合格のまま）
+  await page.addLocatorHandler(close, () => close.click({timeout: 5000}).catch(async e => { if (await close.count()) throw e; }));
 }
 async function shellTab(page, role, label) {
   if (role === "student") await closeLevelUp(page);
