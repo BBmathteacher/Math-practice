@@ -81,7 +81,7 @@
   {"id": "wif-smoke", "title": "Firebase鍵なし接続（DBメタデータ確認のみ）", "implemented": true, "verified": true, "released": true, "evidence": "GitHub Actions run 49996548639：main 手動起動、OIDC認証・メタデータ確認成功。"},
   {"id": "weekly-life", "title": "Weekly 誤答ライフ・受験中は正誤非表示", "implemented": true, "verified": false, "released": false, "evidence": "前版CI合格。最新main統合後CI待ち。"},
   {"id": "rules-controlled-release", "title": "Rules 承認付き反映の準備", "implemented": true, "verified": true, "released": false, "evidence": "最新統合CI3/3（50216178406）、PR #51 main統合5d2513b。本番操作無効。"},
-  {"id": "private-bank-runner-budget", "title": "非公開登録クライアント：単一ランナーの永続日次予約・再送停止", "implemented": true, "verified": true, "released": false, "evidence": "単体5件合格。模擬通信のみ、本番未接続"},
+  {"id": "private-bank-runner-budget", "title": "非公開登録クライアント：単一ランナーの永続日次予約・再送停止", "implemented": true, "verified": true, "released": false, "evidence": "単体5件合格。本番未接続"},
   {"id": "low-cost-operations", "title": "低コスト運用：読み取りの統合・節約モード・端末内の計測・読み取り箇所の監視", "implemented": true, "verified": true, "released": false, "evidence": "CI 全件合格。実測：教員ログイン 190→144、生徒 36→34（読み取り）。docs/low-cost-operations.md"},
   {"id": "load-matrix", "title": "大規模総合負荷試験（10万問・300人同時）", "implemented": true, "verified": true, "released": false, "evidence": "エミュレータで10条件、エラー・欠損・二重保存0。docs/load-test-2026-12-24.md"},
     {"id": "answer-sheet", "title": "共通テスト型の回答欄とCORE優先", "implemented": true, "verified": true, "released": false, "evidence": "docs/answer-sheet.md"}
