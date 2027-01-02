@@ -98,6 +98,13 @@ service cloud.firestore {
       function moved(kind) {
         return row().notice.get(kind, null) == resource.data.get('notice', {}).get(kind, null) || row().notice.get(kind, null) == request.time;
       }
+      // What 今日のおすすめ演習 may ask in this class (quantum-adaptive-class.js). Set by the class's own teachers only.
+      allow update: if manages(classId) && resource.data.active == true
+        && row().diff(resource.data).affectedKeys().hasOnly(['adaptive']) && adaptiveOk(row().adaptive);
+      function adaptiveOk(a) {
+        return a is map && a.keys().hasOnly(['on', 'level', 'units', 'at']) && a.on is bool && a.level in ['basic', 'standard']
+          && a.units is list && a.units.size() <= 40 && a.units.join('').size() <= 16000 && a.at == request.time;
+      }
       // Teacher-created exam plans. Metadata may be read by class members after publication; the selectors of
       // locked missions are separate documents and cannot be fetched before their unlock condition.
       match /examPlans/{planId} {

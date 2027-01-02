@@ -89,6 +89,15 @@
           <section class="panel student-trend-panel"><div class="mini-head"><h3>直近14日の演習</h3><small id="student-trend-note"></small></div><div id="student-trend" class="trend student-trend" role="img" aria-label="直近14日の演習数"></div><div id="streak-week" class="streak-week" aria-label="直近7日間の取り組み"></div></section>
           <section class="panel student-tasks-panel"><div class="mini-head"><h3>配信中の課題</h3><button id="student-tasks-refresh" type="button" class="secondary-button compact">更新</button></div><div id="student-tasks" class="task-list"><p class="auth-note">確認中…</p></div></section>
         </div>
+<style>#adaptive-panel[hidden]{display:none!important}</style>
+<section id="adaptive-panel" class="panel" hidden style="margin:16px 0;padding:16px">
+  <h2>今日のおすすめ演習</h2>
+  <p id="adaptive-progress" aria-live="polite"></p>
+  <label for="adaptive-limit">問題数</label>
+  <select id="adaptive-limit"><option value="5">5問</option><option value="10" selected>10問</option><option value="15">15問</option></select>
+  <button id="adaptive-start" type="button" class="primary-button">今日の演習を始める</button>
+  <p id="adaptive-error" role="status"></p>
+</section>
 <div class="section-heading"><h2>演習メニュー</h2></div>
 <div class="material-grid student-modes">
 <article class="material-card student-mode" data-mode="free"><span class="mode-icon" aria-hidden="true">✎</span><span class="material-tag">自由に学習</span><span class="student-mode-label">01 / PRACTICE</span><h3>フリー演習</h3><p>好きな単元を選んで演習</p><button class="primary-button" onclick="document.getElementById('student-materials').scrollIntoView({block:'start'})">教材を選ぶ</button></article>
@@ -297,10 +306,11 @@
 <script src="net-retry.js?v=1"></script>
 <script src="question-source.js?v=4"></script>
 <script src="attempt-outbox.js?v=1"></script>
-<script src="class-records.js?v=classroom-1216"></script>
+<script src="class-records.js?v=insight1"></script>
+<script src="math-intelligence.js?v=1"></script>
 <script src="first-accuracy.js?v=sheet-1226"></script>
-<script src="account-admin.js?v=saver-1223"></script>
-<script src="history-cache.js?v=monthly-1223"></script>
+<script src="account-admin.js?v=insight1"></script>
+<script src="history-cache.js?v=insight1"></script>
 <script src="review-preview.js?v=1"></script>
 <script src="weekly-challenge.js?v=reads-1223"></script>
 <script src="staff-inventory.js?v=1"></script>
@@ -310,9 +320,12 @@
 <script src="curriculum.js?v=2"></script>
 <script src="features.js?v=7"></script>
 <script src="answer-sheet.js?v=2"></script>
-<script src="growth/class-feed.js?v=1"></script>
+<script src="growth/class-feed.js?v=2"></script>
 <script src="shell/catalog-pack.js?v=1"></script>
-<script src="app.js?v=sheet-1226"></script>
+<script src="quantum-adaptive-bridge.js?v=1"></script>
+<script src="quantum-adaptive-evidence.js?v=1"></script>
+<script src="quantum-adaptive-class.js?v=1"></script>
+<script src="app.js?v=adaptive1"></script>
 <script src="training/training-app.js?v=3"></script>
 <script src="answer-teacher.js?v=1"></script>
 <script src="growth/growth-app.js?v=3"></script>

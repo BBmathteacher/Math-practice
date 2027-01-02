@@ -26,7 +26,7 @@
     return out;
   }
 
-  function cover(edges, prefer) {                               // 最小頂点被覆。0枚から1枚ずつ増やして探す
+  function cover(edges, size, prefer) {                         // 最小頂点被覆。0枚から1枚ずつ増やして探す
     const go = (left, picked) => {
       const e = edges.find((x) => !x.at.some((i) => picked.includes(i)));
       if (!e) return picked;
@@ -34,13 +34,15 @@
       for (const i of e.at) { if (prefer && !prefer(i)) continue; const hit = go(left - 1, picked.concat(i)); if (hit) return hit; }
       return null;
     };
-    for (let n = 0; ; n++) { const hit = go(n, []); if (hit) return hit; }
+    for (let n = 0; n <= size; n++) { const hit = go(n, []); if (hit) return hit; }
+    return null;                                                // 動かせないカードどうしがぶつかる（正しい入力では起きない）
   }
 
   function against(cards, p, slots) {                           // 1つの解き方と比べる
     const own = new Set(p.v), s = cards.filter((c) => own.has(c)), extra = cards.filter((c) => !own.has(c));
     const edges = conflicts(s, p), fixed = slots && new Set(slots);
-    const moved = cover(edges, fixed && ((i) => !fixed.has(s[i]) || s.indexOf(s[i]) !== i));
+    const moved = cover(edges, s.length, fixed && ((i) => !fixed.has(s[i]) || s.indexOf(s[i]) !== i));
+    if (!moved) return null;
     const kept = s.length - moved.length, need = p.v.length;
     const distance = extra.length + moved.length + (need - kept);
     return { s, extra, edges, moved, kept, distance, score: 100 * Math.max(0, need - distance) / need, missing: p.v.filter((c) => !s.includes(c)) };
@@ -48,9 +50,19 @@
 
   const round = (x) => Math.round(x * 10) / 10;
 
+  /** 採点できる答案か。画面からは出ない答案（知らない番号、多すぎる枚数、Level 3 の空欄に入れた固定のカード）を、計算の前に断る */
+  function readable(key, given) {
+    const known = new Set([...key.paths.flatMap((p) => p.v), ...Object.keys(key.dummies)]), cards = given.filter((c) => c != null);
+    if (key.level === 3) key.fixed.forEach((c) => known.delete(c));
+    return given.length <= (key.level === 3 ? key.fixed.filter((c) => c === null).length : known.size) && cards.every((c) => known.has(c));
+  }
+
+  const refused = (key) => ({ score: 0, correct: false, path: 0, capped: false, guard: [], missing: key.paths[0].v.slice(), moved: [], order: [], split: [], dummies: [], mixed: [], misconceptions: [], invalid: true });
+
   /** response = カード番号の並び（Level 3 は空欄に入れたカード。入れていない所は null） */
   function grade(key, response) {
     const given = Array.isArray(response) ? response : [];
+    if (!readable(key, given)) return refused(key);
     let cards = given.filter((c) => c != null), slots = null;
     if (key.level === 3) {
       let n = 0;
@@ -58,7 +70,8 @@
       slots = key.fixed.filter((c) => c !== null);
     }
     let best = null, at = 0;
-    key.paths.forEach((p, i) => { const r = against(cards, p, slots); if (!best || r.score > best.score || (r.score === best.score && r.distance < best.distance)) { best = r; at = i; } });
+    key.paths.forEach((p, i) => { const r = against(cards, p, slots); if (r && (!best || r.score > best.score || (r.score === best.score && r.distance < best.distance))) { best = r; at = i; } });
+    if (!best) return refused(key);
     const blanks = slots && key.fixed.length - slots.length;
     let score = slots ? 100 * Math.max(0, best.kept - slots.length) / blanks : best.score;
     const guard = best.missing.filter((c) => key.guard.includes(c));

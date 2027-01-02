@@ -356,11 +356,88 @@
     box.hidden = !box.innerHTML;
   }
   const plainText = (q, text) => isMath(q) ? window.MathPracticeMath.plain(text, q.mathFormat) : String(text ?? "");
+  // 今日のおすすめ演習。features.js の adaptive と adaptiveClasses の両方がそろうまで、何も読まず、何も出さない。
+  // そのうえで、クラスの先生が設定で「出す」にした時だけ出る（quantum-adaptive-class.js）。
+  let adaptiveRun = false, adaptiveTraits = false, adaptiveClass = null, adaptiveSetting = null;
+  const adaptivePlans = window.QuantumAdaptiveClass?.plans();
+  const adaptiveSaved = () => cloudUser && adaptivePlans?.load(cloudUser.uid, {classId: window.mathPracticeProfile?.classId, today: today()}) || null;
+  // クラスの文書は、配信の確認（class-feed.js）と同じ1回の読み取りを使う。演習の途中では設定を変えない。
+  const adaptiveClassDoc = (id, doc) => { adaptiveClass = {id, setting: window.QuantumAdaptiveClass?.parse(doc?.adaptive) || null}; if (adaptiveOn() && cloudReady && cloudRole === "student") renderAdaptiveHome(); };
+  window.addEventListener?.("mathpractice-class-doc", e => adaptiveClassDoc(e.detail.classId, e.detail.data));
+  function adaptiveSettingNow() {
+    const id = window.mathPracticeProfile?.classId;
+    if (adaptiveClass?.id !== id) { adaptiveClass = {id, setting: null}; adaptiveSetting = null; window.MathPracticeFeed?.classDoc(id).then(doc => { if (adaptiveClass?.id === id) adaptiveClassDoc(id, doc); }, () => { adaptiveClass = null; }); }
+    if (!adaptiveDaily.isActive()) adaptiveSetting = adaptiveClass?.setting || null;
+    return adaptiveSetting;
+  }
+  const adaptiveOn = () => { const F = window.MathPracticeFeatures; return F?.adaptive === true && Boolean(window.QuantumAdaptiveEvidence && F.adaptiveClasses?.includes(window.QuantumAdaptiveEvidence.classMark(window.mathPracticeProfile?.classId || ""))); };
+  const adaptiveEvidence = window.QuantumAdaptiveBridge && window.QuantumAdaptiveEvidence?.create({bridge: window.QuantumAdaptiveBridge, spacedState: (own, byId) => LS.spaced(learning, own, byId)});
+  function readAdaptiveEvidence() {
+    if (!adaptiveEvidence || !LS) return null;
+    const setting = adaptiveOn() && cloudReady && cloudRole === "student" && !preview ? adaptiveSettingNow() : null;
+    if (!setting) return null;
+    if (!adaptiveTraits) { adaptiveTraits = "loading"; answerSheet.loadTraits().then(() => { adaptiveTraits = true; renderAdaptiveHome(); }, () => { adaptiveTraits = false; }); }
+    const plan = adaptiveDaily.status();
+    try {
+      return adaptiveEvidence.read({setting, held: plan ? null : adaptiveSaved()?.units, enabled: adaptiveOn(), classes: window.MathPracticeFeatures.adaptiveClasses, classId: window.mathPracticeProfile?.classId, status: window.mathPracticeProfile?.status,
+        ready: cloudReady, preview, role: cloudRole, uid: cloudUser?.uid, epoch: String(session), today: today(), releaseId: window.mathPracticeBankStats?.release,
+        historyWhole: historyWhole && historyInitialized, catalogWhole: !missingCatalog(data.materials.filter(m => m.published)).length, traitsReady: adaptiveTraits === true,
+        pending: outbox?.count() || 0, running: Boolean(plan), questions: data.questions, materials: data.materials, history: data.history,
+        levelOf: materialLevel, tierOf: q => answerSheet.traitOf(data.questions, q).select, reviews: reviewQueues});
+    } catch (error) { console.warn("adaptive", error?.message); return null; }
+  }
+  function adaptiveSnapshot() {
+    if (!adaptiveOn()) return null;
+    const evidence = readAdaptiveEvidence();
+    if (!evidence || !cloudReady || cloudRole !== "student" || preview || !cloudUser ||
+        window.mathPracticeProfile?.status !== "approved" ||
+        evidence.uid !== cloudUser.uid || evidence.classId !== window.mathPracticeProfile?.classId ||
+        evidence.epoch !== String(session) || evidence.today !== today()) return null;
+    return {...evidence, cloudReady, role:cloudRole, preview, practiceIdle:$("practice-view").classList.contains("hidden")};
+  }
+  const adaptiveDaily = window.QuantumAdaptiveBridge?.createDailySession({
+    snapshot:adaptiveSnapshot,
+    startExisting:({rows,mode,tags,stillCurrent,onStarted}) => startReview(rows,mode,tags,{stillCurrent,onStarted})
+  });
+  function renderAdaptiveHome() {
+    const panel=$("adaptive-panel");
+    if (!panel || !adaptiveDaily) return;
+    const s=adaptiveSnapshot();
+    panel.hidden=!s || s.enabled!==true || s.eligibleClass!==true || s.paused!==false;
+    if(panel.hidden)return;
+    // 読み込み直した後は、今日の計画の続きから。答えた問題は、本人の記録から数え直す。
+    if(!adaptiveDaily.status()&&s.practiceIdle){const saved=adaptiveSaved();if(saved)try{adaptiveDaily.restore(saved);}catch{adaptivePlans.drop(cloudUser.uid);}}
+    const p=adaptiveDaily.status(),button=$("adaptive-start");
+    $("adaptive-limit").disabled=!!p;
+    $("adaptive-progress").textContent=p ? p.completed+" / "+p.goal+"問"+(p.shortage?"（候補不足 "+p.shortage+"問）":"") : "復習と個別演習を組み合わせます。";
+    button.disabled=!!p&&(p.finished||p.busy);
+    button.textContent=p?(p.finished?"演習終了":"残りの演習を始める"):"今日の演習を始める";
+  }
+  if ($("adaptive-start")) $("adaptive-start").onclick=async()=>{
+    const b=$("adaptive-start");b.disabled=true;
+    try{
+      const limit={limit:Number($("adaptive-limit").value)};
+      // 日付・教材の版・クラスが変わった前の計画は、作り直す。
+      try{adaptiveDaily.prepare(limit);}catch(error){if(error?.message!=="STALE_SCOPE")throw error;adaptiveDaily.clear();adaptiveDaily.prepare(limit);}
+      adaptivePlans?.save(adaptiveDaily.save());
+      // 別の端末で解いた・教材が変わった問題だけを計画から外し、残りを続ける。
+      try{await adaptiveDaily.launch();}catch(error){
+        if(!["QUEUE_CHANGED","HISTORY_CHANGED","CATALOG_CHANGED"].includes(error?.message))throw error;
+        adaptiveDaily.repair();adaptivePlans?.save(adaptiveDaily.save());await adaptiveDaily.launch();
+      }
+      $("adaptive-error").textContent="";
+    }catch{
+      $("adaptive-error").textContent="演習を安全に開始できません。同期や教材の状態を確認してください。";
+    }finally{renderAdaptiveHome()}
+  };
   function show(view) {
+    if(view!=="practice-view"){adaptiveDaily?.leave();adaptiveRun=false;}
+
     if(view!=="practice-view" && weeklyRun) {weeklyRun.release();weeklyRun=null;clearInterval(weeklyTimer);clock.hidden=true;}
     if (view !== "practice-view") { pendingAnswer = null; practiceVersion++; if (outbox?.count()) syncAnswers({all:true}); }
     ["welcome-view","student-view","teacher-view","teacher-home-view","practice-view"].forEach(id => $(id).classList.toggle("hidden", id !== view));
     window.scrollTo({ top: 0, behavior: view === "practice-view" || matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+    if(view==="student-view")renderAdaptiveHome();
   }
   $("title-banner")?.addEventListener("click",()=>{show("welcome-view");});
   function publishedQuestions(materialId) { return data.questions.filter(q => q.materialId === materialId && q.published); }
@@ -506,6 +583,9 @@
     answered = true;
     const q = activeQuestions[activeIndex];
     if (!cloudReady || !q || !activeMaterial) { answered = false; return; }
+    if(adaptiveRun&&!adaptiveDaily?.canAnswer(q,pendingAnswer?.id??null)){
+      answered=false;$("answer-status").textContent="演習状態が変わりました。ホームへ戻ってください。";return;
+    }
     const correct = marked ? marked.correct : selectedChoice === Number(q.answer);
     const message = $("answer-status");
     const answerButton = $("check-answer");
@@ -538,6 +618,10 @@
         answerButton.disabled = false;
         choices.forEach(button => { button.disabled = false; });
         return;
+      }
+      // Count only after the existing outbox accepted that UUID; retry never increments again.
+      if(adaptiveRun){
+        try{adaptiveDaily.accepted(record)}catch{adaptiveDaily.clear();}
       }
       studentHistory.set(id, {...record, uid: cloudUser.uid, pending: true, localTime: true,
         createdAt: stampOf(record.answeredAt), questionText: plainText(q, q.text)});
@@ -672,6 +756,7 @@
   }, 60000);
 
   window.addEventListener("mathpractice-access-revoked", () => {
+    adaptiveDaily?.clear();adaptiveEvidence?.clear();adaptiveRun=false;adaptiveClass=null;if($("adaptive-panel"))$("adaptive-panel").hidden=true;
     session++;
     weeklyState=null; weeklyStateKey="";
     loadVersion++;
@@ -696,6 +781,7 @@
 
   window.addEventListener("mathpractice-authenticated", async e => {
     if (e.detail?.profile?.status !== "approved") return;
+    adaptiveDaily?.clear();adaptiveEvidence?.clear();adaptiveRun=false;adaptiveClass=null;
     const current = ++session;
     weeklyState=null; weeklyStateKey="";
     pendingAnswer = null;
@@ -917,6 +1003,7 @@
     if(reviewMode==="weekly" && weeklyRun && weekly.livesExhausted(weeklyRun.challenge.wrongLimit,setResults)) {finishWeekly();return;}
     if (activeIndex + 1 < activeQuestions.length) { activeIndex++; renderQuestion(); if(reviewMode==="weekly") saveWeeklyProgress(false); $("question-text").focus(); }
     else if(reviewMode==="weekly") finishWeekly();
+    else if(adaptiveRun){renderStudent();show("student-view");}
     else { const mode=reviewMode; if(mode==="exam"){const save=examCompletion;examCompletion=null;renderStudent();show("student-view");showSetResult(save?.title||"定期テスト対策終了",save);return;} if (["normal","freeRetry"].includes(mode)) {finishFreePractice(mode);return;} renderStudent(); show("student-view"); if (mode==="daily5") showSetResult("5分チャレンジ終了"); if(mode==="challenge10") showSetResult("10分チャレンジ終了"); if(mode==="weeklyRetry") showSetResult("解き直し終了（チャレンジの成績は変わりません）"); }
   });
   function finishFreePractice(mode) {
@@ -1398,13 +1485,21 @@
     const retry=[...latest.values()].filter(h=>h.date===today()&&!h.correct).map(h=>byId.get(h.questionId)).filter(Boolean);
     return {spaced,tags,retry,pending};
   }
-  async function startReview(qs, mode, tags) {
+  async function startReview(qs, mode, tags, adaptiveGuard) {
     if (!cloudReady || cloudRole !== "student" || !qs.length) return;
+    if(adaptiveGuard && (!adaptiveGuard.stillCurrent() || !["normal","spaced"].includes(mode)))return;
+    if(!adaptiveGuard){adaptiveDaily?.leave();adaptiveRun=false;}
     const current = session, version = ++practiceVersion;
     setCloudStatus("対象単元を読み込み中…");
     try {
       const [rows] = await Promise.all([bank.questions(qs.map(q => q.id)), prepareSheet(mode)]);
       if (current !== session || version !== practiceVersion) return;
+      if(adaptiveGuard){
+        if(!adaptiveGuard.stillCurrent() || rows.length!==qs.length ||
+          rows.some((q,i)=>q.id!==qs[i].id||q.materialId!==qs[i].materialId||q.published!==true||
+            !data.materials.some(m=>m.id===q.materialId&&m.published)))return;
+        adaptiveGuard.onStarted();adaptiveRun=true;
+      }
       reviewMode = mode;
       reviewTags = tags || new Map();
       activeQuestions = rows.map((q, i) => ({...q, subunit: qs[i].subunit}));
@@ -1415,6 +1510,7 @@
       setCloudStatus(preview ? PREVIEW_NOTE : "生徒としてログイン中");
       return true;
     } catch {
+      if(adaptiveGuard){adaptiveDaily?.leave();adaptiveRun=false;}
       if (current === session && version === practiceVersion) setCloudStatus("単元を読み込めませんでした。再試行してください。");
     }
   }
@@ -2530,6 +2626,7 @@ renderStudent=function(){
   window.MathPracticeDashboard?.renderStudentHome();
   window.MathPracticeExamPlan?.renderCard();
   window.MathPracticeGrowthApp?.render();
+  renderAdaptiveHome();
   const visible = data.materials.filter(m=>m.published);
   const historyMaterials = new Set(data.history.filter(h=>h.uid===cloudUser?.uid).map(h=>h.materialId || null).concat([...learning?.materials||[]]));
   const historyScope = visible.filter(m=>historyMaterials.has(m.id) || historyMaterials.has(null));
