@@ -69,7 +69,7 @@
 .ml-fig{margin:14px 0;padding:10px;border:1px solid #dde3ea;border-radius:10px}.ml-fig figcaption{font-weight:700;font-size:15px}.ml-fig svg{display:block;width:100%;max-width:520px;height:auto;margin:6px auto}.ml-static svg{max-width:420px}
 .ml-legend,.ml-read{display:flex;flex-wrap:wrap;gap:2px 16px;font-size:14px}.ml-legend i{display:inline-block;width:14px;height:4px;margin-right:5px;vertical-align:middle}.ml-read b{font-size:17px}
 .ml-knobs label{display:grid;grid-template-columns:1fr auto;gap:0 8px;align-items:center;min-height:44px;font-size:14px}.ml-knobs input{grid-row:2;grid-column:1/-1;margin:0;width:100%;min-width:0;min-height:36px}.ml-knobs output{text-align:right;font-variant-numeric:tabular-nums}
-.ml-table{overflow-x:auto}.ml-table table{border-collapse:collapse;font-size:15px}.ml-table td,.ml-table th{border:1px solid #cbd3dc;padding:5px 10px;text-align:left}
+.ml-table{overflow-x:auto}.ml-table th{word-break:keep-all;overflow-wrap:normal}.ml-table table{border-collapse:collapse;font-size:15px}.ml-table td,.ml-table th{border:1px solid #cbd3dc;padding:5px 10px;text-align:left}
 .ml-end{background:#f4f7fb;border-radius:10px;padding:2px 16px 14px;margin-top:22px}.ml-teacher{margin-top:26px;border:2px dashed #b9a5e8;border-radius:10px;padding:10px 14px}.ml-teacher summary{min-height:32px;cursor:pointer;font-weight:700}
 @media print{.ml button,.ml-knobs{display:none!important}.ml-stage[hidden]{display:block!important}}
 .ml-notice{border:1px solid #8a6d1a;background:#fff7dc;border-radius:8px;padding:8px 12px;font-size:15px}
@@ -96,6 +96,6 @@
 @media(min-width:900px){.ml-fig.is-big svg{width:min(100%,calc((100dvh - 260px)*1.5));margin:auto}}
 @media(max-width:640px){.ml-stage,.ml-goal,.ml-end{padding:2px 12px 12px}.ml .ml-q{padding:8px 10px}}
 /* 長い式が折り返したとき、上下の分数や根号が重ならないようにする */
-:is(.md,.ml,.mb) .katex .base{margin-top:.45em;margin-bottom:.45em}
+:is(.md,.ml,.mb) .katex :is(.base,.katex-base){margin-top:.3em;margin-bottom:.3em}
 .md .md-opt.good:disabled,.md .md-chip.good:disabled{background:#e9f7f1}.md .md-opt.bad:disabled,.md .md-chip.bad:disabled{background:#fdeeef}
 .md .md-verdict p{color:var(--ink);font-weight:400}

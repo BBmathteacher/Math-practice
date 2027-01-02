@@ -1,5 +1,11 @@
 # HANDOVER — Math Practice
 
+## 2027-01-02 画面の刷新（Issue #92、claude/awesome-goodall-vp0l47、未マージ・未公開）
+- 原本との対応・確かめ方・未完了・戻し方：`docs/ui-renewal-2027/README.md`。
+- 見た目は `shell/`・`growth/`・`training/`・`cover/`、本番の値とのつなぎは `growth/orb.js` と `shell/shell-hub.js`。計算・判定・保存・Rules・スイッチは変えていない。
+- **main へのマージは公開サイトの更新になる。管理者の承認の後に行う。**
+- 下書きの PR #93 と `index.html`・`training/training-app.js` の版の番号が重なる。後から入れる方で直す。
+
 ## 2026-12-26 共通テスト型の回答欄と、出題の優先順（claude/gracious-mayer-ogi1fx、未マージ・未公開）
 - 仕組み・公開の手順・戻し方：`docs/answer-sheet.md`。スイッチは2つとも切。**Rules（`selected` 0〜4）を先に反映してから入れる。**
 - 手元の試験は合格（単体・エミュレータのブラウザ・Rules）。GitHub の試験、実機の確認は未実施。

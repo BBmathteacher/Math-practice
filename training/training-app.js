@@ -13,7 +13,7 @@
   const plain = card.innerHTML, wasOff = card.querySelector("button").disabled, loaded = new Map();
   let who = null, turn = 0, records = null, screen = null, box = null, lensCard = null;
   const today = () => window.MathPracticeApp.today(), firestore = () => window.mathPracticeFirebase.db;
-  const asset = name => { if (!loaded.has(name)) loaded.set(name, new Promise((ok, no) => { const css = name.endsWith(".css"), src = "training/" + name + "?v=2", n = make(css ? "link" : "script", css ? {rel: "stylesheet", href: src} : {src, async: false}); n.onload = ok; n.onerror = () => { n.remove(); loaded.delete(name); no(Error("読み込めませんでした")); }; document.head.append(n); })); return loaded.get(name); };
+  const asset = name => { if (!loaded.has(name)) loaded.set(name, new Promise((ok, no) => { const css = name.endsWith(".css"), src = "training/" + name + "?v=3", n = make(css ? "link" : "script", css ? {rel: "stylesheet", href: src} : {src, async: false}); n.onload = ok; n.onerror = () => { n.remove(); loaded.delete(name); no(Error("読み込めませんでした")); }; document.head.append(n); })); return loaded.get(name); };
   async function parts(area) {
     const engine = window.MathPracticeMath.engine();
     await Promise.all([...BASE, ...PARTS[area], ...(who?.save ? RECORD : [])].map(asset));

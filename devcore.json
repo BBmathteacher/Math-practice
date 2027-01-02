@@ -7,6 +7,7 @@
  "publicUrl": "https://bbmathteacher.github.io/Math-practice/",
  "updatedAt": "2026-12-26T00:00:00+09:00",
  "features": [
+  {"id": "ui-renewal-2027", "title": "画面の刷新：レベルUI・生徒ホーム・Detective・Lens・表紙", "implemented": true, "verified": true, "released": false, "evidence": "docs/ui-renewal-2027。合成データで確認、実機は未。"},
   {"id": "curriculum-architecture-1224", "title": "全6科目の教科書順表示と節単位の教材選択", "implemented": true, "verified": true, "released": true, "evidence": "目録45,837問で漏れ0。"},
   {"id": "curriculum-mathC-forms", "title": "数学Cの出題形式を分類マスタに226行追加", "implemented": true, "verified": true, "released": true, "evidence": "PR #78（6ced6f6）、CI 3/3。既存の並びと割り当ては不変。"},
   {"id": "import-level", "title": "一括登録で初級・標準・上級を教材に保存", "implemented": true, "verified": true, "released": true, "evidence": "単体204件、エミュレータで登録画面から確認（2026-12-24）。"},
@@ -69,8 +70,8 @@
   {"id": "weekly-multi", "title": "Weekly 1クラス複数配信（タイトル・コメント・個別終了・チャレンジ別の受験制限とランキング）", "implemented": true, "verified": true, "released": false, "evidence": "net-stability と同じ"},
   {"id": "weekly-ranking-v2", "title": "Weekly ランキング刷新（表彰台・TOP10・自分の順位、更新時刻・手動更新・表示中のみ自動更新）と教員ランキング", "implemented": true, "verified": true, "released": false, "evidence": "net-stability と同じ"},
   {"id": "weekly-wrong-retry", "title": "Weekly 誤答一覧（展開時に解説描画）・解き直し（成績不変）・苦手克服との連携", "implemented": true, "verified": true, "released": false, "evidence": "net-stability と同じ"},
-  {"id": "review-studio-authoring", "title": "5min Review 教材作成：問題文・数式・空欄・正答（数字／選択）・解説の直接入力、自動検査、下書き→承認（内容変更で承認解除）、教材の一覧・複製・保管", "implemented": true, "verified": true, "released": false, "evidence": "単体11・Rules 83・ブラウザ52（docs/e2e-review-studio/results.json）。すべてエミュレータ"},
-  {"id": "review-studio-delivery", "title": "5min Review クラス配信：承認済み問題のみ（初期値2問・5分）、生徒の解答・1回提出・時間切れ自動提出・〇×と解説、教員の空欄別正答率・生徒別結果、生徒画面プレビュー", "implemented": true, "verified": true, "released": true, "evidence": "同上。正答は提出後か受付終了2分後まで生徒に非公開（Rules）。Rules 適用と本番確認は管理者承認待ち"},
+  {"id": "review-studio-authoring", "title": "5min Review 教材作成：直接入力、自動検査、下書き→承認（内容変更で承認解除）、一覧・複製・保管", "implemented": true, "verified": true, "released": false, "evidence": "単体11・Rules 83・ブラウザ52（docs/e2e-review-studio/results.json）。すべてエミュレータ"},
+  {"id": "review-studio-delivery", "title": "5min Review クラス配信：承認済み問題のみ（初期値2問・5分）、1回提出・時間切れ自動提出、教員の空欄別・生徒別の結果", "implemented": true, "verified": true, "released": true, "evidence": "同上。正答は提出後か受付終了2分後まで生徒に非公開（Rules）。Rules 適用と本番確認は管理者承認待ち"},
   {"id": "review-bank-reuse", "title": "5min Review 教材から作成（承認済み問題を参照で配信）", "implemented": true, "verified": true, "released": true, "evidence": "PR #43（985c462、Pages 49976473656）。単体・Rules 104・ブラウザ55。本番ログイン後は未確認"},
   {"id": "review-photo-pdf", "title": "5min Review 写真から作成（規則ベースの類題候補、SPECTRA読込、QUANTUM依頼）", "implemented": true, "verified": true, "released": true, "evidence": "PR #43。写真のOCRは未接続"},
   {"id": "weekly-catalog-recovery", "title": "Weekly教材取得・Safari互換性", "implemented": true, "verified": true, "released": true, "evidence": "単体22/22・Pages 49933882098。実機未確認。"},
