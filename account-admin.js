@@ -817,6 +817,18 @@
       el("div",{className:"account-controls"},run),el("div",{className:"account-controls"},from,to,open,file),note,out);
     return box;
   }
+  // 機能スイッチで入る区画（切なら何も出さず、何も読まない）。描き直しても、開いた内容はクラスを変えるまで残す
+  let switched = null;
+  function switchedPanels() {
+    const F = window.MathPracticeFeatures || {}, classId = classSelect.value, current = version, key = classId + "|" + version;
+    if (switched?.key === key) return switched.parts;
+    const live = () => current === version && classSelect.value === classId, parts = [], A = window.QuantumAdaptiveClass;
+    if (F.insight === true && window.MathPracticeInsight) parts.push(window.MathPracticeInsight.panel({db:ctx.db, uid:ctx.user.uid, classId, live, Timestamp:firebase.firestore.Timestamp, get today() { return today(); },
+      session:{role:ctx.profile.role, status:ctx.profile.status, paused:false, classIds:ctx.profile.classIds || []},
+      get roster() { return roster.map(({uid, name, number, status, role}) => ({uid, name, number, status, role, classId})); }}));
+    if (F.adaptive === true && A && F.adaptiveClasses?.includes(window.QuantumAdaptiveEvidence?.classMark(classId))) parts.push(A.panel({db:ctx.db, classId, live}));
+    switched = {key, parts}; return parts;
+  }
   function renderAnalysis(target, days, onlyUid) {
     if (!target) return;
     const t = today(), from = shiftDay(t, -(days - 1));
@@ -834,7 +846,7 @@
     };
     head.append(el("strong", {textContent:className(classSelect.value) + " の学習状況"}), pick, load);
     const parts = [head, note];
-    if (!onlyUid && classSelect.value) parts.push(firstAccuracyPanel());
+    if (!onlyUid && classSelect.value) parts.push(firstAccuracyPanel(), ...switchedPanels());
     if (!classSelect.value) { target.replaceChildren(el("p", {className:"empty-state", textContent:"授業集団を選択してください。"})); return; }
     if (!covered || recordsState !== "ready") {
       note.textContent = recordsState === "loading" ? "読み込み中…" : "この期間の記録はまだこの端末にありません。「この期間を読み込む」を押すと、送信済みの学習記録を取得します（2回目以降は新しい記録だけを取得）。";

@@ -5,8 +5,10 @@
  "version": "2.2.0-rc（通信安定化・Weekly 複数配信）",
  "stage": "検証待ち",
  "publicUrl": "https://bbmathteacher.github.io/Math-practice/",
- "updatedAt": "2026-12-26T00:00:00+09:00",
+ "updatedAt": "2027-01-02T00:00:00+09:00",
  "features": [
+  {"id": "recommended-practice-0102", "title": "今日のおすすめ演習（計画の継続・教員の出題範囲設定）", "implemented": true, "verified": false, "released": false, "evidence": "スイッチは切。手元で単体73件・エミュレータ56件（分析と共通）。Rules 未反映、実機未確認。"},
+  {"id": "insight-0102", "title": "教員のつまずきの分析（30日）", "implemented": true, "verified": false, "released": false, "evidence": "スイッチは切。手元で単体44件。実際の読み取り量は未計測。"},
   {"id": "curriculum-architecture-1224", "title": "全6科目の教科書順表示と節単位の教材選択", "implemented": true, "verified": true, "released": true, "evidence": "目録45,837問で漏れ0。"},
   {"id": "curriculum-mathC-forms", "title": "数学Cの出題形式を分類マスタに226行追加", "implemented": true, "verified": true, "released": true, "evidence": "PR #78（6ced6f6）、CI 3/3。既存の並びと割り当ては不変。"},
   {"id": "import-level", "title": "一括登録で初級・標準・上級を教材に保存", "implemented": true, "verified": true, "released": true, "evidence": "単体204件、エミュレータで登録画面から確認（2026-12-24）。"},

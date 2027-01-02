@@ -10,17 +10,17 @@
   const PAGE = 500, MAX_DOCS = 30000;
 
   function storage(store) { try { return store ?? root.localStorage ?? null; } catch { return null; } }
-  const keyOf = (uid, classId) => PREFIX + uid + ":" + classId;
+  const keyOf = (uid, classId, prefix = PREFIX) => prefix + uid + ":" + classId;
 
-  function load(uid, classId, store) {
+  function load(uid, classId, store, prefix) {
     const s = storage(store);
     try {
-      const body = JSON.parse(s?.getItem(keyOf(uid, classId)) || "null");
+      const body = JSON.parse(s?.getItem(keyOf(uid, classId, prefix)) || "null");
       if (body && body.uid === uid && body.classId === classId && body.docs && typeof body.from === "string") return body;
     } catch {}
     return null;
   }
-  function save(cache, store) {
+  function save(cache, store, prefix) {
     const s = storage(store);
     if (!s) return false;
     let entries = Object.entries(cache.docs);
@@ -30,8 +30,8 @@
       cache.docs = Object.fromEntries(entries);
       cache.from = entries[0][1][1];
     }
-    try { s.setItem(keyOf(cache.uid, cache.classId), JSON.stringify(cache)); return true; }
-    catch { try { s.removeItem(keyOf(cache.uid, cache.classId)); } catch {} return false; }
+    try { s.setItem(keyOf(cache.uid, cache.classId, prefix), JSON.stringify(cache)); return true; }
+    catch { try { s.removeItem(keyOf(cache.uid, cache.classId, prefix)); } catch {} return false; }
   }
   function clearAll(store) {
     const s = storage(store);
@@ -67,11 +67,12 @@
     }
   }
   // Brings the device copy up to date for records dated `from` or later. Returns {cache, stats}.
-  // ctx: {db, uid (teacher), classId, Timestamp, store?}
+  // ctx: {db, uid (teacher), classId, Timestamp, store?, shape?}. shape {prefix, compact, keepFrom}: another summary of the same
+  // records, kept apart (math-intelligence.js). [1] is the date and [4] createdAt in every shape.
   async function sync(ctx, from) {
     const stats = {queries: 0, reads: 0, fetched: 0, mode: ""};
     const base = ctx.db.collection("mathPracticeAttempts").where("classId", "==", ctx.classId);
-    let cache = load(ctx.uid, ctx.classId, ctx.store);
+    let cache = load(ctx.uid, ctx.classId, ctx.store, ctx.shape?.prefix);
     let docs;
     if (!cache || from < cache.from) {
       // First read for this class on this device, or an earlier start date than before: read the range once.
@@ -84,12 +85,14 @@
       docs = await pages(base.where("createdAt", ">=", since).orderBy("createdAt"), stats);
     }
     for (const doc of docs) {
-      const row = compact(doc.data());
+      const row = (ctx.shape?.compact || compact)(doc.data(), doc.id);
       cache.docs[doc.id] = row;
       cache.cursor = Math.max(cache.cursor, row[4]);
     }
     stats.fetched = docs.length;
-    save(cache, ctx.store);
+    const keep = ctx.shape?.keepFrom;
+    if (keep && keep > cache.from) { cache.docs = Object.fromEntries(Object.entries(cache.docs).filter(([, r]) => r[1] >= keep)); cache.from = keep; }
+    stats.stored = save(cache, ctx.store, ctx.shape?.prefix);
     return {cache, stats};
   }
   // Per student {n, ok, last} for records dated within [from, to].
